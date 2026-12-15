@@ -368,7 +368,9 @@ void connectserv(char *servername, int *serverport, char *password)
 #if defined(OUTBREAK_NETWORK_CLIENT) && defined(__EMSCRIPTEN__) && !defined(STANDALONE)
     browsernet_close(BNE_TARGET); return;
 #endif
-    if(sk)
+    // Local team playtests may join an anonymous private server. The server
+    // still decides whether authentication is required.
+    if(sk || !strcmp(servername, "127.0.0.1") || !strcmp(servername, "localhost"))
     {
         modprotocol = false;
         connectserv_(servername, *serverport, password);

@@ -145,7 +145,7 @@ bool outbreakthirdperson()
     return !watchingdemo && !editmode && player1->type == ENT_PLAYER && player1->state == CS_ALIVE &&
            player1->spectatemode == SM_NONE && !player1->scoping;
 #else
-    return (outbreakactive() || extractiontestactive()) && !editmode && player1->state == CS_ALIVE && !player1->scoping;
+    return (m_fourteam || outbreakactive() || extractiontestactive()) && !editmode && player1->state == CS_ALIVE && !player1->scoping;
 #endif
 }
 COMMANDF(outbreakaim, "i", (int *on) { outbreakaiming = *on != 0 && outbreakactive(); });
@@ -246,13 +246,15 @@ char *colorname(playerent *d, char *name, const char *prefix)
 {
     if(!name) name = d->name;
     bool isdname = duplicatename(d, name);
-    if(name[0] && !isdname && !getigraph(name + 1)) return name;
+    if(!m_fourteam && name[0] && !isdname && !getigraph(name + 1)) return name;
     static string cname[4];
     string cnum = "";
     static int num = 0;
     num = (num + 1) % 4;
     if(!name[0] || isdname) formatstring(cnum)(" \f6(%d)", d->clientnum);
-    formatstring(cname[num])("%s%s\fs%s\fr", prefix, name, cnum);
+    if(m_fourteam && team_isactive(d->team))
+        formatstring(cname[num])("\fs\f%c[%s]\fr %s%s\fs%s\fr", "3102"[team_base(d->team)], team_string(d->team), prefix, name, cnum);
+    else formatstring(cname[num])("%s%s\fs%s\fr", prefix, name, cnum);
     return cname[num];
 }
 
@@ -367,6 +369,13 @@ int teamatoi(const char *name)
     return getlistindex(name, teamnames, true, -1);
 }
 
+COMMANDF(outbreakteam, "i", (int *number)
+{
+    if(!m_fourteam) { conoutf("Select Outbreak Teams (mode 22) first."); return; }
+    if(*number < 1 || *number > OUTBREAK_TEAM_COUNT) { conoutf("Choose team 1, 2, 3 or 4."); return; }
+    addmsg(SV_SWITCHTEAM, "ri", team_frombase(*number - 1));
+});
+
 void newteam(char *name)
 {
     if(*name)
@@ -401,6 +410,7 @@ COMMANDF(skin, "i", (int *s) { intret(_setskin(*s, player1->team)); });
 
 void curmodeattr(char *attr)
 {
+    if(!strcmp(attr, "fourteams")) { intret(m_fourteam); return; }
     if(!strcmp(attr, "team")) { intret(m_teammode); return; }
     else if(!strcmp(attr, "arena")) { intret(m_arena); return; }
     else if(!strcmp(attr, "flag")) { intret(m_flags_); return; }
@@ -943,14 +953,14 @@ void findplayerstart(playerent *d, bool mapcenter, int arenaspawn)
     entity *e = NULL;
     if(!mapcenter)
     {
-        int type = m_teammode ? team_base(d->team) : 100;
+        int type = m_teammode && !m_fourteam ? team_base(d->team) : 100;
         if(m_arena && arenaspawn >= 0)
         {
             int x = -1;
             loopi(arenaspawn + 1) x = findentity(PLAYERSTART, x+1, type);
             if(x >= 0) e = &ents[x];
         }
-        else if((m_teammode || m_arena) && !m_ktf) // ktf uses ffa spawns
+        else if((m_teammode || m_arena) && !m_ktf && !m_fourteam) // ktf uses ffa spawns
         {
             loopi(r) spawncycle = findentity(PLAYERSTART, spawncycle+1, type);
             if(spawncycle >= 0) e = &ents[spawncycle];
@@ -1985,6 +1995,7 @@ playerent *updatefollowplayer(int shiftdirection)
     vector<playerent *> available;
     loopv(players) if(players[i])
     {
+        if(m_fourteam && !watchingdemo && player1->team != TEAM_SPECT && team_group(players[i]->team) != team_group(player1->team)) continue;
         if(team_group(players[i]->team) == omit_team) continue; // if not team SPECT and not watchingdemo and teammode: don't spectate enemy team
         if((players[i]->state == CS_DEAD || players[i]->isspectating()) && (!stayondeadplayers || players[i] != f)) continue; // don't spect dead players, but in some cases stay on them
         available.add(players[i]);

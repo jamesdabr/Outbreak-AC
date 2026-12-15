@@ -587,13 +587,13 @@ int *numteamclients(int exclude = -1)
 {
     static int num[TEAM_NUM];
     loopi(TEAM_NUM) num[i] = 0;
-    loopv(clients) if(i != exclude && clients[i]->type!=ST_EMPTY && clients[i]->isauthed && clients[i]->isonrightmap && team_isvalid(clients[i]->team)) num[clients[i]->team]++;
+    loopv(clients) if(i != exclude && clients[i]->type!=ST_EMPTY && clients[i]->isauthed && (m_fourteam || clients[i]->isonrightmap) && team_isvalid(clients[i]->team)) num[clients[i]->team]++;
     return num;
 }
 
 int sendservermode(bool send = true)
 {
-    int sm = (sg->autoteam ? AT_ENABLED : AT_DISABLED) | ((sg->mastermode & MM_MASK) << 2) | (sg->matchteamsize << 4);
+    int sm = (sg->autoteam && !m_fourteam ? AT_ENABLED : AT_DISABLED) | ((sg->mastermode & MM_MASK) << 2) | ((m_fourteam ? OUTBREAK_TEAM_CAPACITY : sg->matchteamsize) << 4);
     if(send) sendf(-1, 1, "ri2", SV_SERVERMODE, sm);
     return sm;
 }
@@ -601,6 +601,7 @@ int sendservermode(bool send = true)
 void changematchteamsize(int newteamsize)
 {
     if(newteamsize < 0) return;
+    if(m_fourteam) newteamsize = OUTBREAK_TEAM_CAPACITY;
     if(sg->matchteamsize != newteamsize)
     {
         sg->matchteamsize = newteamsize;
@@ -608,7 +609,7 @@ void changematchteamsize(int newteamsize)
     }
     if(sg->mastermode == MM_MATCH && sg->matchteamsize && m_teammode)
     {
-        int size[2] = { 0 };
+        int size[TEAM_NUM] = { 0 };
         loopv(clients) if(clients[i]->type!=ST_EMPTY && clients[i]->isauthed && clients[i]->isonrightmap)
         {
             if(team_isactive(clients[i]->team))
@@ -629,7 +630,7 @@ void changemastermode(int newmode)
         {
             loopv(clients) if(clients[i]->type!=ST_EMPTY && clients[i]->isauthed)
             {
-                if(clients[i]->team == TEAM_CLA_SPECT || clients[i]->team == TEAM_RVSF_SPECT) updateclientteam(i, TEAM_SPECT, FTR_SILENTFORCE);
+                if(team_isspect(clients[i]->team) && clients[i]->team != TEAM_SPECT) updateclientteam(i, TEAM_SPECT, FTR_SILENTFORCE);
             }
         }
         else if(sg->matchteamsize) changematchteamsize(sg->matchteamsize);
@@ -2054,7 +2055,7 @@ int canspawn(client *c)   // beware: canspawn() doesn't check m_arena!
     }
     if(failclientbasics || failteam || failwait || failwild ) return SP_OK_NUM; // equivalent to SP_DENY
     if(!c->isonrightmap) return SP_WRONGMAP;
-    if(sg->mastermode == MM_MATCH && sg->matchteamsize)
+    if(!m_fourteam && sg->mastermode == MM_MATCH && sg->matchteamsize)
     {
         if(c->team == TEAM_SPECT || (team_isspect(c->team) && !m_teammode)) return SP_SPECT;
         if(c->team == TEAM_CLA_SPECT || c->team == TEAM_RVSF_SPECT)
@@ -2085,57 +2086,76 @@ void autospawncheck()
 bool updateclientteam(int cln, int newteam, int ftr)
 {
     if(!valid_client(cln)) return false;
-    if(!team_isvalid(newteam) && newteam != TEAM_ANYACTIVE) newteam = TEAM_SPECT;
+    if(!team_allowed(newteam, m_fourteam) && newteam != TEAM_ANYACTIVE) return false;
     client &cl = *clients[cln];
     if(cl.team == newteam && ftr != FTR_AUTOTEAM) return true; // no change
     int *teamsizes = numteamclients(cln);
-    if( sg->mastermode == MM_OPEN && cl.state.forced && ftr == FTR_PLAYERWISH && newteam < TEAM_SPECT && team_base(cl.team) != team_base(newteam) ) return false; // player forced to team => deny wish to change
-    if(newteam == TEAM_ANYACTIVE) // when spawning from spect – 20210601: or just after dying in a deathmatch .. apparently.
+    if(m_fourteam)
     {
-        if(sg->mastermode == MM_MATCH && cl.team < TEAM_SPECT)
+        // Count every authenticated member, including loading/dead players. Only
+        // switching to spectators or disconnecting releases a roster slot.
+        if(newteam == TEAM_ANYACTIVE)
         {
-            newteam = team_base(cl.team);
+            int counts[OUTBREAK_TEAM_COUNT];
+            loopi(OUTBREAK_TEAM_COUNT) counts[i] = teamsizes[team_frombase(i)];
+            newteam = team_isactive(cl.team) ? cl.team : outbreak_team_pick(counts);
+            if(newteam == TEAM_SPECT) sendservmsg("All four teams are full (4 players per team).", cln);
         }
-        else
-        {
-            // join (autoteam => smaller || balanced => weaker(*)) team. (*): if theres enough data to establish strength, otherwise fallback to random
-            if(sg->autoteam && teamsizes[TEAM_CLA] != teamsizes[TEAM_RVSF]) newteam = teamsizes[TEAM_CLA] < teamsizes[TEAM_RVSF] ? TEAM_CLA : TEAM_RVSF;
-            else
-            {
-                int teamscore[2] = {0, 0}, sum = calcscores(); // sum != 0 is either <0 if match data based or >0 vita based and exceeded shuffleteamthreshold
-                loopv(clients) if(clients[i]->type!=ST_EMPTY && i != cln && clients[i]->isauthed && clients[i]->team != TEAM_SPECT)
-                {
-                    teamscore[team_base(clients[i]->team)] += clients[i]->at3_score;
-                }
-                newteam = sum==0 ? rnd(2) : (teamscore[TEAM_CLA] < teamscore[TEAM_RVSF] ? TEAM_CLA : TEAM_RVSF);
-            }
-        }
+        if(team_isactive(newteam) && teamsizes[newteam] >= OUTBREAK_TEAM_CAPACITY) return false;
+        // Team-specific spectator slots are legacy match reservations, not extra players.
+        if(team_isspect(newteam)) newteam = TEAM_SPECT;
     }
-    if(ftr == FTR_PLAYERWISH)
+    else
     {
-        if(sg->mastermode == MM_MATCH && sg->matchteamsize && m_teammode)
+        if( sg->mastermode == MM_OPEN && cl.state.forced && ftr == FTR_PLAYERWISH && newteam < TEAM_SPECT && team_base(cl.team) != team_base(newteam) ) return false; // player forced to team => deny wish to change
+        if(newteam == TEAM_ANYACTIVE) // when spawning from spect – 20210601: or just after dying in a deathmatch .. apparently.
         {
-            if(newteam != TEAM_SPECT && (team_base(newteam) != team_base(cl.team) || !m_teammode)) return false; // no switching sides in match mode when teamsize is set
-        }
-        if(team_isactive(newteam))
-        {
-            if(!m_teammode && cl.state.state == CS_ALIVE) return false;  // no comments
-            if(sg->mastermode == MM_MATCH)
+            if(sg->mastermode == MM_MATCH && cl.team < TEAM_SPECT)
             {
-                if(m_teammode && sg->matchteamsize && teamsizes[newteam] >= sg->matchteamsize) return false;  // ensure maximum team size
+                newteam = team_base(cl.team);
             }
             else
             {
-                if(m_teammode && sg->autoteam && teamsizes[newteam] > teamsizes[team_opposite(newteam)]) return false; // don't switch to an already bigger team
+                // join (autoteam => smaller || balanced => weaker(*)) team. (*): if theres enough data to establish strength, otherwise fallback to random
+                if(sg->autoteam && teamsizes[TEAM_CLA] != teamsizes[TEAM_RVSF]) newteam = teamsizes[TEAM_CLA] < teamsizes[TEAM_RVSF] ? TEAM_CLA : TEAM_RVSF;
+                else
+                {
+                    int teamscore[2] = {0, 0}, sum = calcscores(); // sum != 0 is either <0 if match data based or >0 vita based and exceeded shuffleteamthreshold
+                    loopv(clients) if(clients[i]->type!=ST_EMPTY && i != cln && clients[i]->isauthed && clients[i]->team != TEAM_SPECT)
+                    {
+                        teamscore[team_base(clients[i]->team)] += clients[i]->at3_score;
+                    }
+                    newteam = sum==0 ? rnd(2) : (teamscore[TEAM_CLA] < teamscore[TEAM_RVSF] ? TEAM_CLA : TEAM_RVSF);
+                }
             }
         }
-        else if(sg->mastermode != MM_MATCH || !m_teammode) newteam = TEAM_SPECT; // only match mode (team) has more than one spect team
+        if(ftr == FTR_PLAYERWISH)
+        {
+            if(sg->mastermode == MM_MATCH && sg->matchteamsize && m_teammode)
+            {
+                if(newteam != TEAM_SPECT && (team_base(newteam) != team_base(cl.team) || !m_teammode)) return false; // no switching sides in match mode when teamsize is set
+            }
+            if(team_isactive(newteam))
+            {
+                if(!m_teammode && cl.state.state == CS_ALIVE) return false;  // no comments
+                if(sg->mastermode == MM_MATCH)
+                {
+                    if(m_teammode && sg->matchteamsize && teamsizes[newteam] >= sg->matchteamsize) return false;  // ensure maximum team size
+                }
+                else
+                {
+                    if(m_teammode && sg->autoteam && teamsizes[newteam] > teamsizes[team_opposite(newteam)]) return false; // don't switch to an already bigger team
+                }
+            }
+            else if(sg->mastermode != MM_MATCH || !m_teammode) newteam = TEAM_SPECT; // only match mode (team) has more than one spect team
+        }
     }
     if(cl.team == newteam && ftr != FTR_AUTOTEAM) return true; // no change
     if(cl.team != newteam) sdropflag(cl.clientnum);
     if(ftr != FTR_INFO && (team_isspect(newteam) || (team_isactive(newteam) && team_isactive(cl.team)))) forcedeath(&cl);
     sendf(-1, 1, "riii", SV_SETTEAM, cln, newteam | ((ftr == FTR_SILENTFORCE ? FTR_INFO : ftr) << 4));
-    if(ftr != FTR_INFO && !team_isspect(newteam) && team_isspect(cl.team)) sendspawn(&cl);
+    const bool spawnfromspectator = ftr != FTR_INFO && team_isactive(newteam) && team_isspect(cl.team);
+
     if (team_isspect(newteam)) {
         cl.state.state = CS_SPECTATE;
         cl.state.lastdeath = sg->gamemillis;
@@ -2150,6 +2170,7 @@ bool updateclientteam(int cln, int newteam, int ftr)
         }
     }
     cl.team = newteam;
+    if(spawnfromspectator && cl.isonrightmap) sendspawn(&cl);
     return true;
 }
 
@@ -2207,6 +2228,8 @@ vector<int> shuffle;
 
 void shuffleteams(int ftr = FTR_AUTOTEAM)
 {
+    if(m_fourteam) return;
+
     int team; // top ranked player will stay on same team
     int sum = calcscores();
 
@@ -2267,6 +2290,8 @@ void shuffleteams(int ftr = FTR_AUTOTEAM)
 
 bool refillteams(bool now, int ftr)  // force only minimal amounts of players
 {
+    if(m_fourteam) return false;
+
     if(sg->mastermode == MM_MATCH) return false;
     static int lasttime_eventeams = 0;
     int teamsize[2] = {0, 0}, teamscore[2] = {0, 0}, moveable[2] = {0, 0};
@@ -2390,7 +2415,15 @@ void startgame(const char *newname, int newmode, int newtime, bool notify)
     else
     {
         bool lastteammode = m_teammode;
+        bool lastfourteam = m_fourteam;
         resetserver(newname, newmode, newtime);   // beware: may clear *newname
+        if(lastfourteam != bool(m_fourteam))
+        {
+            // Clear incompatible identities before any stock two-team array is used.
+            loopv(clients) if(clients[i]->type != ST_EMPTY)
+                updateclientteam(i, TEAM_SPECT, FTR_INFO);
+        }
+
 
         if(sg->custom_servdesc && findcnbyaddress(&sg->servdesc_caller) < 0)
         {
@@ -2973,7 +3006,7 @@ void welcomepacket(packetbuf &p, int n)
     if(c)
     {
         if(c->type == ST_TCPIP && serveroperator() != -1) sendserveropinfo(n);
-        c->team = sg->mastermode == MM_MATCH && sc ? team_tospec(sc->team) : TEAM_SPECT;
+        c->team = !m_fourteam && sg->mastermode == MM_MATCH && sc && team_allowed(sc->team, false) ? team_tospec(sc->team) : TEAM_SPECT;
         putint(p, SV_SETTEAM);
         putint(p, n);
         putint(p, c->team | (FTR_INFO << 4));
@@ -3608,7 +3641,7 @@ void process(ENetPacket *packet, int sender, int chan)
                     bool spawn = false;
                     if(team_isspect(cl->team))
                     {
-                        if(numclients() < 2 && !m_demo && sg->mastermode != MM_MATCH) // spawn on empty servers
+                        if(m_fourteam || (numclients() < 2 && !m_demo && sg->mastermode != MM_MATCH)) // assign Outbreak arrivals, or spawn on empty servers
                         {
                             spawn = updateclientteam(cl->clientnum, TEAM_ANYACTIVE, FTR_INFO);
                         }
@@ -4506,7 +4539,7 @@ void sendworldstate()
 
 void loggamestatus(const char *reason)
 {
-    int fragscore[2] = {0, 0}, flagscore[2] = {0, 0}, pnum[2] = {0, 0};
+    int fragscore[OUTBREAK_TEAM_COUNT] = {0}, flagscore[OUTBREAK_TEAM_COUNT] = {0}, pnum[OUTBREAK_TEAM_COUNT] = {0};
     string text;
     formatstring(text)("%d minutes remaining", sg->minremain);
     mlog(ACLOG_INFO, "");
@@ -4555,7 +4588,7 @@ void loggamestatus(const char *reason)
     }
     if(m_teammode)
     {
-        loopi(2) mlog(ACLOG_INFO, "Team %4s:%3d players,%5d frags%c%5d flags", team_string(i), pnum[i], fragscore[i], m_flags_ ? ',' : '\0', flagscore[i]);
+        loopi(m_teamcount) mlog(ACLOG_INFO, "Team %4s:%3d players,%5d frags%c%5d flags", team_string(team_frombase(i)), pnum[i], fragscore[i], m_flags_ ? ',' : '\0', flagscore[i]);
     }
     mlog(ACLOG_INFO, "");
 }

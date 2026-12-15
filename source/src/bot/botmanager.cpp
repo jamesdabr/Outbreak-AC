@@ -233,7 +233,7 @@ void CBotManager::LoadBotTeamsFile()
 
 const char *CBotManager::GetBotTeam()
 {
-    int teamsize[2] = {0, 0};
+    int teamsize[TEAM_NUM] = {0};
     int biggestTeam = 0;
     if(team_isactive(player1->team))
     {

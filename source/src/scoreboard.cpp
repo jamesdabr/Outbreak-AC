@@ -108,7 +108,7 @@ struct teamscore
 
 void calcteamscores(int scores[4])
 {
-    teamscore teamscores[2] = { teamscore(TEAM_CLA), teamscore(TEAM_RVSF) };
+    teamscore teamscores[OUTBREAK_TEAM_COUNT] = { teamscore(TEAM_CLA), teamscore(TEAM_RVSF), teamscore(TEAM_GREEN), teamscore(TEAM_GOLD) };
     loopv(players) if(players[i] && players[i]->team != TEAM_SPECT)
     {
         teamscores[team_base(players[i]->team)].addplayer(players[i]);
@@ -251,9 +251,10 @@ void renderteamscore(teamscore *t)
     if(multiplayer(NULL) || watchingdemo) line.addcol(sc_lag);
     line.addcol(sc_clientnum, "%s", team_string(t->team));
     int n = t->teammembers.length();
-    line.addcol(sc_name, "(%d %s)", n, n == 1 ? "player" : "players");
+    if(m_fourteam) line.addcol(sc_name, "(%d/4 players)", n);
+    else line.addcol(sc_name, "(%d %s)", n, n == 1 ? "player" : "players");
 
-    static color teamcolors[2] = { color(1.0f, 0, 0, 0.2f), color(0, 0, 1.0f, 0.2f) };
+    static color teamcolors[OUTBREAK_TEAM_COUNT] = { color(1.0f, 0, 0, 0.2f), color(0, 0, 1.0f, 0.2f), color(0, 1.0f, 0, 0.2f), color(1.0f, 0.8f, 0, 0.2f) };
     line.bgcolor = &teamcolors[team_base(t->team)];
     loopv(t->teammembers) renderscore(t->teammembers[i]);
 }
@@ -301,20 +302,24 @@ void renderscores(void *menu, bool init)
     int winner = -1;
     if(m_teammode)
     {
-        teamscore teamscores[2] = { teamscore(TEAM_CLA), teamscore(TEAM_RVSF) };
+        teamscore teamscores[OUTBREAK_TEAM_COUNT] = { teamscore(TEAM_CLA), teamscore(TEAM_RVSF), teamscore(TEAM_GREEN), teamscore(TEAM_GOLD) };
 
         loopv(scores) if(scores[i]->team != TEAM_SPECT) teamscores[team_base(scores[i]->team)].addplayer(scores[i]);
         loopv(discscores) if(discscores[i].team != TEAM_SPECT) teamscores[team_base(discscores[i].team)].addscore(discscores[i]);
 
-        int sort = teamscorecmp(&teamscores[TEAM_CLA], &teamscores[TEAM_RVSF]) < 0 ? 0 : 1;
-        loopi(2)
+        int order[OUTBREAK_TEAM_COUNT] = {0, 1, 2, 3};
+        loopi(m_teamcount) loopj(m_teamcount - 1)
+            if(teamscorecmp(&teamscores[order[j]], &teamscores[order[j+1]]) > 0) swap(order[j], order[j+1]);
+        loopi(m_teamcount)
         {
-            renderteamscore(&teamscores[sort ^ i]);
-            renderdiscscores(sort ^ i);
+            renderteamscore(&teamscores[order[i]]);
+            renderdiscscores(team_frombase(order[i]));
         }
-        winner = m_flags_ ?
-            (teamscores[sort].flagscore > teamscores[team_opposite(sort)].flagscore ? sort : -1) :
-            (teamscores[sort].frags > teamscores[team_opposite(sort)].frags ? sort : -1);
+        // This milestone tests teams; frag totals do not award extraction wins.
+        if(!m_fourteam)
+            winner = m_flags_ ?
+                (teamscores[order[0]].flagscore > teamscores[order[1]].flagscore ? order[0] : -1) :
+                (teamscores[order[0]].frags > teamscores[order[1]].frags ? order[0] : -1);
 
     }
     else
@@ -356,7 +361,8 @@ void renderscores(void *menu, bool init)
         {
             concatstring(modeline, ", intermission");
 
-            if (m_teammode) // Add in the winning team
+            if(m_fourteam) concatstring(modeline, ", team test complete");
+            else if (m_teammode) // Add in the winning team
             {
                 switch(winner)
                 {
@@ -508,6 +514,8 @@ void consolescores()
 
 void winners()
 {
+    if(m_fourteam) { result(""); return; } // Extraction outcomes are a separate milestone.
+
     string winners = "";
     vector<playerent *> scores;
     if(!watchingdemo) scores.add(player1);
@@ -517,7 +525,7 @@ void winners()
 
     if(m_teammode)
     {
-        teamscore teamscores[2] = { teamscore(TEAM_CLA), teamscore(TEAM_RVSF) };
+        teamscore teamscores[OUTBREAK_TEAM_COUNT] = { teamscore(TEAM_CLA), teamscore(TEAM_RVSF), teamscore(TEAM_GREEN), teamscore(TEAM_GOLD) };
 
         loopv(scores) if(scores[i]->team != TEAM_SPECT) teamscores[team_base(scores[i]->team)].addplayer(scores[i]);
         loopv(discscores) if(discscores[i].team != TEAM_SPECT)

@@ -1159,7 +1159,7 @@ void parsemessages(int cn, playerent *d, ucharbuf &p, bool demo = false)
                 int t = getint(p);
                 if(m_teammode)
                 {
-                    if(team_isvalid(t)) conoutf("you can't change to team %s", team_string(t));
+                    if(team_isvalid(t)) conoutf(m_fourteam ? "Cannot join %s: team is full (maximum 4 players)." : "you can't change to team %s", team_string(t));
                 }
                 else
                 {
@@ -1177,6 +1177,7 @@ void parsemessages(int cn, playerent *d, ucharbuf &p, bool demo = false)
                 playerent *d = (fpl == getclientnum() ? player1 : newclient(fpl));
                 if(d)
                 {
+                    if(!team_allowed(fnt, m_fourteam)) { neterr("invalid team"); return; }
                     const char *nts = team_string(fnt);
                     bool you = fpl == player1->clientnum;
                     if(m_teammode || team_isspect(fnt))

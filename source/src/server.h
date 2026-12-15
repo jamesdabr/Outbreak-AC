@@ -541,8 +541,8 @@ guninfo guns[NUMGUNS] =
 
 const char *gunnames[NUMGUNS + 1];
 
-const char *teamnames[] = {"CLA", "RVSF", "CLA-SPECT", "RVSF-SPECT", "SPECTATOR", "", "void"};
-const char *teamnames_s[] = {"CLA", "RVSF", "CSPC", "RSPC", "SPEC", "", "void"};
+const char *teamnames[] = {"CLA", "RVSF", "CLA-SPECT", "RVSF-SPECT", "SPECTATOR", "GREEN", "GOLD", "GREEN-SPECT", "GOLD-SPECT", "", "void"};
+const char *teamnames_s[] = {"CLA", "RVSF", "CSPC", "RSPC", "SPEC", "GRN", "GOLD", "GSPC", "YSPC", "", "void"};
 
 const char *rolenames[CR_NUM + 1] = { "unarmed", "master", "admin", "owner", "" };
 

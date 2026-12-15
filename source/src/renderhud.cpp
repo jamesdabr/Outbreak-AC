@@ -519,7 +519,7 @@ void drawradar_showmap(playerent *p, int w, int h)
         if(p->team < TEAM_SPECT && ((m_teammode && !isteam(p_baseteam, pl_baseteam)) || (!m_teammode && !(spect3rd && d == pl)))) continue;
         if(p->team == TEAM_SPECT && !(spect3rd && (isteam(p_baseteam, pl_baseteam) || d == pl))) continue;
         vec rtmp = vec(pl->o).sub(mdd).mul(coordtrans);
-        drawradarent(rtmp.x, rtmp.y, pl->yaw, pl->state==CS_ALIVE ? (isattacking(pl) ? 2 : 0) : 1, spect3rd && d == pl ? 2 : pl_baseteam, iconsize, isattacking(pl), "%s", colorname(pl));
+        drawradarent(rtmp.x, rtmp.y, pl->yaw, pl->state==CS_ALIVE ? (isattacking(pl) ? 2 : 0) : 1, spect3rd && d == pl ? 2 : team_skinbase(pl->team), iconsize, isattacking(pl), "%s", colorname(pl));
     }
     if(m_flags_)
     {
@@ -612,7 +612,7 @@ void drawradar_vicinity(playerent *p, int w, int h)
         if(isok)
         {
             rtmp.mul(scaled);
-            drawradarent(rtmp.x, rtmp.y, pl->yaw, pl->state==CS_ALIVE ? (isattacking(pl) ? 2 : 0) : 1, spect3rd && d == pl ? 2 : pl_baseteam, iconsize, isattacking(pl), "%s", colorname(pl));
+            drawradarent(rtmp.x, rtmp.y, pl->yaw, pl->state==CS_ALIVE ? (isattacking(pl) ? 2 : 0) : 1, spect3rd && d == pl ? 2 : team_skinbase(pl->team), iconsize, isattacking(pl), "%s", colorname(pl));
         }
     }
     if(m_flags_)
@@ -698,6 +698,8 @@ void drawradar(playerent *p, int w, int h)
 
 void drawteamicons(int w, int h, bool spect)
 {
+    if(m_fourteam) return; // The stock atlas has only two faction icons.
+
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glColor3f(1, 1, 1);
     static Texture *icons = NULL;
@@ -921,6 +923,15 @@ void gl_drawhud(int w, int h, int curfps, int nquads, int curvert, bool underwat
         if(dimeditinfopanel > 255) dimeditinfopanel = 255;
     }
 
+    if(m_fourteam)
+    {
+        int counts[OUTBREAK_TEAM_COUNT] = {0};
+        if(team_isactive(player1->team)) ++counts[team_base(player1->team)];
+        loopv(players) if(players[i] && players[i] != player1 && team_isactive(players[i]->team)) ++counts[team_base(players[i]->team)];
+        draw_textf("CLA %d/4 | RVSF %d/4 | GREEN %d/4 | GOLD %d/4", 40, 100, counts[0], counts[1], counts[2], counts[3]);
+        draw_textf("Your team: %s | /outbreakteam 1..4", 40, 100 + FONTH, team_string(player1->team));
+    }
+
     if(const char *testhud = extractiontesthud())
         draw_text(testhud, VIRTW - text_width(testhud)/2, 100);
 
@@ -1077,7 +1088,7 @@ void gl_drawhud(int w, int h, int curfps, int nquads, int curvert, bool underwat
             popfont();
         }
 
-        if((m_flags_ || m_teammode) && !hideteamscorehud)
+        if((m_flags_ || m_teammode) && !m_fourteam && !hideteamscorehud)
         {
             glLoadIdentity();
             glOrtho(0, VIRTW, VIRTH, 0, -1, 1);

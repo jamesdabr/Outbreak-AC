@@ -94,23 +94,13 @@ static inline int reloadtime(int gun) { return guns[gun].reloadtime; }
 static inline int attackdelay(int gun) { return guns[gun].attackdelay; }
 static inline int magsize(int gun) { return guns[gun].magsize; }
 
-/** roseta stone:
-       0000,         0001,      0010,           0011,            0100,       0101,     0110 */
-enum { TEAM_CLA = 0, TEAM_RVSF, TEAM_CLA_SPECT, TEAM_RVSF_SPECT, TEAM_SPECT, TEAM_NUM, TEAM_ANYACTIVE };
+#include "outbreakteams.h"
 extern const char *teamnames[];
 extern const char *teamnames_s[];
 extern const char *killmessages[2][NUMGUNS];
 
-#define isteam(a,b)   (m_teammode && (a) == (b))
-#define team_opposite(o) (team_isvalid(o) && (o) < TEAM_SPECT ? (o) ^ 1 : TEAM_SPECT)
-#define team_base(t) ((t) & 1)
-#define team_basestring(t) ((t) == 1 ? teamnames[1] : ((t) == 0 ? teamnames[0] : "SPECT"))
-#define team_isvalid(t) ((int(t)) >= 0 && (t) < TEAM_NUM)
-#define team_isactive(t) ((t) == TEAM_CLA || (t) == TEAM_RVSF)
-#define team_isspect(t) ((t) > TEAM_RVSF && (t) < TEAM_NUM)
-#define team_group(t) ((t) == TEAM_SPECT ? TEAM_SPECT : team_base(t))
-#define team_tospec(t) ((t) == TEAM_SPECT ? TEAM_SPECT : team_base(t) + TEAM_CLA_SPECT - TEAM_CLA)
-// note: team_isactive and team_base can/should be used to check the limits for arrays of size '2'
+#define isteam(a,b) (m_teammode && team_isactive(a) && (a) == (b))
+#define team_basestring(t) (team_isvalid(t) && (t) != TEAM_SPECT ? teamnames[team_frombase(team_base(t))] : "SPECT")
 static inline const char *team_string(int t, bool abbr = false) { const char **n = abbr ? teamnames_s : teamnames; return team_isvalid(t) ? n[t] : n[TEAM_NUM + 1]; }
 
 enum { ENT_PLAYER = 0, ENT_BOT, ENT_CAMERA, ENT_BOUNCE };
@@ -521,7 +511,7 @@ public:
         resetspec();
         eardamagemillis = 0;
         eyeheight = maxeyeheight;
-        curskin = nextskin[team_base(team)];
+        curskin = nextskin[team_skinbase(team)];
         nocorpse = false;
         extern void *damageindicatorplayer;
         if(damageindicatorplayer == this)
@@ -537,7 +527,7 @@ public:
         prevweaponsel = weaponsel = weapons[gunselect];
         primweap = weapons[primary];
         nextprimweap = weapons[nextprimary];
-        curskin = nextskin[team_base(team)];
+        curskin = nextskin[team_skinbase(team)];
     }
 
     void selectweapon(int w, bool other = false)
@@ -561,11 +551,11 @@ public:
         nextweaponsel = w;
         w->onselecting(sound);
     }
-    int skin(int t = -1) { return nextskin[team_base(t < 0 ? team : t)]; }
+    int skin(int t = -1) { return nextskin[team_skinbase(t < 0 ? team : t)]; }
     void setskin(int t, int s)
     {
         const int maxskin[2] = { 4, 6 };
-        t = team_base(t < 0 ? team : t);
+        t = team_skinbase(t < 0 ? team : t);
         nextskin[t] = (s & 63) % maxskin[t];
     }
     void startmap()

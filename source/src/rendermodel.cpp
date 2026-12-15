@@ -1062,7 +1062,7 @@ void renderclientp(playerent *d)
     if(!d) return;
 #if defined(__EMSCRIPTEN__) && defined(OUTBREAK_NETWORK_CLIENT) && !defined(STANDALONE)
     // Original MD2 animation/config and bundled default team skin.
-    const char *skin = team_base(d->team) ? "packages/models/playermodels/RVSF/01.png" : "packages/models/playermodels/CLA/01.png";
+    const char *skin = team_skinbase(d->team) ? "packages/models/playermodels/RVSF/01.png" : "packages/models/playermodels/CLA/01.png";
     const char *attachment = NULL;
     if(d->weaponsel) switch(d->weaponsel->type)
     {
@@ -1073,7 +1073,7 @@ void renderclientp(playerent *d)
     renderclient(d, "playermodels", attachment, -(int)textureload(skin)->id);
     return;
 #else
-    int team = team_base(d->team);
+    int team = team_skinbase(d->team);
     const char *cs = NULL, *skinbase = SKINBASE, *teamname = team_basestring(team);
     int skinid = 1 + d->skin();
     string skin;

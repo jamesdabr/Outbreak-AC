@@ -183,6 +183,7 @@ rendermodel.o: rendermodel.cpp
 
 $(CLIENT_OBJS): CXXFLAGS += $(CLIENT_INCLUDES)
 $(CLIENT_OBJS): $(CLIENT_PCH)
+$(CLIENT_OBJS) $(SERVER_OBJS) $(MASTER_OBJS): outbreakteams.h
 $(SERVER_OBJS): CXXFLAGS += $(SERVER_INCLUDES)
 $(filter-out $(SERVER_OBJS),$(MASTER_OBJS)): CXXFLAGS += $(SERVER_INCLUDES)
 
@@ -399,7 +400,7 @@ bot/ac_bot_ai.o: console.h protos.h bot/bot.h bot/bot_util.h
 bot/ac_bot_ai.o: bot/bot_waypoint.h bot/ac_bot.h
 
 cube.h.gch: platform.h tools.h geom.h model.h protocol.h sound.h weapon.h
-cube.h.gch: entity.h world.h command.h varray.h vote.h console.h protos.h
+cube.h.gch: entity.h outbreakteams.h world.h command.h varray.h vote.h console.h protos.h
 
 crypto-standalone.o: cube.h platform.h tools.h geom.h model.h protocol.h
 crypto-standalone.o: sound.h weapon.h entity.h world.h command.h varray.h
@@ -435,3 +436,13 @@ command-standalone.o: vote.h console.h protos.h
 master-standalone.o: cube.h platform.h tools.h geom.h model.h protocol.h
 master-standalone.o: sound.h weapon.h entity.h world.h command.h varray.h
 master-standalone.o: vote.h console.h protos.h
+
+# Production admission/packet-handler tests with simulated local clients (no sockets).
+.PHONY: test-outbreak-teams
+TEAM_TEST_OUTPUT ?= /tmp/outbreak-teams-server-test
+TEAM_RULE_TEST_OUTPUT ?= /tmp/outbreak-teams-rule-test
+test-outbreak-teams: libenet $(filter-out server-standalone.o,$(SERVER_OBJS))
+	$(CXX) $(CXXFLAGS) $(SERVER_INCLUDES) -o $(TEAM_TEST_OUTPUT) ../tests/outbreakteams_server.cpp $(filter-out server-standalone.o,$(SERVER_OBJS)) $(SERVER_LIBS)
+	$(TEAM_TEST_OUTPUT)
+	$(CXX) -std=c++11 -Wall -Wextra -pedantic -o $(TEAM_RULE_TEST_OUTPUT) ../tests/outbreakteams.cpp
+	$(TEAM_RULE_TEST_OUTPUT)
