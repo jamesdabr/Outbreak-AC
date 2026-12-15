@@ -932,6 +932,8 @@ void gl_drawhud(int w, int h, int curfps, int nquads, int curvert, bool underwat
         draw_textf("Your team: %s | /outbreakteam 1..4", 40, 100 + FONTH, team_string(player1->team));
     }
 
+    if(const char *roundhud = outbreakroundhud()) draw_text(roundhud, 40, 100 + 2*FONTH);
+
     if(const char *testhud = extractiontesthud())
         draw_text(testhud, VIRTW - text_width(testhud)/2, 100);
 

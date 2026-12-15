@@ -1327,3 +1327,8 @@ extern bool outbreakreviving;
 // Minimal local extraction mock.
 extern bool extractiontestactive();
 extern const char *extractiontesthud();
+
+// Server-controlled Outbreak round presentation.
+extern void receiveoutbreakround(ucharbuf &p);
+extern const char *outbreakroundhud();
+extern bool outbreakroundlocked();

@@ -249,6 +249,8 @@ struct client                   // server side version of "dynent" type
     int connectmillis, ldt, spj;
     int mute, spam, lastvc; // server side voice comm spam control
     int acversion, acbuildtype;
+    bool outbreakextracted;
+    int outbreakpositionmillis;
     bool isauthed; // for passworded servers
     bool needsauth;
     bool haswelcome;
@@ -318,6 +320,8 @@ struct client                   // server side version of "dynent" type
         vita = NULL;
         bottomRTT = ping = 9999;
         team = TEAM_SPECT;
+        outbreakextracted = false;
+        outbreakpositionmillis = -1;
         maxroll = maxrolleffect = ffov = scopefov = 0;
         state.state = CS_SPECTATE;
         loopi(2) skin[i] = 0;
@@ -442,7 +446,9 @@ const char *messagenames[SV_NUM] =
     "SV_CLIENT",
     "SV_EXTENSION",
     "SV_MAPIDENT", "SV_DEMOCHECKSUM", "SV_DEMOSIGNATURE",
-    "SV_PAUSEMODE"
+    "SV_PAUSEMODE",
+    "SV_GETVITA", "SV_VITADATA",
+    "SV_OUTBREAKROUND", "SV_OUTBREAKEXIT"
 };
 
 const char *entnames[] =

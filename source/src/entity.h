@@ -95,6 +95,7 @@ static inline int attackdelay(int gun) { return guns[gun].attackdelay; }
 static inline int magsize(int gun) { return guns[gun].magsize; }
 
 #include "outbreakteams.h"
+#include "outbreakround.h"
 extern const char *teamnames[];
 extern const char *teamnames_s[];
 extern const char *killmessages[2][NUMGUNS];

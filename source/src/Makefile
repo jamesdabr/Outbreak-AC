@@ -183,7 +183,7 @@ rendermodel.o: rendermodel.cpp
 
 $(CLIENT_OBJS): CXXFLAGS += $(CLIENT_INCLUDES)
 $(CLIENT_OBJS): $(CLIENT_PCH)
-$(CLIENT_OBJS) $(SERVER_OBJS) $(MASTER_OBJS): outbreakteams.h
+$(CLIENT_OBJS) $(SERVER_OBJS) $(MASTER_OBJS): outbreakteams.h outbreakround.h
 $(SERVER_OBJS): CXXFLAGS += $(SERVER_INCLUDES)
 $(filter-out $(SERVER_OBJS),$(MASTER_OBJS)): CXXFLAGS += $(SERVER_INCLUDES)
 
@@ -400,7 +400,7 @@ bot/ac_bot_ai.o: console.h protos.h bot/bot.h bot/bot_util.h
 bot/ac_bot_ai.o: bot/bot_waypoint.h bot/ac_bot.h
 
 cube.h.gch: platform.h tools.h geom.h model.h protocol.h sound.h weapon.h
-cube.h.gch: entity.h outbreakteams.h world.h command.h varray.h vote.h console.h protos.h
+cube.h.gch: entity.h outbreakteams.h outbreakround.h world.h command.h varray.h vote.h console.h protos.h
 
 crypto-standalone.o: cube.h platform.h tools.h geom.h model.h protocol.h
 crypto-standalone.o: sound.h weapon.h entity.h world.h command.h varray.h
@@ -446,3 +446,12 @@ test-outbreak-teams: libenet $(filter-out server-standalone.o,$(SERVER_OBJS))
 	$(TEAM_TEST_OUTPUT)
 	$(CXX) -std=c++11 -Wall -Wextra -pedantic -o $(TEAM_RULE_TEST_OUTPUT) ../tests/outbreakteams.cpp
 	$(TEAM_RULE_TEST_OUTPUT)
+
+.PHONY: test-outbreak-round
+ROUND_TEST_OUTPUT ?= /tmp/outbreak-round-server-test
+ROUND_RULE_TEST_OUTPUT ?= /tmp/outbreak-round-rule-test
+test-outbreak-round: libenet $(filter-out server-standalone.o,$(SERVER_OBJS))
+	$(CXX) $(CXXFLAGS) $(SERVER_INCLUDES) -o $(ROUND_TEST_OUTPUT) ../tests/outbreakround_server.cpp $(filter-out server-standalone.o,$(SERVER_OBJS)) $(SERVER_LIBS)
+	$(ROUND_TEST_OUTPUT)
+	$(CXX) -std=c++11 -Wall -Wextra -pedantic -o $(ROUND_RULE_TEST_OUTPUT) ../tests/outbreakround.cpp
+	$(ROUND_RULE_TEST_OUTPUT)

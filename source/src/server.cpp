@@ -51,6 +51,9 @@ struct servergame
     int minremain, gamemillis, gamelimit, nextsendscore;
     int arenaround, arenaroundstartmillis;
     int lastfillup;
+    bool outbreakexitset;
+    vec outbreakexit;
+    int outbreakwinners, outbreaklastphase, outbreaknextupdate;
     vector<server_entity> sents;
     sflaginfo sflaginfos[2];
 
@@ -78,6 +81,11 @@ struct servergame
         arenaround = 0;
         arenaroundstartmillis = 0;
         lastfillup = 0;
+        outbreakexitset = false;
+        outbreakexit = vec(0, 0, 0);
+        outbreakwinners = 0;
+        outbreaklastphase = -1;
+        outbreaknextupdate = 0;
         sents.setsize(0);
         loopi(2) sflaginfos[i].actor_cn = -1;
         recordpackets = false;
@@ -640,6 +648,7 @@ void changemastermode(int newmode)
 
 void setpausemode(int newmode)
 {
+    if(m_fourteam && newmode) { sendf(-1, 1, "ris", SV_SERVMSG, "Outbreak rounds cannot be paused."); return; }
     if (sg->sispaused != newmode) {
         sg->sispaused = newmode;
     }
@@ -769,7 +778,7 @@ void sendservmsgverbose(const char *msg, int cn = -1) // channel server spam her
 
 void sendspawn(client *c)
 {
-    if(team_isspect(c->team)) return;
+    if(team_isspect(c->team) || (m_fourteam && (c->outbreakextracted || sg->gamemillis >= outbreak_round::DURATION_MS))) return;
     clientstate &gs = c->state;
     gs.respawn();
     gs.spawnstate(sg->smode);
@@ -779,6 +788,88 @@ void sendspawn(client *c)
         gs.primary, gs.gunselect, m_arena ? c->spawnindex : -1,
         NUMGUNS, gs.ammo, NUMGUNS, gs.mag);
     gs.lastspawn = sg->gamemillis;
+}
+
+void checkintermission();
+
+void putoutbreakround(packetbuf &p, const client *c)
+{
+    putint(p, SV_OUTBREAKROUND);
+    putint(p, outbreak_round::PHASE_MS);
+    putint(p, outbreak_round::elapsed(sg->gamemillis));
+    putint(p, sg->outbreakexitset ? 1 : 0);
+    loopi(3) putint(p, int(sg->outbreakexit[i]*DMF));
+    putint(p, c && c->outbreakextracted ? 1 : 0);
+    putint(p, sg->outbreakwinners);
+}
+
+void sendoutbreakround(int cn = -1)
+{
+    if(!m_fourteam) return;
+    loopv(clients) if(clients[i]->type != ST_EMPTY && clients[i]->isauthed && (cn < 0 || cn == i))
+    {
+        packetbuf p(64, ENET_PACKET_FLAG_RELIABLE);
+        putoutbreakround(p, clients[i]);
+        sendpacket(i, 1, p.finalize());
+    }
+}
+
+bool outbreakfreshposition(const client *c)
+{
+    return c->isonrightmap && c->state.state == CS_ALIVE && team_isactive(c->team) &&
+        c->outbreakpositionmillis >= 0 && sg->gamemillis - c->outbreakpositionmillis <= 1000 &&
+        c->state.o.x >= 0 && c->state.o.y >= 0;
+}
+
+bool setoutbreakexit(client *c)
+{
+    if(!m_fourteam || !c || (c->type != ST_LOCAL && c->role != CR_ADMIN) ||
+       outbreak_round::phase(sg->gamemillis) != outbreak_round::GATHER || !outbreakfreshposition(c) || c->outbreakextracted) return false;
+    sg->outbreakexit = c->state.o; // Server's last accepted foot position; no client-supplied zone coordinates.
+    sg->outbreakexitset = true;
+    sendservmsg("Exit marked. It opens for the final phase.");
+    sendoutbreakround();
+    return true;
+}
+
+void updateoutbreakround()
+{
+    if(!m_fourteam) return;
+    const int phase = outbreak_round::phase(sg->gamemillis);
+    bool changed = phase != sg->outbreaklastphase;
+    if(changed)
+    {
+        sg->outbreaklastphase = phase;
+        defformatstring(message)("%s%s", outbreak_round::name(phase), phase == outbreak_round::EXIT ? " - extraction is open" : "");
+        sendservmsg(message);
+        if(phase == outbreak_round::RESULTS)
+        {
+            checkintermission();
+            sendservmsg(sg->outbreakwinners ? "Round over: extracted players win; everyone else loses." : "Everyone lost: nobody extracted.");
+        }
+    }
+    if(outbreak_round::exit_open(sg->gamemillis) && sg->outbreakexitset)
+    {
+        loopv(clients)
+        {
+            client *c = clients[i];
+            if(c->type == ST_EMPTY || !c->isauthed || c->outbreakextracted || !outbreakfreshposition(c)) continue;
+            vec delta(c->state.o); delta.sub(sg->outbreakexit);
+            if(!outbreak_round::inside(delta.x, delta.y, delta.z)) continue;
+            c->outbreakextracted = true;
+            ++sg->outbreakwinners;
+            c->events.setsize(0);
+            c->position.setsize(0);
+            forcedeath(c); // Leaves active play, while the round/roster and extracted outcome remain.
+            sendservmsg("Extracted. Wait for the round results.", i);
+            changed = true;
+        }
+    }
+    if(changed || sg->gamemillis >= sg->outbreaknextupdate)
+    {
+        sendoutbreakround();
+        sg->outbreaknextupdate = sg->gamemillis + 1000;
+    }
 }
 
 // simultaneous demo recording, fully buffered
@@ -2037,6 +2128,7 @@ void updatesdesc(const char *newdesc, ENetAddress *caller = NULL)
 
 int canspawn(client *c)   // beware: canspawn() doesn't check m_arena!
 {
+    if(m_fourteam && ((c && c->outbreakextracted) || sg->gamemillis >= outbreak_round::DURATION_MS)) return SP_SPECT;
     // more readable code; TODO clear up intention of especially "failwild" here and more generally the use of TEAM_ANYACTIVE
     bool failclientbasics = (!c || c->type == ST_EMPTY || !c->isauthed);
     bool failteam = !(c->team == TEAM_ANYACTIVE || team_isvalid(c->team));//TEST WAS JUST:!team_isvalid(c->team);//but since the code is calling updateclientteam(BLAH, TEAM_ANYACTIVE, BLAH) all over the place..
@@ -2088,6 +2180,7 @@ bool updateclientteam(int cln, int newteam, int ftr)
     if(!valid_client(cln)) return false;
     if(!team_allowed(newteam, m_fourteam) && newteam != TEAM_ANYACTIVE) return false;
     client &cl = *clients[cln];
+    if(m_fourteam && (cl.outbreakextracted || sg->gamemillis >= outbreak_round::DURATION_MS) && newteam != TEAM_SPECT && newteam != cl.team) return false;
     if(cl.team == newteam && ftr != FTR_AUTOTEAM) return true; // no change
     int *teamsizes = numteamclients(cln);
     if(m_fourteam)
@@ -2378,9 +2471,15 @@ void resetserver(const char *newname, int newmode, int newtime)
     copystring(sg->smapname, newname);
     sg->srvgamesalt = (rnd(0x1000000)*((servmillis%4200)+1)) ^ rnd(0x1000000);
 
-    sg->minremain = newtime > 0 ? newtime : defaultgamelimit(newmode);
+    sg->minremain = m_fourteam ? (outbreak_round::DURATION_MS + 59999)/60000 : newtime > 0 ? newtime : defaultgamelimit(newmode);
     sg->gamemillis = 0;
-    sg->gamelimit = sg->minremain * 60000;
+    sg->gamelimit = m_fourteam ? outbreak_round::DURATION_MS : sg->minremain * 60000;
+    sg->outbreakexitset = false;
+    sg->outbreakexit = vec(0, 0, 0);
+    sg->outbreakwinners = 0;
+    sg->outbreaklastphase = -1;
+    sg->outbreaknextupdate = 0;
+    loopv(clients) { clients[i]->outbreakextracted = false; clients[i]->outbreakpositionmillis = -1; }
     sg->arenaround = sg->arenaroundstartmillis = 0;
 
     sg->interm = sg->nextsendscore = 0;
@@ -2996,7 +3095,7 @@ void welcomepacket(packetbuf &p, int n)
         if(sg->smode != GMODE_DEMO && sg->smode != GMODE_COOPEDIT)
         {
             putint(p, SV_TIMEUP);
-            putint(p, (sg->gamemillis>=sg->gamelimit || sg->forceintermission) ? sg->gamelimit : sg->gamemillis);
+            putint(p, (sg->gamemillis>=sg->gamelimit || (!m_fourteam && sg->forceintermission)) ? sg->gamelimit : sg->gamemillis);
             putint(p, sg->gamelimit);
             //putint(p, sg->minremain*60);
         }
@@ -3043,6 +3142,7 @@ void welcomepacket(packetbuf &p, int n)
     putint(p, sendservermode(false));
     putint(p, SV_PAUSEMODE);
     putint(p, sg->sispaused);
+    if(m_fourteam) putoutbreakround(p, c);
     const char *motd = scl.motd[0] ? scl.motd : serverinfomotd.getmsg();
     if(*motd)
     {
@@ -3082,7 +3182,7 @@ int checktype(int type, client *cl)
                         SV_CALLVOTESUC, SV_CALLVOTEERR, SV_VOTERESULT,
                         SV_SETTEAM, SV_TEAMDENY, SV_SERVERMODE, SV_IPLIST,
                         SV_SENDDEMOLIST, SV_SENDDEMO, SV_DEMOPLAYBACK,
-                        SV_CLIENT, SV_DEMOCHECKSUM, SV_PAUSEMODE };
+                        SV_CLIENT, SV_DEMOCHECKSUM, SV_PAUSEMODE, SV_OUTBREAKROUND };
     // only allow edit messages in coop-edit mode
     static int edittypes[] = { SV_EDITENT, SV_EDITXY, SV_EDITARCH, SV_EDITBLOCK, SV_EDITD, SV_EDITE, SV_NEWMAP };
     if(cl)
@@ -3740,6 +3840,10 @@ void process(ENetPacket *packet, int sender, int chan)
                 break;
             }
 
+            case SV_OUTBREAKEXIT:
+                if(!setoutbreakexit(cl)) sendservmsg("Only the host/admin can mark the exit during Gather, while alive on the map.", sender);
+                break;
+
             case SV_SWITCHTEAM:
             {
                 int t = getint(p);
@@ -3778,6 +3882,7 @@ void process(ENetPacket *packet, int sender, int chan)
             case SV_SPAWN:
             {
                 int ls = getint(p), gunselect = getint(p);
+                if(m_fourteam && (cl->outbreakextracted || sg->gamemillis >= outbreak_round::DURATION_MS)) break;
                 if((cl->state.state!=CS_ALIVE && cl->state.state!=CS_DEAD && cl->state.state!=CS_SPECTATE) ||
                     ls!=cl->state.lifesequence || cl->state.lastspawn<0 || !valid_weapon(gunselect)) break;
                 cl->state.lastspawn = -1;
@@ -3921,6 +4026,7 @@ void process(ENetPacket *packet, int sender, int chan)
                 if(((cl->f & 0x1f) / 9) == 2) cl->state.lastclaction = sg->gamemillis; // crouching
 
                 if(!cl->isonrightmap) break;
+                if(!p.overread()) cl->outbreakpositionmillis = sg->gamemillis;
                 if(cl->type==ST_TCPIP && (cl->state.state==CS_ALIVE || cl->state.state==CS_EDITING))
                 {
                     cl->position.setsize(0);
@@ -3970,6 +4076,7 @@ void process(ENetPacket *packet, int sender, int chan)
                 cl->state.o.x = xt / DMF;
                 cl->state.o.y = yt / DMF;
                 cl->state.o.z = zt / DMF;
+                cl->outbreakpositionmillis = sg->gamemillis;
                 if(cl->type==ST_TCPIP && (cl->state.state==CS_ALIVE || cl->state.state==CS_EDITING))
                 {
                     cl->position.setsize(0);
@@ -4500,6 +4607,7 @@ client &addclient()
 
 void checkintermission()
 {
+    if(m_fourteam && sg->gamemillis < outbreak_round::DURATION_MS) { sg->forceintermission = false; return; }
     if(sg->minremain>0)
     {
         sg->minremain = (sg->gamemillis >= sg->gamelimit || sg->forceintermission) ? 0 : (sg->gamelimit - sg->gamemillis + 60000 - 1) / 60000;
@@ -4667,7 +4775,7 @@ void serverslice(uint timeout)   // main server update, called from cube main lo
     int nextmillis = isdedicated ? (int)enet_time_get() : lastmillis;
 #endif
     int diff = nextmillis - servmillis;
-    if(!sg->sispaused) sg->gamemillis += diff;
+    if(m_fourteam || !sg->sispaused) sg->gamemillis += diff;
     servmillis = nextmillis;
     entropy_add_byte(diff);
 
@@ -4680,6 +4788,7 @@ void serverslice(uint timeout)   // main server update, called from cube main lo
     }
 #endif
 
+    if(m_fourteam && sg->gamemillis >= outbreak_round::DURATION_MS) updateoutbreakround();
     if(sg->minremain > 0 && !sg->sispaused)
     {
         processevents();
@@ -4705,6 +4814,8 @@ void serverslice(uint timeout)   // main server update, called from cube main lo
         if(scl.afk_limit && sg->mastermode == MM_OPEN && next_afk_check < servmillis && sg->gamemillis > 20 * 1000) check_afk();
     }
 
+    if(m_fourteam && sg->gamemillis < outbreak_round::DURATION_MS) updateoutbreakround();
+
     if(curvote)
     {
         if(!curvote->isalive()) curvote->evaluate(true);
@@ -4723,6 +4834,7 @@ void serverslice(uint timeout)   // main server update, called from cube main lo
 
         //start next game
         if(sg->nextmapname[0]) startgame(sg->nextmapname, sg->nextgamemode);
+        else if(m_fourteam) { string map; copystring(map, sg->smapname); startgame(map, GMODE_OUTBREAKTEAMS, 15); }
         else maprot.next();
         sg->nextmapname[0] = '\0';
         map_queued = false;

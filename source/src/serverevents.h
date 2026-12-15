@@ -167,6 +167,7 @@ void processevents()
     {
         client *c = clients[i];
         if(c->type==ST_EMPTY) continue;
+        if(m_fourteam && (c->outbreakextracted || sg->gamemillis >= outbreak_round::DURATION_MS)) { c->events.setsize(0); continue; }
         if(c->state.akimbomillis && c->state.akimbomillis < sg->gamemillis) { c->state.akimbomillis = 0; c->state.akimbo = false; }
         while(c->events.length())
         {

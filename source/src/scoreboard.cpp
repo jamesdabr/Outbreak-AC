@@ -361,7 +361,7 @@ void renderscores(void *menu, bool init)
         {
             concatstring(modeline, ", intermission");
 
-            if(m_fourteam) concatstring(modeline, ", team test complete");
+            if(m_fourteam) concatstring(modeline, ", round over - extracted players win");
             else if (m_teammode) // Add in the winning team
             {
                 switch(winner)

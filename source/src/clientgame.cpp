@@ -21,6 +21,96 @@ bool outbreakactive() { return false; }
 #else
 bool outbreakactive() { return outbreak && !m_mp(gamemode) && !multiplayer(NULL) && !watchingdemo; }
 #endif
+// Presentation follows server snapshots; only the server awards extraction.
+static bool roundvalid = false, roundexitset = false, roundextracted = false;
+static int roundelapsed = 0, roundreceived = 0, roundwinners = 0, roundmarker = 0;
+static vec roundexit(0, 0, 0);
+
+static void resetoutbreakround()
+{
+    roundvalid = roundexitset = roundextracted = false;
+    roundelapsed = roundreceived = roundwinners = roundmarker = 0;
+}
+
+bool outbreakroundlocked()
+{
+    return m_fourteam && roundvalid && (roundextracted || outbreak_round::phase(roundelapsed) == outbreak_round::RESULTS);
+}
+
+void receiveoutbreakround(ucharbuf &p)
+{
+    const int duration = getint(p), elapsed = getint(p), exitset = getint(p);
+    int coords[3]; loopi(3) coords[i] = getint(p);
+    const int extracted = getint(p), winners = getint(p);
+    if(p.overread() || !m_fourteam || duration != outbreak_round::PHASE_MS || elapsed < 0 || elapsed > outbreak_round::DURATION_MS ||
+       (exitset != 0 && exitset != 1) || (extracted != 0 && extracted != 1) || winners < 0 || (extracted && !winners))
+    { neterr("Outbreak round state"); return; }
+    const int previous = roundvalid ? outbreak_round::phase(roundelapsed) : -1;
+    roundvalid = true;
+    roundelapsed = elapsed;
+    roundreceived = totalmillis;
+    roundexitset = exitset != 0;
+    roundextracted = extracted != 0;
+    roundwinners = winners;
+    loopi(3) roundexit[i] = coords[i]/DMF;
+    const int phase = outbreak_round::phase(roundelapsed);
+    if(previous != phase)
+        conoutf("Outbreak phase: %s", outbreak_round::name(phase));
+    if(phase == outbreak_round::RESULTS && previous != phase)
+        conoutf("%s | Winners: %d", outbreak_round::result(roundextracted, roundwinners), roundwinners);
+}
+
+const char *outbreakroundhud()
+{
+    if(!m_fourteam) return NULL;
+    static string text;
+    if(!roundvalid) { copystring(text, "Round starting..."); return text; }
+    const int phase = outbreak_round::phase(roundelapsed);
+    if(phase == outbreak_round::RESULTS)
+    {
+        formatstring(text)("%s | Winners: %d", outbreak_round::result(roundextracted, roundwinners), roundwinners);
+        return text;
+    }
+    // Interpolate the digits, but change phases/open the exit only on server acknowledgement.
+    const int elapsed = min((phase+1)*outbreak_round::PHASE_MS, roundelapsed + clamp(totalmillis-roundreceived, 0, 2000));
+    const int seconds = (outbreak_round::DURATION_MS - elapsed + 999)/1000;
+    const int phaseleft = ((phase+1)*outbreak_round::PHASE_MS - elapsed + 999)/1000;
+    formatstring(text)("%02d:%02d | %s %02d:%02d | %s", seconds/60, seconds%60, outbreak_round::name(phase), phaseleft/60, phaseleft%60,
+        roundextracted ? "Extracted - wait for results" : !roundexitset ? "Exit not marked" : phase == outbreak_round::EXIT ? "Extraction OPEN" : "Extraction closed");
+    return text;
+}
+
+COMMANDF(outbreakroundstatus, "", (void)
+{
+    const char *text = outbreakroundhud();
+    result(text ? text : "Not an Outbreak round");
+});
+
+COMMANDF(outbreaksetexit, "", (void)
+{
+    if(!m_fourteam) { conoutf("Select Outbreak Teams (mode 22) first."); return; }
+    addmsg(SV_OUTBREAKEXIT, "r");
+});
+
+static void updateoutbreakpresentation()
+{
+    if(!m_fourteam || !roundvalid) return;
+    if(outbreakroundlocked())
+    {
+        player1->attacking = player1->jumpnext = false;
+        player1->move = player1->strafe = 0;
+    }
+    if(!roundexitset || outbreak_round::phase(roundelapsed) == outbreak_round::RESULTS || lastmillis - roundmarker < 100) return;
+    roundmarker = lastmillis;
+    loopi(24)
+    {
+        const float angle = i*2*PI/24;
+        vec point(roundexit);
+        point.x += 4*cosf(angle); point.y += 4*sinf(angle); point.z += 0.25f;
+        particle_splash(outbreak_round::exit_open(roundelapsed) ? 13 : 14, 1, 200, point);
+    }
+}
+
 // Owner-requested minimal local camera/timer/extraction mock. No network authority.
 static extractiontestround extractionround;
 static vec extractionzone(0, 0, 0);
@@ -882,6 +972,7 @@ void updateworld(int curtime, int lastmillis)        // main game update loop
     movelocalplayer(); c2sinfo(player1);
     // No sleep execution, edit synchronisation, BotManager or updateoutbreak.
 #else
+    updateoutbreakpresentation();
     updateextractiontest(curtime);
     // process command sleeps
     sleepssemaphore->wait();
@@ -908,6 +999,7 @@ void updateworld(int curtime, int lastmillis)        // main game update loop
     movebounceents();
     moveotherplayers();
     gets2c();
+    updateoutbreakpresentation();
     showrespawntimer();
 
     // Added by Rick: let bots think
@@ -1005,6 +1097,7 @@ void spawnplayer(playerent *d)
 
 void respawnself()
 {
+    if(outbreakroundlocked()) return;
     if(extractiontestactive() && (extractionround.running || extractionround.finished)) return;
 #if defined(OUTBREAK_NETWORK_CLIENT) && defined(__EMSCRIPTEN__) && !defined(STANDALONE)
     if(browsernet_spawn_request_allowed()) addmsg(SV_TRYSPAWN,"r");
@@ -1253,12 +1346,12 @@ void silenttimeupdate(int milliscur, int millismax)
 
 void timeupdate(int milliscur, int millismax)
 {
-    if (ispaused) return;
+    if(ispaused && !m_fourteam) return;
     static int lastgametimedisplay = 0;
 
     silenttimeupdate(milliscur, millismax);
     int lastdisplay = lastmillis - lastgametimedisplay;
-    if(lastdisplay >= 0 && lastdisplay <= 1000) return; // avoid double-output
+    if(minutesremaining && lastdisplay >= 0 && lastdisplay <= 1000) return; // never suppress the deadline
     lastgametimedisplay = lastmillis;
 
     if(!minutesremaining)
@@ -1406,6 +1499,7 @@ void startmap(const char *name, bool reset, bool norespawn)   // called just aft
 {
     extractionround.reset();
     extractionzoneplaced = false;
+    resetoutbreakround();
     player1->type = ENT_PLAYER; // intermission VP requires ENT_CAMERA
     extern bool canceldownloads;
     canceldownloads = false;

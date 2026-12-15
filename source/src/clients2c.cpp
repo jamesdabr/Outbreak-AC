@@ -1032,6 +1032,10 @@ void parsemessages(int cn, playerent *d, ucharbuf &p, bool demo = false)
                 d->ping = getint(p);
                 break;
 
+            case SV_OUTBREAKROUND:
+                receiveoutbreakround(p);
+                break;
+
             case SV_TIMEUP:
             {
                 int curgamemillis = getint(p);

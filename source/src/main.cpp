@@ -1355,8 +1355,8 @@ void checkinput()
     if (focused) { if (grabinput != (focused > 0)) inputgrab(grabinput = focused > 0, shouldgrab); focused = 0; }
 }
 
-VARF(gamespeed, 10, 100, 1000, if(multiplayer()) gamespeed = 100);
-VARF(paused, 0, 0, 1, if(multiplayer()) paused = 0);
+VARF(gamespeed, 10, 100, 1000, if(multiplayer() || m_fourteam) gamespeed = 100);
+VARF(paused, 0, 0, 1, if(multiplayer() || m_fourteam) paused = 0);
 
 bool inmainloop = false;
 static int clockrealbase = 0, clockvirtbase = 0;
@@ -1711,9 +1711,9 @@ static void mainloopframe()
     gameplayelapsed = browserlocalelapsed(elapsed);
 #endif
     entropy_add_byte(elapsed);
-    if(multiplayer(NULL))
+    if(multiplayer(NULL) || m_fourteam)
     {
-        if(ispaused) curtime = 0;
+        if(ispaused && !m_fourteam) curtime = 0;
         else curtime = gameplayelapsed;
     }
     else

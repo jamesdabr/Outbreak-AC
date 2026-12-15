@@ -21,7 +21,7 @@ claim newly colored character art. Native third-person view is enabled in this m
 ## Local playtest
 
 Pull the updated source and **rebuild both the native client and dedicated server**
-using your platform's native build tools. The fork protocol is now **-1301**;
+using your platform's native build tools. The fork protocol is now **-1302**;
 previous binaries and stock AssaultCube clients cannot join this version.
 
 For a quick one-client check, start the newly built native client, open its console
@@ -87,7 +87,8 @@ loading/dead reservation, respawn identity, release/rejoin, invalid requests and
 legacy-mode guards. It starts no sockets or workers. These simulated participants
 are not a16-person network playtest.
 
-This is the teams milestone. It does not join the earlier single-player extraction
-mock to multiplayer or award extraction wins based on kills. Legacy flag modes
+Mode22 now also has standard server-controlled rounds and a basic prototype exit;
+see [rounds-test.md](rounds-test.md). Extraction outcomes are individual; kills do
+not award extraction wins. Legacy flag modes
 retain their two-side rules; the extra sides are admitted only in mode22. The
 browser build and gateway have not been rebuilt or playtested for this change.
