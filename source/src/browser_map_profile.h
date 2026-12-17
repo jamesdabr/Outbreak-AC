@@ -17,9 +17,9 @@ namespace ob_browser_map {
 #ifdef OUTBREAK_BROWSER_SOLO
 extern bool checkpoint, walkthrough;
 extern int walksite;
-const int farmhand_motion = 12, farmhand_site = 13;
-inline bool farmhand_preview() { return checkpoint && walkthrough && walksite == farmhand_site; }
-inline bool farmhand_moving() { return checkpoint && walkthrough && walksite == farmhand_motion; }
+const int walker_motion = 12, walker_angles = 13, walker_lineup = 14;
+inline bool walker_preview() { return checkpoint && walkthrough && walksite >= walker_motion && walksite <= walker_lineup; }
+inline bool walker_moving() { return walker_preview() && walksite == walker_motion; }
 #endif
 inline const char *name() {
 #if defined(OUTBREAK_BROWSER_SOLO)

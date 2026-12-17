@@ -533,7 +533,7 @@ void recomputecamera()
         intersectgeometry(player1->o, end);
         float fraction = max(0.0f, (end.dist(player1->o) - .35f)/boom.magnitude());
         chasecam.o = vec(boom).mul(fraction).add(player1->o);
-        if(ob_browser_map::farmhand_preview() || ob_browser_map::farmhand_moving())
+        if(ob_browser_map::walker_preview())
         {
             // Inspect the model at chest level without the local avatar in the way.
             chasecam.o = player1->o;

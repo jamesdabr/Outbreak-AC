@@ -1,6 +1,7 @@
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
-#include "browser_map_profile.h"
+#include <emscripten/emscripten.h>
+#include "outbreaklayout.h"
 #include "farmhand.h"
 #endif
 
@@ -1119,20 +1120,35 @@ void renderclientp(playerent *d)
 void renderclients()
 {
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(ob_browser_map::farmhand_moving())
+    if(ob_browser_map::walker_preview())
     {
-        farmhand_actor &walker = farmhand();
-        vec feet = walker.o;
-        feet.z -= walker.eyeheight;
-        rendermodel("outbreak/farmhand", walker.clip|ANIM_LOOP|ANIM_DYNALLOC, 0, 0,
-                    feet, 0, walker.yaw, 0, 0, walker.since, &walker);
-    }
-    else if(ob_browser_map::farmhand_preview())
-    {
-        // Three angles of the idle cycle. No gameplay entities or player slots.
-        const float angles[] = { 120, 180, 360 };
-        loopi(3) rendermodel("outbreak/farmhand", ANIM_IDLE|ANIM_LOOP, 0, 0,
-                             vec(172+i*4, 831, 0), 0, angles[i], 0, 10);
+        using outbreak_layout::walker_models;
+        const int count = sizeof(walker_models)/sizeof(walker_models[0]);
+        int selected = clamp(EM_ASM_INT({ return Module.walker | 0; }), 0, count-1);
+        if(ob_browser_map::walker_moving())
+        {
+            farmhand_actor &walker = farmhand();
+            vec feet = walker.o;
+            feet.z -= walker.eyeheight;
+            rendermodel(walker_models[selected], walker.clip|ANIM_LOOP|ANIM_DYNALLOC, 0, 0,
+                        feet, 0, walker.yaw, 0, 0, walker.since, &walker);
+        }
+        else if(ob_browser_map::walksite == ob_browser_map::walker_angles)
+        {
+            const float angles[] = { 120, 180, 360 };
+            loopi(3) rendermodel(walker_models[selected], ANIM_IDLE|ANIM_LOOP, 0, 0,
+                                 vec(172+i*4, 831, 0), 0, angles[i], 0, 10);
+        }
+        else
+        {
+            // Stagger breathing and turn the outer figures slightly inward.
+            loopi(count)
+            {
+                const float offset = i - (count-1)*.5f;
+                rendermodel(walker_models[i], ANIM_IDLE|ANIM_LOOP, 0, 0,
+                            vec(176+offset*3.4f, 826.5f, 0), 0, 180+offset*6, 0, 10, -i*431);
+            }
+        }
     }
 #endif
     playerent *d;

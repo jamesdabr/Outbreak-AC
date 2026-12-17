@@ -48,11 +48,14 @@ The launcher runs [checkpoint.py](checkpoint.py) during the local build. It prod
 
 This local build runs mode 22 with an embedded server in the tab. CPUs can get stuck and their aim is approximate. Gameplay audio is disabled. Each tab runs an independent match. The existing Blackwood multiplayer prototype remains separate. Keep the generated bundle local under the original asset terms.
 
-## Preview the Farmhand Walker
+## Preview the Walkers
 
-Select **Blackwood**, choose a **Character preview** under **Walkthrough start**, then click **Walk through the map without CPUs**. Click inside the game to capture the mouse.
+Select **Blackwood**. Under **Walkthrough start**, scroll to **Character preview**. Pick a view, choose a Walker if prompted, then click **Walk through the map without CPUs**. Click inside the game to capture the mouse.
 
-- **Farmhand · Follow me** starts with one Walker crossing the dairy yard. Give him a few seconds to notice you. He turns, approaches and stops about seven units away so you can inspect him. Hold **S** for about a second to see him quicken his pace. Sidestep with **A** or **D** to watch him turn. If he loses sight of you, he heads toward your last known position for up to four seconds before returning to his patrol.
-- **Farmhand · Three angles** shows the same idle animation from the side, front and back. Walk around the figures with **WASD**.
+- **Walkers · Full lineup** shows all six characters in the dairy yard. From left to right they are the Farmhand, Nurse, Mechanic, Civilian, Soldier and Railway worker.
+- **Walker · Follow me** starts with one Walker crossing the yard. Give them a few seconds to notice you. They turn, approach and stop about seven units away for inspection. Hold **S** for about a second to see them quicken their pace. Sidestep with **A** or **D** to watch them turn. After losing sight of you, they head toward your last known position for up to four seconds before returning to patrol.
+- **Walker · Three angles** shows one character from the side, front and back. Walk around the figures with **WASD**.
 
-Both previews use a chest-height camera. The launcher builds a 96-frame MD3 from the [skin](farmhand.png) and [pose generator](farmhand.py). The moving Walker checks world collision and can use the waypoint graph to detour around cover. He occupies no roster slot. This preview has no attack, damage or blocking of player movement. The Walker stays out of regular matches.
+In either single-character view, press **[** or **]** to cycle backward or forward through the six Walkers. Switching during pursuit preserves the current position and movement.
+
+The launcher builds a 96-frame MD3 for each Walker from the [Farmhand rig](farmhand.py), the [original skin](farmhand.png) and [five additional skins](walkers/). They share the idle, shamble, pivot and pursuit animations. Clothing and proportions vary. Movement speed, perception and collision dimensions are the same. The moving Walker checks world collision and can use waypoints to detour around cover. Walkers occupy no roster slots. These previews have no attacks, damage or blocking of player movement. Walkers stay out of regular matches.

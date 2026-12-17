@@ -79,7 +79,22 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 <select id="site"><option value="0">A · Highway gate</option><option value="1">B · Emergency helipad</option><option value="2">C · Railway yard</option>
 <optgroup label="Team starts"><option value="3">Cedar Heights · NW</option><option value="4">North Orchard · NE</option><option value="5">Blackwood Dairy · SW</option><option value="6">Motor Works · SE</option></optgroup>
 <optgroup label="Around town"><option value="7">School</option><option value="8">Clinic</option><option value="9">Market square</option><option value="10">Pine Trail · Ranger station</option><option value="11">Freight Road · Depot</option></optgroup>
-<optgroup label="Character preview"><option value="12">Farmhand · Follow me</option><option value="13">Farmhand · Three angles</option></optgroup></select></div>
+<optgroup label="Character preview">
+<option value="14">Walkers · Full lineup</option>
+<option value="12">Walker · Follow me</option>
+<option value="13">Walker · Three angles</option>
+</optgroup></select>
+<div id="character" hidden>
+<label for="walker">Walker</label>
+<select id="walker">
+<option value="farmhand">Farmhand</option>
+<option value="nurse">Nurse</option>
+<option value="mechanic">Mechanic</option>
+<option value="civilian">Civilian</option>
+<option value="soldier">Soldier</option>
+<option value="railway">Railway worker</option>
+</select>
+</div></div>
 <button id="walk">Walk through the map without CPUs</button>
 </div>
 <aside>
@@ -123,6 +138,11 @@ byId('settings').onclick = () => byId('options').showModal();
 byId('sense').oninput = e => byId('value').value = e.target.value;
 quit.onclick = () => location.reload();
 canvas.oncontextmenu = e => e.preventDefault();
+const site = byId('site'), walker = byId('walker');
+site.onchange = () => {
+  byId('character').hidden = !['12','13'].includes(site.value);
+};
+site.onchange();
 const roster = byId('roster'), squads = roster.querySelectorAll('pre');
 const world = byId('world'), marker = byId('marker');
 function showPosition() {
@@ -133,6 +153,16 @@ function showPosition() {
 }
 function toggleOverlay(e) {
   if(!ready || failed || document.pointerLockElement !== canvas) return;
+  if(Module.previewWalker && ['BracketLeft','BracketRight'].includes(e.code)) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if(e.type === 'keydown' && !e.repeat) {
+      const step = e.code === 'BracketLeft' ? -1 : 1;
+      walker.selectedIndex = (walker.selectedIndex + step + walker.length) % walker.length;
+      Module.walker = walker.selectedIndex;
+    }
+    return;
+  }
   if(e.code === 'KeyM' && Module.checkpoint) {
     if(!e.repeat) {
       world.hidden = e.type !== 'keydown';
@@ -172,7 +202,10 @@ var Module = {
     squads.forEach((el,i) => { if(el.textContent !== rows[i]) el.textContent = rows[i]; });
     byId('clock').textContent = round;
     byId('action').textContent = action;
-    byId('bar').textContent = Module.walkthrough ? 'Walkthrough  •  ' + (Module.checkpoint ? byId('site').selectedOptions[0].text : 'Desert Village') : 'Red team  •  ' + cpus + ' CPUs  /  ' + down + ' down  /  ' + out + ' out';
+    let label = Module.checkpoint ? site.selectedOptions[0].text : 'Desert Village';
+    if(Module.previewWalker) label = walker.selectedOptions[0].text + '  •  [ / ] Change Walker';
+    byId('bar').textContent = Module.walkthrough ? 'Walkthrough  •  ' + label :
+      'Red team  •  ' + cpus + ' CPUs  /  ' + down + ' down  /  ' + out + ' out';
     byId('hud').hidden = byId('bar').hidden = !ready;
   }
 };
@@ -188,7 +221,9 @@ byId('walk').onclick = () => launch(true);
 function launch(walkthrough) {
   Module.checkpoint = map.value === 'checkpoint';
   Module.walkthrough = walkthrough;
-  Module.walksite = walkthrough && Module.checkpoint ? +byId('site').value : 0;
+  Module.walksite = walkthrough && Module.checkpoint ? +site.value : 0;
+  Module.previewWalker = [12, 13].includes(Module.walksite);
+  Module.walker = walker.selectedIndex;
   hint.textContent = 'Loading ' + map.selectedOptions[0].text + '…';
   byId('menu').hidden = true;
   byId('game').hidden = false;

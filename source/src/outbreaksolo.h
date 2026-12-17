@@ -296,7 +296,7 @@ namespace solo
            !team_isactive(clients[0]->team)) return;
         if(ob_browser_map::walkthrough)
         {
-            if(ob_browser_map::farmhand_moving() && player1->state == CS_ALIVE)
+            if(ob_browser_map::walker_moving() && player1->state == CS_ALIVE)
                 movefarmhand(sg->gamemillis);
             return;
         }

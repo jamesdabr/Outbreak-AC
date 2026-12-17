@@ -1,9 +1,21 @@
-"""Build the original Blackwood farmhand with animated MD3 poses."""
+"""Build Blackwood Walker models from the animated Farmhand rig."""
+from importlib import import_module
 from math import cos, pi, sin, sqrt
 from pathlib import Path
 import shutil
 from struct import pack
 
+
+# Width, height and torso depth vary visually. All use the same movement
+# distances, ground plane and collision body.
+VARIANTS = {
+    'farmhand': (1, 1, 1),
+    'nurse': (.89, .94, .90),
+    'mechanic': (1.15, .99, 1.14),
+    'civilian': (.96, .97, .97),
+    'soldier': (1.08, 1.02, 1.10),
+    'railway': (1.04, 1, 1.06),
+}
 
 # Animation name, engine channel, frames per second and travel per cycle.
 # AC's slow locomotion channel is called "crouch walk" even for custom models.
@@ -77,17 +89,30 @@ def rotate(f, z, pivot, height, angle):
     return (pivot+(f-pivot)*c-(z-height)*s, height+(f-pivot)*s+(z-height)*c)
 
 
-def build(folder):
+def skin_path(name):
+    if name == 'farmhand':
+        return Path(__file__).with_suffix('.png')
+    return Path(__file__).parent / 'walkers' / (name + '.png')
+
+
+def build(folder, variant='farmhand'):
     folder.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(Path(__file__).with_suffix('.png'), folder / 'skin.png')
+    shutil.copyfile(skin_path(variant), folder / 'skin.png')
     config = ['md3load tris.md3', 'md3skin body skin.png', 'mdlscale 100', 'mdlcullface 0']
     for i, (_, channel, fps, _) in enumerate(CLIPS):
         config.append(f'md3anim "{channel}" {i*FRAMES} {FRAMES} {fps}')
     (folder / 'md3.cfg').write_text('\n'.join(config)+'\n')
-    (folder / 'tris.md3').write_bytes(mesh())
+    (folder / 'tris.md3').write_bytes(mesh(variant))
 
 
-def mesh():
+def mesh(variant='farmhand'):
+    width, height, torso_depth = VARIANTS[variant]
+    remap = None
+    if variant != 'farmhand':
+        group = 'civic' if variant in ('nurse', 'civilian') else 'industrial'
+        package = f'{__package__}.' if __package__ else ''
+        remap = import_module(f'{package}walkers.{group}').uv
+
     # Each closed section has two UV islands. Split vertices at the side seams
     # so front and back can share the same positions without interpolating UVs.
     xyz, uv, faces = [], [], []
@@ -120,7 +145,11 @@ def mesh():
                     if 440 <= y <= 700 and offset >= 145:
                         # Give the forearms volume independent of the flat UV width.
                         x += side*t*6
-                    xyz.append((f*scale, x*scale, z*scale, part, side))
+                    # Shape clothing around the torso before animation. Leave
+                    # the leg and foot travel alone to preserve ground contact.
+                    if part == "torso":
+                        f *= torso_depth
+                    xyz.append((f*scale, x*scale*width, z*scale, part, side))
                     # Keep the UV seam inside the opaque edge of the atlas.
                     # The rear hairline starts below the front of the scalp.
                     edge = t - (.24 if part == "head" else .16)*t**5
@@ -132,18 +161,26 @@ def mesh():
                         v = min(y, 1224)
                     elif part == "arm" and y > 600:
                         v = min(y, 690)
-                    uv.append((s/1254, v/1254))
+                    coord = remap(variant, part, side, rear, s, v) if remap else (s/1254, v/1254)
+                    if not all(0 <= value <= 1 for value in coord):
+                        raise ValueError(f'{variant} {part} UV outside the skin at {coord}')
+                    uv.append(coord)
                     if j and k:
                         d = len(xyz)-1
                         a, b, c = d-stride-1, d-stride, d-1
                         if rear != (side < 0):
                             a, d = d, a
                         faces.extend(((a,b,c), (c,b,d)))
+        # Cap each half separately. A triangle spanning the two UV islands
+        # would sample the transparent strip between the front and back.
         for j in (0, len(rows)-1):
-            a = first+j*stride
-            b = a+len(rows)*stride
-            for k in range(steps):
-                faces.extend(((a+k,b+k,a+k+1), (b+k,b+k+1,a+k+1)))
+            for rear in (False, True):
+                base = first + (j + rear*len(rows))*stride
+                for k in range(1, steps):
+                    a, b = base+k, base+k+1
+                    if rear ^ (side < 0) ^ (j == 0):
+                        a, b = b, a
+                    faces.append((base, a, b))
 
     # Hips, belt, rib cage, shoulders, neck. The upper body leans forward.
     section([
@@ -205,7 +242,8 @@ def mesh():
     count = FRAMES*len(CLIPS)
     for name, _, _, stride in CLIPS:
         for i in range(FRAMES):
-            points = list(pose(xyz, i/FRAMES, stride, name == "pivot"))
+            points = [(f, x, z*height)
+                      for f, x, z in pose(xyz, i/FRAMES, stride, name == "pivot")]
             axes = list(zip(*points))
             frames.extend(pack('<10f16s', *map(min, axes), *map(max, axes), 0, 0, 48, 64,
                                f'{name}{i:02}'.encode()))
@@ -218,5 +256,5 @@ def mesh():
     surface = pack('<4s64s10i', b'IDP3', b'body', 0, count, 0, len(xyz), len(faces),
                    108, st, st, st+len(tex), end)
     start = 108 + len(frames)
-    header = pack('<4si64s9i', b'IDP3', 15, b'farmhand', 0, count, 0, 1, 0, 108, start, start, start+end)
+    header = pack('<4si64s9i', b'IDP3', 15, variant.encode(), 0, count, 0, 1, 0, 108, start, start, start+end)
     return header + frames + surface + triangles + tex + verts

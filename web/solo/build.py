@@ -80,7 +80,8 @@ def assets(pack, overview):
     for file in ['packages/maps/official/ac_desert.cgz', 'config/default_map_settings.cfg']:
         (pack / file).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / file, pack / file)
-    farmhand.build(pack / 'packages/models/outbreak/farmhand')
+    for variant in farmhand.VARIANTS:
+        farmhand.build(pack / 'packages/models/outbreak' / variant, variant)
     routes(pack / 'desert.routes')
     write_routes(pack / 'checkpoint.routes', *checkpoint.generate(pack / 'packages/maps', overview))
     cfg = pack / 'config/browser.cfg'
@@ -96,7 +97,8 @@ def current(out):
     stamp = min(p.stat().st_mtime_ns for p in outputs)
     inputs = [*sources(), *SRC.rglob('*.h'), *(ROOT / 'source/enet/include').rglob('*.h'),
               SRC / 'Makefile', HERE / 'controls.cfg', HERE / 'checkpoint.py', HERE / 'build.py',
-              HERE / 'farmhand.py', HERE / 'farmhand.png', ROOT / 'web/build/client-config.json',
+              HERE / 'farmhand.py', *(farmhand.skin_path(name) for name in farmhand.VARIANTS),
+              HERE / 'walkers/civic.py', HERE / 'walkers/industrial.py', ROOT / 'web/build/client-config.json',
               ROOT / 'config/default_map_settings.cfg', ROOT / 'bot/waypoints/ac_desert.wpt',
               ROOT / 'packages/maps/official/ac_desert.cgz']
     for folder in ['textures', 'models', 'misc', 'crosshairs']:
@@ -108,7 +110,8 @@ def current(out):
 def build(out):
     out.mkdir(parents=True, exist_ok=True)
     layout = out / 'checkpoint_layout.h'
-    data = checkpoint.layout()
+    models = ', '.join(f'"outbreak/{name}"' for name in farmhand.VARIANTS)
+    data = checkpoint.layout() + f'static const char *const walker_models[] = {{{models}}};\n'
     if not layout.exists() or layout.read_text() != data:
         layout.write_text(data)
     cfg = HERE / 'build.py'
