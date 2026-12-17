@@ -125,6 +125,9 @@ def build(out):
         if obj.exists() and obj.stat().st_mtime_ns > max(stamp, src.stat().st_mtime_ns):
             return obj
         flags = CFG['common_cxx'] + PORTS if cpp else CFG['common_c']
+        # Match the native Makefile for the renderer's shared model cache.
+        if src == SRC / 'rendermodel.cpp':
+            flags = [*flags, '-fno-strict-aliasing']
         cmd = ['em++' if cpp else 'emcc', *flags, '-DOUTBREAK_BROWSER_SOLO',
                '-I' + str(out), '-Isource/src', '-Isource/src/bot', '-Isource/enet/include',
                '-c', str(src), '-o', str(obj)]
@@ -140,7 +143,7 @@ def build(out):
         pack = Path(stage) / 'pack'
         assets(pack, out / 'blackwood.svg')
         subprocess.run(['em++', *map(str, objects), *PORTS, *CFG['link'],
-                        '--preload-file', str(pack) + '@/outbreak', '-o', str(out / 'game.js')],
+                        '--profiling-funcs', '--preload-file', str(pack) + '@/outbreak', '-o', str(out / 'game.js')],
                        cwd=ROOT, check=True)
     print('Browser build ready.', flush=True)
 

@@ -1648,9 +1648,9 @@ EM_JS(void, browserfoundationmetrics, (int frames, int rendered, int actor, doub
 #ifdef OUTBREAK_BROWSER_SOLO
 namespace ob_browser_map { bool checkpoint, walkthrough; int walksite; }
 EM_JS(void, publishsolo, (const char *round, const char *action, int count, const char *a, const char *b, const char *c, const char *d,
-                          int health, int armour, const char *weapon, int magazine, int reserve, int alive), {
+                          int health, int armour, const char *weapon, int magazine, int reserve, int alive, int slots, int equipped), {
     if (Module.onSolo) Module.onSolo(UTF8ToString(round), action ? UTF8ToString(action) : "", count,
-        [a,b,c,d].map(ptr => UTF8ToString(ptr)), health, armour, UTF8ToString(weapon), magazine, reserve, alive);
+        [a,b,c,d].map(ptr => UTF8ToString(ptr)), health, armour, UTF8ToString(weapon), magazine, reserve, alive, slots, equipped);
 });
 #endif
 
@@ -1683,9 +1683,21 @@ static void browserrendered()
             string rows[OUTBREAK_TEAM_COUNT] = {};
             int count = soloroster(rows);
             int gun = player1->weaponsel ? player1->weaponsel->type : GUN_KNIFE;
+            // Bits follow the 1/2/3 bindings. selectable() is transiently false during a switch.
+            int slots = 0, equipped = 0;
+            if(ob_browser_map::checkpoint && !ob_browser_map::walkthrough)
+            {
+                const int weapons[] = { GUN_PISTOL, GUN_ASSAULT, GUN_KNIFE };
+                loopi(3)
+                {
+                    int g = weapons[i];
+                    if(g == gun) equipped = 1 << i;
+                    if(g == gun || g == GUN_KNIFE || player1->mag[g] || player1->ammo[g]) slots |= 1 << i;
+                }
+            }
             publishsolo(outbreakroundhud(), outbreaklifehud(), count, rows[0], rows[1], rows[2], rows[3],
                         player1->health, player1->armour, guns[gun].title,
-                        gun == GUN_KNIFE ? -1 : player1->mag[gun], player1->ammo[gun], player1->state == CS_ALIVE);
+                        gun == GUN_KNIFE ? -1 : player1->mag[gun], player1->ammo[gun], player1->state == CS_ALIVE, slots, equipped);
         }
     }
 #endif

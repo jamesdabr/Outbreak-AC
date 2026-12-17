@@ -4,6 +4,8 @@ struct infected : farmhand_actor
 {
     int hp = 0, kind = WALKER, variant = 0, focus = -1;
     int think = 0, strike = 0, cooldown = 0, forget = 0, retire = 0;
+    int removeAt = 0;
+    bool falling() const { return !hp && lastmillis < removeAt; }
     vec aim = vec(0,0,0);
     route path;
 };
@@ -18,7 +20,7 @@ static int laststep, nextscan;
 
 void resetinfected()
 {
-    loopi(POOL) zombie(i).hp = 0;
+    loopi(POOL) zombie(i).hp = zombie(i).removeAt = 0;
     apexused = false;
     nextscan = laststep = 0;
 }
@@ -70,7 +72,7 @@ static bool deploy(int kind, int id, int owner, int now)
     if(kind < WALKER || kind > APEX || (kind == APEX && (apexused || !outbreak_round::exit_open(now)))) return false;
     int slot = kind == WALKER ? 0 : WALKER_CAP;
     const int end = kind == WALKER ? WALKER_CAP : POOL;
-    while(slot < end && zombie(slot).hp) ++slot;
+    while(slot < end && (zombie(slot).hp || zombie(slot).falling())) ++slot;
     if(slot == end) return false;
     infected &w = zombie(slot);
     w.eyeheight = w.maxeyeheight = kind == APEX ? 8 : kind == BRUTE ? 6.1f : 4.5f;
@@ -82,6 +84,7 @@ static bool deploy(int kind, int id, int owner, int now)
     static const int health[] = {54, 66, 110, 176, 352};
     w.kind = kind;
     w.hp = health[kind];
+    w.removeAt = 0;
     w.variant = (id + slot) % (sizeof(outbreak_layout::walker_models)/sizeof(const char *));
     w.strike = w.cooldown = 0;
     w.clip = ANIM_IDLE;
@@ -163,7 +166,13 @@ bool hitinfected(client &c, shotevent &shot)
         if(clients.inrange(cn) && getclient(cn) && infectedintersection(from,to,*getclient(cn),t) && t < best) return false;
     }
     hit->hp = max(0, hit->hp - guns[shot.gun].damage);
-    if(hit->hp && !hit->strike) investigate(*hit, c.state.o, sg->gamemillis);
+    if(!hit->hp)
+    {
+        hit->strike = 0;
+        hit->animate(ANIM_DEATH);
+        hit->removeAt = lastmillis + 4000;
+    }
+    else if(!hit->strike) investigate(*hit, c.state.o, sg->gamemillis);
     return true;
 }
 

@@ -683,9 +683,9 @@ void renderinfected()
     loopi(POOL)
     {
         infected &w = zombie(i);
-        if(!w.hp) continue;
+        if(!w.hp && !w.falling()) continue;
         vec foot(w.o); foot.z -= w.eyeheight;
         const char *name = w.kind ? models[w.kind] : outbreak_layout::walker_models[w.variant];
-        rendermodel(name, w.clip|ANIM_DYNALLOC|(w.strike ? 0 : ANIM_LOOP), 0,0,foot,0,w.yaw,0,0,w.since,&w);
+        rendermodel(name, w.clip|ANIM_DYNALLOC|(w.strike || !w.hp ? 0 : ANIM_LOOP), 0,0,foot,0,w.yaw,0,0,w.since,&w);
     }
 }

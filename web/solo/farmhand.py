@@ -20,7 +20,8 @@ VARIANTS = {
 # Animation name, engine channel, frames per second and travel per cycle.
 # AC's slow locomotion channel is called "crouch walk" even for custom models.
 CLIPS = [('idle', 'idle', 8, 0), ('shamble', 'crouch walk', 15, 3.6), ('pursue', 'run', 24, 5.2),
-         ('pivot', 'mapmodel', 24, 0), ('swipe', 'attack', 30, 0)]
+         ('pivot', 'mapmodel', 24, 0), ('swipe', 'attack', 30, 0),
+         ('collapse', 'death', 24, 0)]
 FRAMES = 24
 
 
@@ -83,6 +84,32 @@ def pose(vertices, phase, stride, pivot=False, swipe=False):
             x += sway*(1+weight*.75)
             z += hip-3.02 + breath*weight
         yield (16*f, 16*x, 16*z)
+
+
+def collapse(vertices, t):
+    """Buckle at the knees, tip backwards and settle on the ground."""
+    def smooth(x):
+        u = max(0, min(1, x))
+        return u*u*(3-2*u)
+
+    bend = smooth(t/.42) - smooth((t-.45)/.36)
+    fall = smooth((t-.12)/.69)
+    impact = max(0, sin(pi*(t-.81)/.19)) if t > .81 else 0
+    angle = fall*pi/2 - .055*impact
+    points = []
+    for (f, x, z), (_, _, _, part, side) in zip(pose(vertices, 0, 0), vertices):
+        f, x, z = f/16, x/16, z/16
+        if part == 'arm':
+            f, z = rotate(f, z, .17, 4.72, .44*bend - .24*fall)
+            x += side*max(0, 4.72-z)*.28*fall
+        # Rotate each joint about its parent, blending the knee seam.
+        if part not in ('leg', 'boot'):
+            f, z = rotate(f, z, 0, 3.02, -1.1*bend)
+        f, z = rotate(f, z, .55, 1.78, 1.28*bend*smooth((z-1.45)/.65))
+        f, z = rotate(f, z, 0, .5, angle-.42*bend)
+        points.append((f, x, z))
+    floor = min(z for _, _, z in points)
+    return [(16*f, 16*x, 16*(z-floor)) for f, x, z in points]
 
 
 def rotate(f, z, pivot, height, angle):
@@ -264,6 +291,7 @@ def mesh(variant='farmhand'):
     for name, _, _, stride in clips:
         for i in range(FRAMES):
             posed = (custom.pose(xyz, i/FRAMES, stride, name) if custom
+                     else collapse(xyz, i/(FRAMES-1)) if name == "collapse"
                      else pose(xyz, i/FRAMES, stride, name == "pivot", name == "swipe"))
             points = [(f, x, z*height) for f, x, z in posed]
             axes = list(zip(*points))

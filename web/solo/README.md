@@ -17,7 +17,7 @@ Each phase lasts five minutes. Gather supplies, follow the exit direction when t
 
 Choose **Play solo** on Blackwood. All 16 survivors spawn with a knife, 100 health and no armour. Follow the approach road to find a pistol, then check work areas and buildings for rifles and supplies. Walk over an item to take it. CPUs look for supplies too.
 
-- **1** selects the pistol, **2** the assault rifle and **3** the knife. The first firearm equips automatically. Pistol pickups give 20 rounds and rifles give 40, including the loaded magazine. Additional pickups replenish ammo.
+- **1** selects the pistol, **2** the assault rifle and **3** the knife. Scroll up for the next available weapon or down for the previous one. The strip below the ammo count highlights the equipped weapon. Empty guns disappear from the strip once you switch away. The first firearm equips automatically. Pistol pickups give 20 rounds and rifles give 40, including the loaded magazine. Additional pickups replenish ammo.
 - Health packs immediately restore up to 33 health. Helmets add 25 armour and vests add 50. Both bars cap at 100. There is no stored medical inventory.
 - Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes hit harder and the rare Apex can strike multiple survivors nearby. Live special attacks use simplified timing and damage. The separate showcase encounters below demonstrate their longer ability sequences.
 - Lethal damage downs a survivor. Hold **F** nearby for five seconds to revive them with 40 health. Bleed-out takes 60, 30 or 15 seconds depending on the phase when downed. Bleeding out during Gather respawns you with a knife. After Gather, bleeding out eliminates you.
@@ -67,7 +67,7 @@ Select **Blackwood**. Under **Walkthrough start**, scroll to **Character preview
 
 In either single-character view, press **[** or **]** to cycle backward or forward through the six Walkers. Switching during pursuit preserves the current position and movement.
 
-The launcher builds a 120-frame MD3 for each Walker from the [Farmhand rig](farmhand.py), the [original skin](farmhand.png) and [five additional skins](walkers/). They share the idle, shamble, pivot, pursuit and swipe animations. Clothing and proportions vary. Movement speed, perception and collision dimensions are the same. The moving Walker checks world collision and can use waypoints to detour around cover. Walkers occupy no roster slots. These previews have no attacks, damage or blocking of player movement.
+The launcher builds a 144-frame MD3 for each Walker from the [Farmhand rig](farmhand.py), the [original skin](farmhand.png) and [five additional skins](walkers/). They share the idle, shamble, pivot, pursuit, swipe and collapse animations. Clothing and proportions vary. Movement speed, perception and collision dimensions are the same. The moving Walker checks world collision and can use waypoints to detour around cover. In regular matches a kill immediately stops attacks and leaves the falling body visible for four seconds. Walkers occupy no roster slots. These previews have no attacks, damage or blocking of player movement.
 
 ## Try the Stalker
 

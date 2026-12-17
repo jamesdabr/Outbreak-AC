@@ -68,7 +68,13 @@ void computeraytable(float vx, float vy, float fov)
             {
                 sx += dx;
                 sy += dy;
-                if(SOLID(S(int(sx), int(sy))))    // 90% of time spend in this function is on this line
+                // The initial skip is estimated from adjacent rays. Never
+                // dereference a cell beyond the grid if it skipped the border.
+#ifdef OUTBREAK_BROWSER_SOLO
+                if(!(sx >= 0 && sy >= 0 && sx < ssize && sy < ssize) || SOLID(S(int(sx), int(sy))))
+#else
+                if(SOLID(S(int(sx), int(sy))))
+#endif
                 {
                     float dist = (float)(fabs(sx-vx)+fabs(sy-vy));
                     if(firstquarter || dist > rdist[k]) rdist[k] = dist;
