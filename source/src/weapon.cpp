@@ -2,6 +2,9 @@
 
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
+#include "sololoot.h"
+#endif
+#ifdef OUTBREAK_BROWSER_SOLO
 #include "stalker.h"
 #include "predator.h"
 #endif
@@ -313,6 +316,14 @@ static inline bool intersectcylinder(const vec &from, const vec &to, const vec &
 
 
 #ifdef OUTBREAK_BROWSER_SOLO
+bool infectedintersection(const vec &from, const vec &to, const playerent &w, float &distance)
+{
+    vec bottom(w.o), top(w.o);
+    bottom.z -= w.eyeheight;
+    top.z += w.aboveeye;
+    return intersectcylinder(from, to, bottom, top, w.radius, distance);
+}
+
 void predator_actor::shot(const vec &from, const vec &to)
 {
     if(stage == DEAD || previous < 0) return;
@@ -1107,7 +1118,13 @@ void weapon::renderaimhelp(bool teamwarning)
 }
 int weapon::dynspread() { return info.spread; }
 float weapon::dynrecoil() { return info.recoil; }
-bool weapon::selectable() { return this != owner->weaponsel && owner->state == CS_ALIVE && !owner->weaponchanging; }
+bool weapon::selectable()
+{
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(sololoot::enabled() && (type == GUN_ASSAULT || type == GUN_PISTOL) && !mag && !ammo) return false;
+#endif
+    return this != owner->weaponsel && owner->state == CS_ALIVE && !owner->weaponchanging;
+}
 bool weapon::deselectable() { return !reloading; }
 
 void weapon::equipplayer(playerent *pl)

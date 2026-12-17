@@ -1647,8 +1647,10 @@ EM_JS(void, browserfoundationmetrics, (int frames, int rendered, int actor, doub
 
 #ifdef OUTBREAK_BROWSER_SOLO
 namespace ob_browser_map { bool checkpoint, walkthrough; int walksite; }
-EM_JS(void, publishsolo, (const char *round, const char *action, int count, int down, int out, const char *a, const char *b, const char *c, const char *d), {
-    if (Module.onSolo) Module.onSolo(UTF8ToString(round), action ? UTF8ToString(action) : "", count, down, out, [a,b,c,d].map(ptr => UTF8ToString(ptr)));
+EM_JS(void, publishsolo, (const char *round, const char *action, int count, const char *a, const char *b, const char *c, const char *d,
+                          int health, int armour, const char *weapon, int magazine, int reserve, int alive), {
+    if (Module.onSolo) Module.onSolo(UTF8ToString(round), action ? UTF8ToString(action) : "", count,
+        [a,b,c,d].map(ptr => UTF8ToString(ptr)), health, armour, UTF8ToString(weapon), magazine, reserve, alive);
 });
 #endif
 
@@ -1671,14 +1673,20 @@ static void browserrendered()
 {
     ++browserrenderedframes; // called only after the actual game draw returns
 #ifdef OUTBREAK_BROWSER_SOLO
-    if((browserrenderedframes % 5) == 0 && player1 && m_fourteam)
+    if(player1 && m_fourteam)
     {
-        extern int soloroster(string *, int &, int &);
-        string rows[OUTBREAK_TEAM_COUNT] = {};
-        int down = 0, out = 0;
-        int count = soloroster(rows, down, out);
-        publishsolo(outbreakroundhud(), outbreaklifehud(), count, down, out,
-                    rows[0], rows[1], rows[2], rows[3]);
+        extern void solowaypoint();
+        solowaypoint();
+        if((browserrenderedframes % 5) == 0)
+        {
+            extern int soloroster(string *);
+            string rows[OUTBREAK_TEAM_COUNT] = {};
+            int count = soloroster(rows);
+            int gun = player1->weaponsel ? player1->weaponsel->type : GUN_KNIFE;
+            publishsolo(outbreakroundhud(), outbreaklifehud(), count, rows[0], rows[1], rows[2], rows[3],
+                        player1->health, player1->armour, guns[gun].title,
+                        gun == GUN_KNIFE ? -1 : player1->mag[gun], player1->ammo[gun], player1->state == CS_ALIVE);
+        }
     }
 #endif
     if(!strcmp(browserphase, "loading") &&

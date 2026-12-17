@@ -2,6 +2,7 @@
 
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
+#include <emscripten/emscripten.h>
 #include "stalker.h"
 #include "predator.h"
 #endif
@@ -123,24 +124,39 @@ const char *outbreaklifehud()
         return line;
     }
     if(!roundexitset || player1->state != CS_ALIVE) return NULL;
+#ifdef OUTBREAK_BROWSER_SOLO
+    return NULL; // The browser projects the revealed exit onto the game view.
+#else
     vec delta = vec(roundexit).sub(player1->o);
     int yaw = int(atan2f(delta.y, delta.x)/RAD + 90 - player1->yaw + 1080) % 360;
     static const char *direction[] = { "ahead", "ahead right", "right", "behind right", "behind", "behind left", "left", "ahead left" };
     const char *destination = "Exit";
-#ifdef OUTBREAK_BROWSER_SOLO
-    if(ob_browser_map::checkpoint)
-    {
-        static const char *names[] = { "A - Highway gate", "B - Helipad", "C - Railway yard" };
-        loopi(3)
-        {
-            const outbreak_layout::point &p = outbreak_layout::checkpoint_exits[i];
-            if(roundexit.x == p.x && roundexit.y == p.y) destination = names[i];
-        }
-    }
-#endif
     formatstring(line)("%s %s | %.0f units", destination, direction[((yaw+22)/45)%8], sqrtf(delta.sqrxy()));
     return line;
+#endif
 }
+
+#ifdef OUTBREAK_BROWSER_SOLO
+void solowaypoint()
+{
+    if(!roundvalid || !roundexitset || roundextracted || eliminated ||
+       player1->state != CS_ALIVE || roundelapsed >= outbreak_round::DURATION_MS)
+    {
+        EM_ASM({ if(Module.onExitMarker) Module.onExitMarker(null); });
+        return;
+    }
+    vec4 clip;
+    vec target(roundexit);
+    target.z += 6;
+    mvpmatrix.transform(target, clip);
+    const vec delta = vec(roundexit).sub(player1->o);
+    // Behind the camera, guide the turn instead of mirroring the projection.
+    const float x = clip.w > 0.01f ? clip.x/clip.w : (clip.x < 0 ? -2.f : 2.f);
+    const float y = clip.w > 0.01f ? clip.y/clip.w : 0.f;
+    EM_ASM({ if(Module.onExitMarker) Module.onExitMarker($0, $1, $2); },
+           x, y, int(sqrtf(delta.sqrxy()) + 0.5f));
+}
+#endif
 
 void receiveoutbreakround(ucharbuf &p)
 {
@@ -179,9 +195,14 @@ const char *outbreakroundhud()
     // Interpolate the digits, but change phases/open the exit only on server acknowledgement.
     const int elapsed = min((phase+1)*outbreak_round::PHASE_MS, roundelapsed + clamp(totalmillis-roundreceived, 0, 2000));
     const int seconds = (outbreak_round::DURATION_MS - elapsed + 999)/1000;
+#ifdef OUTBREAK_BROWSER_SOLO
+    formatstring(text)("%02d:%02d | %s", seconds/60, seconds%60,
+                       roundextracted ? "Extracted" : outbreak_round::name(phase));
+#else
     const int phaseleft = ((phase+1)*outbreak_round::PHASE_MS - elapsed + 999)/1000;
     formatstring(text)("%02d:%02d | %s %02d:%02d | %s", seconds/60, seconds%60, outbreak_round::name(phase), phaseleft/60, phaseleft%60,
         roundextracted ? "Extracted - wait for results" : !roundexitset ? (outbreak_layout::configured(getclientmap()) ? "Exit revealed at 10:00 remaining" : "Exit not marked") : phase == outbreak_round::EXIT ? "Extraction OPEN" : "Extraction closed");
+#endif
     return text;
 }
 

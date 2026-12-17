@@ -1,0 +1,264 @@
+// Included in namespace solo after the Blackwood navigation helpers.
+enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, WALKER_CAP = 12, POOL = WALKER_CAP+1 };
+struct infected : farmhand_actor
+{
+    int hp = 0, kind = WALKER, variant = 0, focus = -1;
+    int think = 0, strike = 0, cooldown = 0, forget = 0, retire = 0;
+    vec aim = vec(0,0,0);
+    route path;
+};
+static infected &zombie(int index)
+{
+    // Delay playerent construction until weapon definitions are initialized.
+    static infected pool[POOL];
+    return pool[index];
+}
+static bool apexused;
+static int laststep, nextscan;
+
+void resetinfected()
+{
+    loopi(POOL) zombie(i).hp = 0;
+    apexused = false;
+    nextscan = laststep = 0;
+}
+
+static bool available(client *c)
+{
+    return outbreakfreshposition(c) && !c->life.locked() && !c->outbreakextracted;
+}
+
+static bool safesite(int node, int owner, float height)
+{
+    if(node < 0 || node >= nodecount || !clients.inrange(owner) || !available(clients[owner])) return false;
+    vec point(nodes[node]);
+    point.z = height;
+    if(point.dist(clients[owner]->state.o) > 95) return false;
+    loopv(clients)
+    {
+        client *c = clients[i];
+        if(!outbreakfreshposition(c) || c->outbreakextracted) continue;
+        vec eye(c->state.o); eye.z += 4.2f;
+        if(eye.dist(point) < 32 || visible(eye, point)) return false;
+    }
+    if(camera1 && visible(camera1->o, point)) return false;
+    loopi(POOL) if(zombie(i).hp && zombie(i).o.dist(point) < 5) return false;
+    return true;
+}
+
+static void investigate(infected &w, const vec &foot, int now)
+{
+    w.target = foot;
+    w.target.z += 3;
+    w.focus = w.waypoint = -1;
+    w.forget = now + 30000;
+    w.retire = now + 55000;
+    w.think = 0;
+}
+
+static bool deploy(int kind, int id, int owner, int now)
+{
+    if(!clients.inrange(owner) || !available(clients[owner])) return false;
+    if(kind == -1)
+    {
+        if(id < 0 || id >= WALKER_CAP) return false;
+        infected &w = zombie(id);
+        if(!w.hp || w.forget > now || w.strike) return false;
+        investigate(w, clients[owner]->state.o, now);
+        return true;
+    }
+    if(kind < WALKER || kind > APEX || (kind == APEX && (apexused || !outbreak_round::exit_open(now)))) return false;
+    int slot = kind == WALKER ? 0 : WALKER_CAP;
+    const int end = kind == WALKER ? WALKER_CAP : POOL;
+    while(slot < end && zombie(slot).hp) ++slot;
+    if(slot == end) return false;
+    infected &w = zombie(slot);
+    w.eyeheight = w.maxeyeheight = kind == APEX ? 8 : kind == BRUTE ? 6.1f : 4.5f;
+    w.radius = kind == APEX ? 1.65f : kind == BRUTE ? 1.4f : 1.f;
+    if(!safesite(id, owner, w.eyeheight + w.aboveeye)) return false;
+    w.o = nodes[id]; w.o.z = w.eyeheight;
+    w.vel = vec(0,0,0);
+    if(collide(&w, true) || w.path.step(id, nearest(clients[owner]->state.o)) < 0) return false;
+    static const int health[] = {54, 66, 110, 176, 352};
+    w.kind = kind;
+    w.hp = health[kind];
+    w.variant = (id + slot) % (sizeof(outbreak_layout::walker_models)/sizeof(const char *));
+    w.strike = w.cooldown = 0;
+    w.clip = ANIM_IDLE;
+    w.since = lastmillis;
+    investigate(w, clients[owner]->state.o, now);
+    if(kind == APEX) apexused = true;
+    return true;
+}
+
+void directinfected()
+{
+    const int now = sg->gamemillis;
+    int count = 0;
+    loopi(POOL)
+    {
+        infected &w = zombie(i);
+        if(!w.hp) continue;
+        ++count;
+        EM_ASM({ Module.director.actor($0,$1,$2,$3,$4,$5); }, i,w.kind,w.o.x,w.o.y,w.hp,int(w.forget <= now));
+    }
+    // Nodes are all in the generator's flood from the highway exit. Offer
+    // bounded samples around each occupied sector, then validate again on use.
+    if(ready && now >= 6000 && now >= nextscan && now < outbreak_round::DURATION_MS && count < POOL)
+    {
+        nextscan = now + 3000;
+        int offered[9] = {};
+        loopv(clients)
+        {
+            if(!available(clients[i])) continue;
+            const vec &foot = clients[i]->state.o;
+            int sector = int(foot.x*3/1024) + 3*int(foot.y*3/1024);
+            if(sector < 0 || sector >= 9 || offered[sector] >= 6) continue;
+            int start = (now/1000*137 + i*739) % nodecount;
+            int tested = 0;
+            for(int j = 0; j < nodecount && tested < 40 && offered[sector] < 6; ++j)
+            {
+                int node = (start + j*97) % nodecount;
+                const vec &p = nodes[node];
+                if(p.squareddist(foot) > 90*90 || int(p.x*3/1024)+3*int(p.y*3/1024) != sector) continue;
+                ++tested;
+                if(!safesite(node, i, 6)) continue;
+                EM_ASM({ Module.director.site($0,$1,$2,$3); }, node, p.x, p.y, i);
+                ++offered[sector];
+            }
+        }
+    }
+    const int orders = EM_ASM_INT({ return Module.director.plan(); });
+    if(now < outbreak_round::DURATION_MS) loopi(min(orders, int(POOL)))
+    {
+        int kind = EM_ASM_INT({ return Module.director.order($0).kind; }, i);
+        int id = EM_ASM_INT({ return Module.director.order($0).id; }, i);
+        int owner = EM_ASM_INT({ return Module.director.order($0).owner; }, i);
+        if(deploy(kind, id, owner, now)) EM_ASM({ Module.director.accept($0); }, i);
+    }
+    EM_ASM({ Module.director.finish(); });
+}
+
+bool hitinfected(client &c, shotevent &shot)
+{
+    if(shot.gun == GUN_GRENADE || !available(&c)) return false;
+    vec from(shot.from), to(shot.to);
+    intersectgeometry(from, to);
+    float best = 1.001f;
+    infected *hit = NULL;
+    loopi(POOL)
+    {
+        infected &w = zombie(i);
+        float t;
+        if(!w.hp || !infectedintersection(from, to, w, t) || t >= best) continue;
+        if(shot.gun == GUN_KNIFE && from.dist(w.o) > 4.5f) continue;
+        hit = &w; best = t;
+    }
+    if(!hit) return false;
+    // A nearer survivor consumes the shot through the normal combat path.
+    for(int i = 1; i < c.events.length() && c.events[i].type == GE_HIT; ++i)
+    {
+        int cn = c.events[i].hit.target;
+        float t;
+        if(clients.inrange(cn) && getclient(cn) && infectedintersection(from,to,*getclient(cn),t) && t < best) return false;
+    }
+    hit->hp = max(0, hit->hp - guns[shot.gun].damage);
+    if(hit->hp && !hit->strike) investigate(*hit, c.state.o, sg->gamemillis);
+    return true;
+}
+
+static void track(infected &w, int now)
+{
+    w.think = now + 240;
+    float best = w.kind == WALKER ? 48 : 68;
+    w.focus = -1;
+    loopv(clients)
+    {
+        if(!available(clients[i])) continue;
+        vec eye(clients[i]->state.o); eye.z += 3;
+        float distance = eye.dist(w.o);
+        if(distance >= best || !visible(w.o,eye)) continue;
+        w.focus = i;
+        best = distance;
+        w.target = eye;
+        w.forget = now + 7000;
+        w.retire = now + 45000;
+    }
+    w.aim = w.target;
+    // Follow the graph all the way to each corner. Cutting diagonally to
+    // the next nearest node can trap a body against a building or crate.
+    if(now < w.forget && (w.waypoint >= 0 || !visible(w.o,w.target)))
+    {
+        if(w.waypoint < 0) w.waypoint = nearest(vec(w.o.x,w.o.y,0));
+        if(vec(nodes[w.waypoint]).sub(w.o).sqrxy() < .25f)
+        {
+            int goal = nearest(vec(w.target.x,w.target.y,0));
+            w.waypoint = w.waypoint == goal || w.focus >= 0 ? -1 : w.path.step(w.waypoint,goal);
+        }
+        if(w.waypoint >= 0) w.aim = nodes[w.waypoint];
+    }
+}
+
+static void moveinfected(int now)
+{
+    const int elapsed = clamp(now-laststep,0,250);
+    laststep = now;
+    loopi(POOL)
+    {
+        infected &w = zombie(i);
+        if(!w.hp) continue;
+        const bool ranged = w.kind == SCREAMER;
+        const float reach = ranged ? 24 : w.kind == APEX ? 7 : w.kind == BRUTE ? 4 : 3.2f;
+        if(w.strike)
+        {
+            if(now < w.strike) continue;
+            w.strike = 0;
+            w.think = 0;
+            static const int damage[] = {14, 20, 12, 28, 40};
+            loopvj(clients)
+            {
+                if(!available(clients[j]) || (w.kind != APEX && j != w.focus)) continue;
+                vec eye(clients[j]->state.o); eye.z += 3;
+                vec origin(w.o); origin.z = 3;
+                if(origin.dist(eye) <= reach && visible(origin,eye) && (!ranged || w.target.dist(eye) < 3))
+                    serverdamage(clients[j], NULL, damage[w.kind], GUN_PISTOL, false);
+            }
+            w.cooldown = now + (w.kind == WALKER ? 1050 : 1700);
+        }
+        if(now >= w.think) track(w, now);
+        if(now >= w.forget)
+        {
+            w.animate(ANIM_IDLE);
+            if(now >= w.retire && !visible(camera1->o,w.o)) w.hp = 0;
+            continue;
+        }
+        vec delta = vec(w.aim).sub(w.o);
+        delta.z = 0;
+        float dist = delta.magnitude();
+        if(dist > .01f) w.yaw = atan2f(delta.y,delta.x)/RAD + 90;
+        if(w.focus >= 0 && vec(w.target).sub(w.o).sqrxy() <= (reach-.35f)*(reach-.35f))
+        {
+            if(now >= w.cooldown)
+            {
+                w.strike = now + (w.kind == APEX ? 900 : ranged ? 650 : 400);
+                w.animate(ranged ? ANIM_JUMP : ANIM_ATTACK);
+            }
+            else w.animate(ANIM_IDLE);
+            continue;
+        }
+        if(dist < .4f) { w.animate(ANIM_IDLE); continue; }
+        delta.div(dist);
+        const float speed = w.kind == WALKER ? 5.2f : w.kind == STALKER ? 12.f : 7.f;
+        w.animate(ANIM_RUN);
+        for(int left = elapsed; left > 0; left -= 25)
+        {
+            float step = min(left,25)*speed*.001f;
+            if(!advance(w,delta,step))
+            {
+                if(w.waypoint < 0) w.waypoint = nearest(vec(w.o.x,w.o.y,0));
+                w.think = 0;
+                break;
+            }
+        }
+    }
+}

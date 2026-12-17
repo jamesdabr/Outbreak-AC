@@ -33,7 +33,7 @@ function run(state,world) {
   const redirected = commands.flatMap(c=>c.walkers||[]);
   const sites = commands.flatMap(c=>c.sites||[]);
   const spawned = kind => commands.filter(c=>c.kind===kind).flatMap(c=>c.sites).length;
-  const walkers = spawned('Walker'), specials = spawned('Apex')+spawned('Stalker');
+  const walkers = spawned('Walker'), specials = spawned('Apex')+spawned('Stalker')+spawned('Screamer')+spawned('Brute');
   assert.equal(new Set(sites).size,sites.length);
   assert.equal(new Set(redirected).size,redirected.length);
   assert.ok(redirected.every(id=>world.available.includes(id)));
@@ -109,6 +109,17 @@ assert.equal(run(during,population({walkers:13})).decisions[0].event,'HOLD');
 assert.deepEqual(evaluate(during,population({pendingPredators:undefined})),
   [{event:'HOLD',reason:'Missing population or event history',commands:[]}]);
 assert.equal(run(during,population({available:[1,1]})).decisions[0].event,'HOLD');
+
+// Live rules add quiet patrols and share the single special slot.
+const live = population({live:true, walkers:0, available:[], local:{}});
+const opening = time => run(generate({time,shots:0}), live);
+assert.equal(opening(5999).walkers,0);
+assert.equal(opening(6000).walkers,4); // Two occupied sectors have valid sites.
+assert.equal(opening(6000).specials,0);
+assert.equal(run(generate({time:420000}),live).decisions[0].commands[0].kind,'Screamer');
+assert.equal(run(generate({...late,seed:1}),live).decisions[0].commands[0].kind,'Brute');
+assert.equal(run(generate(late),live).decisions[0].commands[0].kind,'Apex');
+assert.equal(run(generate(late),{...live,predators:1}).specials,0);
 
 let trials=0;
 for(let walkers=0;walkers<=12;walkers++) for(let pending=0;pending<=12-walkers;pending++)

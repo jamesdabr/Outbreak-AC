@@ -13,6 +13,15 @@ Move with **WASD**, aim with the mouse, fire with left click, reload with **R**,
 
 Each phase lasts five minutes. Gather supplies, follow the exit direction when the clock reaches 10:00, then enter the extraction area after it opens at 05:00. Only players who extract win. If nobody extracts, everyone loses.
 
+## Blackwood survival round
+
+Choose **Play solo** on Blackwood. All 16 survivors spawn with a knife, 100 health and no armour. Follow the approach road to find a pistol, then check work areas and buildings for rifles and supplies. Walk over an item to take it. CPUs look for supplies too.
+
+- **1** selects the pistol, **2** the assault rifle and **3** the knife. The first firearm equips automatically. Pistol pickups give 20 rounds and rifles give 40, including the loaded magazine. Additional pickups replenish ammo.
+- Health packs immediately restore up to 33 health. Helmets add 25 armour and vests add 50. Both bars cap at 100. There is no stored medical inventory.
+- Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes hit harder and the rare Apex can strike multiple survivors nearby. Live special attacks use simplified timing and damage. The separate showcase encounters below demonstrate their longer ability sequences.
+- Lethal damage downs a survivor. Hold **F** nearby for five seconds to revive them with 40 health. Bleed-out takes 60, 30 or 15 seconds depending on the phase when downed. Bleeding out during Gather respawns you with a knife. After Gather, bleeding out eliminates you.
+
 ## Explore Blackwood
 
 Choose **World map** in the menu or hold **M** during play. The red dot shows your position, blue diamonds mark possible starting areas and green circles mark the three extraction sites. The map is north up. Choose **Exit details** for the [central site plan](checkpoint.svg).
@@ -30,9 +39,9 @@ The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine b
 | Pine Trail | A ranger station and logging camp on the western approach to B |
 | Freight Road | Depot, repair shop and container lanes on the eastern approach to C |
 
-Each starting district has two pistol ammo pickups, two primary ammo pickups, two health pickups and one helmet. Search the central aisles and nearby work areas. The 36 new buildings have ground-floor interiors and two opposing doors. The upper walls and canopies are scenery.
+The four starting districts have pistol and rifle pickups, medicine, helmets and body armour. Search the central aisles and nearby work areas. The 36 new buildings have ground-floor interiors and two opposing doors. The upper walls and canopies are scenery.
 
-**Play solo** randomly assigns the four squads to starting areas and selects one exit for the round. At 10:00 remaining, the HUD names the active site and gives a direction and distance. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final five minutes.
+**Play solo** randomly assigns the four squads to starting areas and selects one exit for the round. At 10:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final five minutes.
 
 Select a **Walkthrough start** and choose **Walk through the map without CPUs**. Starting at A, B or C faces you north toward that fixed exit. Starting in a district faces you along its inbound road and lets the server choose the exit. The five **Around town** choices face north toward their front doors. Hold **W** to walk inside. The usual clock and extraction rules apply. This setting does not affect Play solo.
 
@@ -58,7 +67,7 @@ Select **Blackwood**. Under **Walkthrough start**, scroll to **Character preview
 
 In either single-character view, press **[** or **]** to cycle backward or forward through the six Walkers. Switching during pursuit preserves the current position and movement.
 
-The launcher builds a 96-frame MD3 for each Walker from the [Farmhand rig](farmhand.py), the [original skin](farmhand.png) and [five additional skins](walkers/). They share the idle, shamble, pivot and pursuit animations. Clothing and proportions vary. Movement speed, perception and collision dimensions are the same. The moving Walker checks world collision and can use waypoints to detour around cover. Walkers occupy no roster slots. These previews have no attacks, damage or blocking of player movement. Walkers stay out of regular matches.
+The launcher builds a 120-frame MD3 for each Walker from the [Farmhand rig](farmhand.py), the [original skin](farmhand.png) and [five additional skins](walkers/). They share the idle, shamble, pivot, pursuit and swipe animations. Clothing and proportions vary. Movement speed, perception and collision dimensions are the same. The moving Walker checks world collision and can use waypoints to detour around cover. Walkers occupy no roster slots. These previews have no attacks, damage or blocking of player movement.
 
 ## Try the Stalker
 
@@ -68,7 +77,7 @@ Select **Blackwood → Walkthrough start → Stalker · Pounce encounter** and c
 - If pinned, tap **E** four times to shake it off. The preview also releases you after 4.5 seconds. You can still aim and shoot during a pin.
 - Fire at the torso to interrupt an attack. Three hits defeat the Stalker. Press **Esc** and choose **Back to menu** to try again.
 
-This encounter uses temporary tuning. The pin restricts movement without taking survivor health. The Stalker has one local target and a short memory of its last sighting. It has no Director, team targeting or regular match spawns.
+This encounter uses temporary tuning. The pin restricts movement without taking survivor health. The Stalker has one local target and a short memory of its last sighting. This walkthrough runs independently of the round Director.
 
 ## Try the other Predators
 
@@ -80,15 +89,15 @@ In **Blackwood → Walkthrough start**, choose a **Predator encounter** and clic
 
 Under **Character preview**, select **Predators · Full lineup** to compare the Stalker, Screamer, Brute and Apex from left to right. Each also has a passive **Three angles** view.
 
-All encounters are repeatable by returning to the menu with **Esc** and **Back to menu**. The three new enemies have temporary health values of 5, 8 and 16. They affect movement without taking survivor health. The two escort Walkers only demonstrate the call. The Apex is guaranteed in its preview so you can practice. These characters do not spawn in regular rounds. Director selection, rare extraction events and multiplayer combat are pending.
+All encounters are repeatable by returning to the menu with **Esc** and **Back to menu**. The three new enemies have temporary health values of 5, 8 and 16. They affect movement without taking survivor health. The two escort Walkers only demonstrate the call. The Apex is guaranteed in its preview so you can practice. These walkthrough settings do not apply to the live solo round.
 
-## Inspect the Director dry run
+## Inspect the live Director
 
 Start a normal **Blackwood** solo round with `./play-browser.sh`. In the browser console, inspect `window.OUTBREAK_DIRECTOR`. The embedded server publishes a new snapshot on its round update, roughly once a second and on life or phase changes. Walkthroughs and Desert do not enable this observer.
 
 - `state` includes time in milliseconds, phase, revealed exit or null, team and life records, and a 3 × 3 regional summary. Positions are server foot coordinates. Missing or stale positions are null. Shots and downs cover the previous 15 seconds. Reloads do not count.
-- `world` describes the population used for this evaluation. Regular rounds currently have zero infected. Live placement checks are unavailable, so the evaluator blocks new spawns. No commands are sent back to the engine.
-- `decisions` records recommendations and reasons by region. The 12 Walker and one Predator caps apply across all regions, including pending allocations. The Apex uses the Predator slot and can appear at most once per round. These are provisional policy limits, not measured browser capacity.
+- `world` describes the population used for this evaluation. Its actor list is captured before each decision. The embedded server checks distance, visibility, collision, route and population before committing a spawn.
+- `decisions` records recommendations and reasons by region. Check `accepted` for orders the engine actually executed. The 12 Walker and one Predator caps apply across all regions, including pending allocations. The Apex uses the Predator slot and can appear at most once per round. These are provisional policy limits, not measured browser capacity.
 
 Run the generated scenarios from the repository root with Node.js. No package installation is needed.
 
@@ -97,4 +106,4 @@ node web/solo/director-scenarios.cjs
 node web/solo/director-scenarios.cjs --json > /tmp/blackwood-director.json
 ```
 
-The JSON includes the generated snapshots, simulated population and placement checks, and every proposed command. The simulator supplies regional occupants separately from idle Walkers available to move. Each spawn site represents a distinct prevalidated slot. Before any future execution, the server must recheck the population, visibility, distance and route and commit reservations and event history across ticks. The browser observer has no authority to do this.
+The JSON includes the generated snapshots, simulated population and placement checks, and every proposed command. The simulator supplies regional occupants separately from idle Walkers available to move. Each spawn site represents a distinct prevalidated slot. These generated cases run independently of live matches.

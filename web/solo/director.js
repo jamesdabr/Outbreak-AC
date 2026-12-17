@@ -1,4 +1,4 @@
-// Read-only Blackwood observer and dry-run policy. No engine command sink.
+// Blackwood solo policy. The embedded server validates and commits each order.
 (function () {
   'use strict';
   const caps = Object.freeze({walkers: 12, predators: 1, apexPerRound: 1});
@@ -45,7 +45,7 @@
   }
 
   // The caller supplies confirmed population, reservations and spawn checks.
-  // Only a simulator may apply the proposed deltas to its own next snapshot.
+  // A live frame uses the same budget as the standalone scenarios.
   function evaluate(state, world) {
     const {walkers, predators, pendingWalkers, pendingPredators, apexUsed, overrunUsed,
            available, recoveryUntil, sites} = world;
@@ -78,7 +78,8 @@
       const isolated = state.phase === 'Make the run' && target &&
         state.players.every(p => p.id === r.active[0] || p.life !== 'active' ||
           (p.position && distance(p.position, target.position) > 48));
-      if(!atExit && !loud && !isolated) return decision('HOLD','Quiet region');
+      const quiet = !atExit && !loud && !isolated;
+      if(quiet && (!world.live || state.timeMs < 6000)) return decision('HOLD','Quiet region');
       const blocked = [];
       function spawn(kind, count) {
         if(!count) return;
@@ -103,6 +104,13 @@
       }
       if(apex && apexUsed) blocked.push('Apex already used');
       else if(apex) spawn('Apex',1);
+      if(quiet) {
+        spawn('Walker', Math.max(0, 2-(world.local[key] || 0)));
+        return commands.length ? {...decision('PATROL','Occupied district'), recoveryMs:15000}
+                               : decision('HOLD','Quiet region');
+      }
+      if(world.live && !apex && state.phase !== 'Gather' && (loud || atExit))
+        spawn(atExit ? 'Brute' : 'Screamer', 1);
       if(!atExit && !loud) {
         spawn('Stalker',1);
         if(commands.length) {
@@ -131,9 +139,12 @@
   }
 
   function observe(publish) {
-    let events, frame, seed;
+    let events, frame, seed, world, recoveryUntil, apexUsed, overrunUsed, orders, report;
+    const kinds = ['Walker','Stalker','Screamer','Brute','Apex'];
     return {
       reset() {
+        recoveryUntil = {};
+        apexUsed = overrunUsed = false;
         events = [];
         frame = null;
         seed = crypto.getRandomValues(new Uint32Array(1))[0];
@@ -145,18 +156,51 @@
       begin(time,phase,exit) {
         events = events.filter(e => e.time > time-15000);
         frame = {time,phase,exit,players:[],events,seed};
+        world = {live:true,walkers:0,predators:0,pendingWalkers:0,pendingPredators:0,local:{},
+          available:[],sites:[],recoveryUntil:{...recoveryUntil},apexUsed,overrunUsed,actors:[]};
       },
       player(id,team,life,health,helper,position) {
         frame.players.push({id,team,life:lives[life],health,helper:helper < 0 ? null : helper,position});
       },
-      finish() {
-        const state = snapshot(frame);
-        // Normal solo has no infected actors, reservations or event executor.
-        // No spawn point can pass validation until engine queries are wired.
-        const world = {walkers:0,predators:0,pendingWalkers:0,pendingPredators:0,local:{},
-          available:[],sites:null,recoveryUntil:{},apexUsed:false,overrunUsed:false};
-        publish({dryRun:true,caps,state,world,decisions:evaluate(state,world)});
-      }
+      actor(id, kind, x, y, hp, idle) {
+        const key = region([x,y]);
+        world.actors.push({id,kind:kinds[kind],x,y,hp});
+        if(kind) world.predators++;
+        else {
+          world.walkers++;
+          if(idle) world.available.push(id);
+          else world.local[key] = (world.local[key] || 0) + 1;
+        }
+      },
+      site(id, x, y, owner) {
+        world.sites.push({id,region:region([x,y]),owner,hidden:true,safeDistance:true,reachable:true});
+      },
+      plan() {
+        const state = snapshot(frame), decisions = evaluate(state,world);
+        orders = [];
+        for(const d of decisions) {
+          const hunt = d.commands.find(c => c.type === 'HUNT');
+          for(const c of d.commands) {
+            if(c.type === 'SPAWN') for(const id of c.sites) {
+              const site = world.sites.find(s => s.id === id);
+              orders.push({d,kind:kinds.indexOf(c.kind),id,owner:hunt?.initialTarget ?? site.owner});
+            }
+            if(c.walkers) for(const id of c.walkers)
+              orders.push({d,kind:-1,id,owner:state.regions[d.region].active[0]});
+          }
+        }
+        report = {dryRun:false,caps,state,world,decisions,accepted:[]};
+        return orders.length;
+      },
+      order(i) { return orders[i]; },
+      accept(i) {
+        const {d,kind,id,owner} = orders[i];
+        recoveryUntil[d.region] = frame.time + d.recoveryMs;
+        if(kind === 4) apexUsed = true;
+        if(d.event === 'OVERRUN') overrunUsed = true;
+        report.accepted.push({event:d.event,kind:kinds[kind] || 'Redirect',id,owner});
+      },
+      finish() { publish(report); }
     };
   }
   const api = {caps, snapshot, evaluate, observe, region};

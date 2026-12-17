@@ -1121,6 +1121,8 @@ void renderclientp(playerent *d)
 void renderclients()
 {
 #ifdef OUTBREAK_BROWSER_SOLO
+    extern void renderinfected();
+    if(ob_browser_map::checkpoint && !ob_browser_map::walkthrough) renderinfected();
     if(ob_browser_map::predator_preview())
     {
         using namespace ob_browser_map;

@@ -2,6 +2,9 @@
 // runs dedicated or as client coroutine
 
 #include "cube.h"
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "sololoot.h"
+#endif
 #include "outbreaklayout.h"
 
 #ifdef STANDALONE
@@ -819,6 +822,7 @@ void sendspawn(client *c)
     gs.spawnstate(sg->smode);
     gs.lifesequence++;
 #ifdef OUTBREAK_BROWSER_SOLO
+    if(m_fourteam && sololoot::enabled()) sololoot::start(gs);
     if(c->clientnum > 0 && m_fourteam)
     {
         playerent *d = newclient(c->clientnum);
@@ -827,6 +831,7 @@ void sendspawn(client *c)
         d->respawn();
         d->nextprimary = gs.primary;
         d->spawnstate(sg->smode);
+        if(sololoot::enabled()) { sololoot::start(*d); d->selectweapon(GUN_KNIFE); }
         d->lifesequence = gs.lifesequence;
         d->state = gs.state = CS_ALIVE;
         findplayerstart(d, false, outbreakstart(c));
@@ -1013,7 +1018,7 @@ void updateoutbreakround()
         sendoutbreakround();
         sg->outbreaknextupdate = sg->gamemillis + 1000;
 #ifdef OUTBREAK_BROWSER_SOLO
-        director_preview::publish(phase);
+        solo_director::publish(phase);
 #endif
     }
 }
@@ -2123,8 +2128,15 @@ bool serverpickup(int i, int sender)         // server side item pickup, acknowl
                 if (pdist==2) return false;
             }
         }
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(m_fourteam && sololoot::enabled() && (cl->life.locked() || cl->outbreakextracted ||
+           cl->state.state != CS_ALIVE || !cl->state.canpickup(e.type))) return false;
+#endif
         sendf(-1, 1, "ri3", SV_ITEMACC, i, sender);
         cl->state.pickup(sg->sents[i].type);
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(m_fourteam && sololoot::enabled()) sololoot::load(cl->state, e.type);
+#endif
         if (m_lss && sg->sents[i].type == I_GRENADE) cl->state.pickup(sg->sents[i].type); // get two nades at lss
     }
     e.spawned = false;
@@ -2160,10 +2172,18 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
         ts.armour = 0;
         target->life.bleedend = sg->gamemillis + outbreak_round::bleedtime(outbreak_round::phase(sg->gamemillis));
 #ifdef OUTBREAK_BROWSER_SOLO
-        director_preview::activity(*target, true);
+        solo_director::activity(*target, true);
 #endif
         sg->outbreaknextupdate = 0;
     }
+#ifdef OUTBREAK_BROWSER_SOLO
+    // Environmental damage has no survivor attacker or friendly-fire credit.
+    if(!actor)
+    {
+        sendf(-1, 1, "ri7", SV_DAMAGE, target->clientnum, target->clientnum, gun, damage, ts.armour, ts.health);
+        return;
+    }
+#endif
     if(damage < INT_MAX)
     {
         actor->state.damage += damage;
@@ -2643,6 +2663,7 @@ void resetserver(const char *newname, int newmode, int newtime)
     sg->outbreakwinners = 0;
     sg->outbreaklastphase = -1;
 #ifdef OUTBREAK_BROWSER_SOLO
+    solo::resetinfected();
     EM_ASM({ if(Module.director) Module.director.reset(); });
 #endif
     sg->outbreaknextupdate = 0;
@@ -4819,21 +4840,23 @@ client &addclient()
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "outbreaksolo.h"
 
-int soloroster(string *rows, int &down, int &out)
+int soloroster(string *rows)
 {
-    int count = 0;
+    int count = 0, squad = 0;
     loopv(clients)
     {
         client &c = *clients[i];
         if(!team_isactive(c.team)) continue;
-        if(i)
-        {
-            ++count;
-            if(c.life.bleedend) ++down;
-            if(c.life.eliminated) ++out;
-        }
+        if(i) ++count;
         const char *status = c.outbreakextracted ? "Extracted" : c.life.eliminated ? "Out" :
                              c.life.bleedend ? "Down" : "Active";
+        if(i && c.team == clients[0]->team)
+        {
+            EM_ASM({
+                if(Module.onSquad) Module.onSquad($0, UTF8ToString($1), $2, UTF8ToString($3));
+            }, squad, c.name, c.state.health, status);
+            ++squad;
+        }
         concatformatstring(rows[team_base(c.team)], "%-9s %s\n", i ? c.name : "You", status);
     }
     return count;

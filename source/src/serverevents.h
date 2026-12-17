@@ -49,7 +49,7 @@ void processevent(client *c, shotevent &e)
     gs.lastshot = e.millis;
     gs.gunwait[e.gun] = attackdelay(e.gun);
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(e.gun != GUN_KNIFE && e.gun != GUN_GRENADE) director_preview::activity(*c, false);
+    if(e.gun != GUN_KNIFE && e.gun != GUN_GRENADE) solo_director::activity(*c, false);
 #endif
     if(e.gun==GUN_PISTOL && gs.akimbomillis>sg->gamemillis) gs.gunwait[e.gun] /= 2;
     sendf(-1, 1, "ri6x", SV_SHOTFX, c->clientnum, e.gun,
@@ -57,6 +57,9 @@ void processevent(client *c, shotevent &e)
         int(e.to[0]*DMF), int(e.to[1]*DMF), int(e.to[2]*DMF),
         c->clientnum);
     gs.shotdamage += guns[e.gun].damage*(e.gun==GUN_SHOTGUN ? SGMAXDMGLOC : 1); // 2011jan17:ft: so accuracy stays correct, since SNIPER:headshot also "exceeds expectations" we use SGMAXDMGLOC instead of SGMAXDMGABS!
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(solo_director::enabled() && solo::hitinfected(*c, e)) return;
+#endif
     switch(e.gun)
     {
         case GUN_GRENADE: gs.grenades.add(e.id); break;

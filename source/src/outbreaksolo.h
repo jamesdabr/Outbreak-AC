@@ -47,7 +47,7 @@ namespace solo
 
     struct brain
     {
-        int think, shot, goal, next, retarget, check, sequence;
+        int think, shot, goal, next, retarget, check, sequence, loot = -1;
         vec previous;
         brain() : think(0), shot(0), goal(-1), next(-1), retarget(0), check(0), sequence(-1), previous(0,0,0) {}
     };
@@ -92,38 +92,74 @@ namespace solo
         return end.dist(to) < .15f;
     }
 
-    static void fire(client &c, playerent &d, client &enemy, int now)
+    static bool advance(farmhand_actor &, const vec &, float);
+    #include "soloinfected.h"
+
+    static int firearm(const clientstate &s)
+    {
+        if(s.mag[GUN_ASSAULT] || s.ammo[GUN_ASSAULT]) return GUN_ASSAULT;
+        if(s.mag[GUN_PISTOL] || s.ammo[GUN_PISTOL]) return GUN_PISTOL;
+        return GUN_KNIFE;
+    }
+
+    static void fire(client &c, playerent &d, client *enemy, vec end, int gun, int now)
     {
         brain &b = minds[c.clientnum];
         if(now < b.shot) return;
-        if(!c.state.mag[GUN_ASSAULT])
+        if(d.gunselect != gun) d.selectweapon(gun);
+        if(!c.state.mag[gun])
         {
-            if(c.state.ammo[GUN_ASSAULT] > 0)
+            if(c.state.ammo[gun] > 0)
             {
                 reloadevent &r = c.addevent().reload;
-                r.type = GE_RELOAD; r.gun = GUN_ASSAULT; r.millis = now;
-                b.shot = now + reloadtime(GUN_ASSAULT);
+                r.type = GE_RELOAD; r.gun = gun; r.millis = now;
+                b.shot = now + reloadtime(gun);
             }
             return;
         }
-        playerent *target = getclient(enemy.clientnum);
-        vec end(target->o);
-        end.z -= 0.6f;
         float distance = d.o.dist(end);
-        bool hit = rnd(100) < clamp(53 - int(distance), 12, 45);
+        bool hit = gun == GUN_KNIFE || rnd(100) < (enemy ? clamp(53 - int(distance), 12, 45) : 65);
         if(!hit) { end.x += rnd(2) ? 2 : -2; end.z += 1; }
         shotevent &e = c.addevent().shot;
-        e.type = GE_SHOT; e.millis = e.id = now; e.gun = GUN_ASSAULT;
+        e.type = GE_SHOT; e.millis = e.id = now; e.gun = gun;
         loopi(3) { e.from[i] = d.o[i]; e.to[i] = end[i]; }
-        if(hit)
+        if(hit && enemy)
         {
             hitevent &h = c.addevent().hit;
-            h.type = GE_HIT; h.target = enemy.clientnum;
-            h.lifesequence = enemy.state.lifesequence; h.info = 0;
+            h.type = GE_HIT; h.target = enemy->clientnum;
+            h.lifesequence = enemy->state.lifesequence; h.info = 0;
             vec dir = vec(end).sub(d.o).div(max(distance, .01f));
             loopi(3) h.dir[i] = dir[i];
         }
-        b.shot = now + 320 + rnd(360);
+        b.shot = now + (gun == GUN_KNIFE ? 750 : 320 + rnd(360));
+    }
+
+    static int supply(client &c, int gun, int now)
+    {
+        int best = -1;
+        float score = 170;
+        loopv(sg->sents)
+        {
+            const server_entity &item = sg->sents[i];
+            if(!item.spawned || !c.state.canpickup(item.type)) continue;
+            float distance = c.state.o.dist(vec(item.x,item.y,0));
+            if(distance > 160) continue;
+            if(item.type == I_HEALTH && c.state.health < 80) distance *= c.state.health < 40 ? .2f : .65f;
+            else if(sololoot::gun(item.type) >= 0)
+            {
+                if(gun == GUN_KNIFE) distance *= .3f;
+                else if(c.state.mag[gun]+c.state.ammo[gun] >= 12) continue;
+            }
+            else if((item.type != I_ARMOUR && item.type != I_HELMET) || c.state.armour > 0) continue;
+            // Spread squadmates over different caches. Leave the local player's
+            // nearest approach clear during the opening scramble.
+            if(now < 12000 && clients[0]->team == c.team &&
+               clients[0]->state.o.dist(vec(item.x,item.y,0)) < 26) continue;
+            for(int j = 1; j < SLOTS; ++j)
+                if(j != c.clientnum && minds[j].loot == i && clients[j]->team == c.team) distance += 120;
+            if(distance < score) { best = i; score = distance; }
+        }
+        return best;
     }
 
     static void think(client &c, playerent &d, brain &b, int now)
@@ -153,21 +189,42 @@ namespace solo
         stopassisting(c);
         const bool run = now >= outbreak_round::PHASE_MS;
         const bool exit = outbreak_round::exit_open(now);
-        if(enemy && !frienddown && (!run || danger < 18) && (!exit || danger < 8))
+        const int gun = firearm(c.state);
+        infected *threat = NULL;
+        if(solo_director::enabled()) loopi(POOL)
         {
-            vec delta = vec(getclient(enemy->clientnum)->o).sub(d.o);
+            infected &w = zombie(i);
+            if(!w.hp) continue;
+            float distance = d.o.dist(w.o);
+            if(distance < danger && distance < 32 && visible(d.o,w.o)) { threat = &w; danger = distance; }
+        }
+        b.loot = -1;
+        if((threat || enemy) && !frienddown && (!run || danger < 18) && (!exit || danger < 8)
+           && (gun != GUN_KNIFE || danger < 3.5f))
+        {
+            vec aim = threat ? threat->o : getclient(enemy->clientnum)->o;
+            aim.z -= .6f;
+            vec delta = vec(aim).sub(d.o);
             d.yaw = atan2f(delta.y, delta.x)/RAD + 90;
             d.pitch = atan2f(delta.z, sqrtf(delta.sqrxy()))/RAD;
-            fire(c, d, *enemy, now);
+            fire(c, d, threat ? NULL : enemy, aim, gun, now);
             if(danger > 15) d.move = 1;
-            else d.strafe = (now/1300 + c.clientnum)%2 ? 1 : -1;
+            else if(gun != GUN_KNIFE) d.strafe = (now/1300 + c.clientnum)%2 ? 1 : -1;
             return;
         }
+        if(solo_director::enabled() && !frienddown && !run) b.loot = supply(c,gun,now);
         // Patrol during Gather. Prefer a nearby rescue, then converge on the
         // revealed exit. Do not route toward the secret site before reveal.
         int here = nearest(c.state.o);
         vec goal;
-        if(frienddown || run)
+        if(b.loot >= 0)
+        {
+            const server_entity &item = sg->sents[b.loot];
+            goal = vec(item.x,item.y,0);
+            b.goal = nearest(goal);
+            b.retarget = 0;
+        }
+        else if(frienddown || run)
         {
             goal = frienddown ? frienddown->state.o : sg->outbreakexit;
             b.goal = nearest(goal);
@@ -568,6 +625,7 @@ namespace solo
         }
         if(!ready) load();
         const int now = sg->gamemillis;
+        if(solo_director::enabled()) moveinfected(now);
         while(clients.length() < SLOTS)
         {
             client &cpu = addclient();
@@ -611,9 +669,23 @@ namespace solo
                     server_entity &item = sg->sents[j];
                     if(!item.spawned || !ents.inrange(j) || !c.state.canpickup(item.type)) continue;
                     vec location(item.x, item.y, ents[j].z);
-                    if(c.state.o.dist(location) < 3) serverpickup(j, i);
+                    if(c.state.o.dist(location) < 3 && visible(d.o, vec(item.x,item.y,2))) serverpickup(j, i);
                 }
             }
         }
+    }
+}
+
+void renderinfected()
+{
+    using namespace solo;
+    static const char *models[] = { NULL, "outbreak/stalker", "outbreak/screamer", "outbreak/brute", "outbreak/apex" };
+    loopi(POOL)
+    {
+        infected &w = zombie(i);
+        if(!w.hp) continue;
+        vec foot(w.o); foot.z -= w.eyeheight;
+        const char *name = w.kind ? models[w.kind] : outbreak_layout::walker_models[w.variant];
+        rendermodel(name, w.clip|ANIM_DYNALLOC|(w.strike ? 0 : ANIM_LOOP), 0,0,foot,0,w.yaw,0,0,w.since,&w);
     }
 }

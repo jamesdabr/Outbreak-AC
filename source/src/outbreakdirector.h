@@ -1,10 +1,16 @@
 #ifndef OUTBREAK_DIRECTOR_H
 #define OUTBREAK_DIRECTOR_H
 
-// Included by the local browser server only. This observer never accepts a
-// command from JavaScript or touches the server's random sequence.
+// Only the embedded Blackwood server owns the infected pool.
+namespace solo
+{
+    void resetinfected();
+    void directinfected();
+    bool hitinfected(client &c, shotevent &shot);
+}
+extern bool infectedintersection(const vec &, const vec &, const playerent &, float &);
 #include <emscripten/emscripten.h>
-namespace director_preview
+namespace solo_director
 {
     static bool enabled()
     {
@@ -21,7 +27,7 @@ namespace director_preview
 
     static void publish(int phase)
     {
-        if(!enabled()) return;
+        if(!enabled() || !EM_ASM_INT({ return Module.director ? 1 : 0; })) return;
         const bool revealed = phase != outbreak_round::GATHER && sg->outbreakexitset;
         const vec exit = revealed ? sg->outbreakexit : vec(0,0,0);
         EM_ASM({
@@ -38,7 +44,7 @@ namespace director_preview
                 if(Module.director) Module.director.player($0, $1, $2, $3, $4, $5 ? [$6,$7,$8] : null);
             }, i, team_base(c.team), life, c.state.health, c.life.helper, int(fresh), c.state.o.x, c.state.o.y, c.state.o.z);
         }
-        EM_ASM({ if(Module.director) Module.director.finish(); });
+        solo::directinfected();
     }
 }
 #endif

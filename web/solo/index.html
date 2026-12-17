@@ -24,7 +24,7 @@ header,footer,.row{display:flex;align-items:center;justify-content:space-between
 header,footer{padding:25px 0}
 header{border-bottom:1px solid var(--line)}
 footer{border-top:1px solid var(--line);color:var(--muted);flex-wrap:wrap}
-small,.tag,header button,footer,kbd,.mono,#bar{font:600 12px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase}
+small,.tag,header button,footer,kbd,.mono{font:600 12px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase}
 .brand{display:flex;align-items:center;font-size:21px;font-weight:950;letter-spacing:.06em}
 .brand i{width:7px;height:24px;background:var(--lime);transform:skew(-20deg);box-shadow:10px 0 var(--lime),20px 0 var(--lime);margin:0 36px 0 5px}
 .tag{display:flex;align-items:center;gap:10px;color:var(--lime)}
@@ -53,16 +53,38 @@ dialog label{display:block;margin:24px 0}
 dialog input[type=range]{width:100%}
 dialog button{color:var(--lime);font-weight:bold}
 #game{background:#030505;height:100dvh;display:grid;place-items:center;position:relative}
-#stage{position:relative;width:min(100vw,177.7778dvh);aspect-ratio:16/9}
+#stage{container-type:inline-size;position:relative;width:min(100vw,177.7778dvh);aspect-ratio:16/9}
 canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
-#hud,#bar,#hint{position:absolute;pointer-events:none;text-shadow:0 1px 4px black}
-#hud{top:3%;left:2%;padding:10px 16px;background:#0a1012cf;border-left:3px solid var(--lime);font-weight:650;font-size:clamp(12px,1.25vw,20px)}
-#action{color:var(--lime)}
-#hud.danger{border-color:#ff8162}
-#hud.danger #action{color:#ff987a}
-#bar{bottom:3%;right:2%;background:#0a1012cf;padding:8px 12px;font-size:clamp(10px,1vw,15px)}
+#hud,#hint{position:absolute;pointer-events:none;text-shadow:0 1px 4px black}
+#hud{inset:0;color:#eeeedd;font:400 clamp(11px,1.38cqw,26px)/1.4 "Courier New",monospace;
+  letter-spacing:.035em;text-shadow:0 1px 2px #090d08,0 0 3px #090d08;--signal:#d9e9ae}
+#hud>div{position:absolute}
+#squad{top:3%;left:2.4%;color:var(--signal)}
+#squad>div{display:grid;grid-template-columns:8ch 7.5em;align-items:center;gap:.6em}
+#squad span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hud i{display:block;width:10em;height:2px;background:#eeeedc50;box-shadow:0 1px 2px #000a}
+#hud i:before{content:"";display:block;width:var(--fill,0%);height:100%;background:currentColor}
+#squad i{width:100%;height:.48em;mask:repeating-linear-gradient(90deg,#000 0 2px,transparent 2px 10%)}
+#squad small{font:inherit;text-transform:uppercase}
+#squad small:empty{display:none}
+#clock{right:2.4%;top:3%;text-align:right;text-transform:uppercase;color:var(--signal)}
+#action,#bar{left:50%;transform:translateX(-50%);text-align:center;width:90%}
+#action{bottom:17%}
+#hud.danger #action,#squad [data-state=Down]{color:#ff987a}
+#bar{bottom:3%;font-size:.82em}
+#vitals{left:2.4%;bottom:3%}
+#vitals>div{display:flex;gap:.6em;align-items:center}
+#vitals span{min-width:2ch;text-align:right}
+#vitals svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.4;filter:drop-shadow(0 1px 1px #111)}
+#vitals>div+div{color:#b4c9d2}
+#loadout{bottom:3%;right:2.4%;text-align:right}
+#ammo{font-size:1.28em}
+#weapon{font-size:.85em;text-transform:uppercase}
+#aim{left:50%;top:50%;transform:translate(-50%,-50%);width:4px;height:4px;border-radius:50%;background:#f4f5df;box-shadow:0 0 2px 1px #111}
+#exitMarker{transform:translate(-50%,-100%);color:var(--signal);text-align:center;white-space:nowrap}
+#exitMarker:after{content:"";display:block;margin:.2em auto 0;width:0;height:0;border:.38em solid transparent;border-top:.65em solid currentColor;filter:drop-shadow(0 1px 2px #111);transform:rotate(var(--turn,0deg));transform-origin:50% 30%}
 #hint{top:65%;left:50%;transform:translateX(-50%);background:#0a1012ed;padding:10px 20px;text-align:center}
-#quit{position:absolute;right:2%;top:2%;background:#101819e8;padding:9px 14px}
+#quit{position:absolute;left:50%;transform:translateX(-50%);top:2%;background:#101819e8;padding:9px 14px}
 #world{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:94%;aspect-ratio:1;background:center/contain no-repeat url(blackwood.svg);box-shadow:0 5px 40px #000a;pointer-events:none}
 #marker{position:absolute;transform:translate(-50%,-50%);width:2.6%;aspect-ratio:1;border-radius:50%;background:#ff694f;border:2px solid white;box-shadow:0 0 0 3px #25140f}
 #roster{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#0a1012ed;display:grid;grid-template-columns:1fr 1fr;gap:1.6em 3em;padding:2em;font-size:clamp(10px,1.3vw,20px);pointer-events:none}
@@ -75,7 +97,7 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 <div>
 <div class="tag">Solo play &nbsp; / &nbsp; 15 min</div>
 <h1>Solo<br>extraction</h1>
-<p>Join three CPU teammates. Gather supplies and reach the exit before time runs out.</p>
+<p id="briefing">Start with a knife. Walk over weapons, medicine and armour to scavenge. Survive the infected and reach the exit.</p>
 <button id="start">Play solo <span>⟶</span></button>
 <div id="tour"><label for="site">Walkthrough start</label>
 <select id="site"><option value="0">A · Highway gate</option><option value="1">B · Emergency helipad</option><option value="2">C · Railway yard</option>
@@ -133,8 +155,17 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 <section id="game" hidden>
 <div id="stage">
 <canvas id="canvas" width="960" height="540" tabindex="0" aria-label="Outbreak solo match"></canvas>
-<div id="hud" hidden><div id="clock"></div><div id="action"></div></div>
-<div id="bar" hidden></div>
+<div id="hud" hidden>
+  <div id="squad"></div>
+  <div id="clock"></div><div id="action"></div>
+  <div id="aim"></div><div id="exitMarker" hidden></div>
+  <div id="vitals">
+    <div><svg viewBox="0 0 20 20" aria-label="Health"><path d="M7 2h6v5h5v6h-5v5H7v-5H2V7h5z"/></svg><span id="hp"></span><i></i></div>
+    <div><svg viewBox="0 0 20 20" aria-label="Armour"><path d="M10 2 18 5Q18 14 10 19Q2 14 2 5Z"/></svg><span id="armour"></span><i></i></div>
+  </div>
+  <div id="loadout"><div id="ammo"></div><div id="weapon"></div></div>
+  <div id="bar" hidden></div>
+</div>
 <div id="world" role="img" aria-label="Blackwood map. Your position is marked in red." hidden><i id="marker"></i></div>
 <div id="roster" hidden>
 <div style="color:#ff8b81">Red<pre></pre></div><div style="color:#84bfff">Blue<pre></pre></div>
@@ -281,7 +312,34 @@ var Module = {
     byId('action').textContent = messages[state];
     byId('clock').textContent = 'Stalker   ' + (3-hits) + ' / 3 HP';
   },
-  onSolo(round, action, cpus, down, out, rows) {
+  onSquad(index, name, health, state) {
+    const list = byId('squad');
+    let row = list.children[index];
+    if(!row) {
+      row = document.createElement('div');
+      row.innerHTML = '<span></span><i></i><small></small>';
+      list.append(row);
+    }
+    row.dataset.state = state;
+    row.firstChild.textContent = name;
+    row.children[1].hidden = state !== 'Active';
+    row.children[1].style.setProperty('--fill', Math.max(0, Math.min(100, health)) + '%');
+    row.lastChild.textContent = state === 'Active' ? '' : state;
+  },
+  onExitMarker(x, y, distance) {
+    const el = byId('exitMarker');
+    el.hidden = x === null;
+    if(el.hidden) return;
+    const side = Math.abs(x) > .89, vertical = Math.abs(y) > .68;
+    el.style.left = 50 + Math.max(-44, Math.min(44, x*50)) + '%';
+    // Lift the label clear of the physical gate sign and the aiming dot.
+    const lift = side || vertical ? 0 : 9;
+    el.style.top = 50 - Math.max(-34, Math.min(34, y*50 + lift)) + '%';
+    el.style.setProperty('--turn', (side ? -90*Math.sign(x) : vertical && y > 0 ? 180 : 0) + 'deg');
+    const label = distance + ' u';
+    if(el.textContent !== label) el.textContent = label;
+  },
+  onSolo(round, action, cpus, rows, health, armour, weapon, magazine, reserve, alive) {
     if(failed) return;
     if(!world.hidden) showPosition();
     if(!ready && (Module.walkthrough ? rows.some(row => row.includes("You")) : cpus === 15)) { ready = true; capture(); }
@@ -298,16 +356,25 @@ var Module = {
       byId('clock').textContent = round;
       byId('action').textContent = action;
     }
-    let label = Module.checkpoint ? site.selectedOptions[0].text : 'Desert Village';
-    if(Module.previewWalker) label = walker.selectedOptions[0].text + '  •  [ / ] Change Walker';
-    byId('bar').textContent = Module.walkthrough ? 'Walkthrough  •  ' + label :
-      'Red team  •  ' + cpus + ' CPUs  /  ' + down + ' down  /  ' + out + ' out';
-    byId('hud').hidden = byId('bar').hidden = !ready;
+    for(const [id, value] of [['hp',health], ['armour',armour]]) {
+      const el = byId(id);
+      el.textContent = Math.max(0, value);
+      el.nextElementSibling.style.setProperty('--fill', Math.max(0, Math.min(100, value)) + '%');
+    }
+    byId('weapon').textContent = weapon;
+    byId('ammo').textContent = magazine < 0 ? '' : magazine + ' / ' + reserve;
+    byId('aim').hidden = byId('loadout').hidden = byId('vitals').hidden = !alive;
+    byId('bar').hidden = !Module.previewWalker;
+    if(Module.previewWalker) byId('bar').textContent = walker.selectedOptions[0].text + '  •  [ / ] Change Walker';
+    byId('hud').hidden = !ready;
   }
 };
 const map = byId('map');
 map.onchange = () => {
   byId('menu').classList.toggle('checkpoint', map.value === 'checkpoint');
+  byId('briefing').textContent = map.value === 'checkpoint'
+    ? 'Start with a knife. Walk over weapons, medicine and armour to scavenge. Survive the infected and reach the exit.'
+    : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';
   byId('mapKey').hidden = byId('tour').hidden = byId('plan').hidden = map.value !== 'checkpoint';
   byId('destination').textContent = map.value === 'checkpoint' ? '1 of 3 at 10:00' : 'Revealed at 10:00';
 };

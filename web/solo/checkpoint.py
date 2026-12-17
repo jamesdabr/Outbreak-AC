@@ -854,7 +854,11 @@ class Site:
         self.bypasses()
         self.roadside()
         self.woodland()
-        for group, (_, _, yaw) in zip(STARTS, SQUADS):
+        for group, (x, y, yaw) in zip(STARTS, SQUADS):
+            # Supply drops along the approaches, outside the starting pads.
+            dx, dy = (1 if x < 512 else -1), (1 if y < 512 else -1)
+            for across, along, item in [(12,18,3), (-12,24,3), (0,36,8), (12,36,6)]:
+                self.entity(x+dx*across, y+dy*along, 1, item, 0)
             for sx, sy, _ in group:
                 self.entity(sx, sy, 5, 2, yaw*10, 100)
 

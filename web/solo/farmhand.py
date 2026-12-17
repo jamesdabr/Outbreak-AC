@@ -20,7 +20,7 @@ VARIANTS = {
 # Animation name, engine channel, frames per second and travel per cycle.
 # AC's slow locomotion channel is called "crouch walk" even for custom models.
 CLIPS = [('idle', 'idle', 8, 0), ('shamble', 'crouch walk', 15, 3.6), ('pursue', 'run', 24, 5.2),
-         ('pivot', 'mapmodel', 24, 0)]
+         ('pivot', 'mapmodel', 24, 0), ('swipe', 'attack', 30, 0)]
 FRAMES = 24
 
 
@@ -43,14 +43,15 @@ def leg_pose(side, phase, stride, hip, pivot):
     return ankle, lift, ankle*.5+height*bend, hip-height*.5+ankle*bend
 
 
-def pose(vertices, phase, stride, pivot=False):
+def pose(vertices, phase, stride, pivot=False, swipe=False):
     a = phase*2*pi
+    strike = sin(pi*phase)**2 if swipe else 0
     walking = stride > 0 or pivot
     fast = stride > 4
     hip = 3.02 + (-.09*cos(2*a)+.035*sin(a) if walking else .018*sin(a))
     sway = (.10 if walking else .034)*sin(a)
     breath = .04*sin(a) + .014*sin(2*a)
-    lean = (.22 if fast else .09 if walking else 0) + breath
+    lean = (.22 if fast else .09 if walking else 0) + breath + .28*strike
     twist = (.12 if walking else .025)*cos(a)
     legs = {side: leg_pose(side, phase, stride, hip, pivot) for side in (-1, 1)}
 
@@ -73,7 +74,7 @@ def pose(vertices, phase, stride, pivot=False):
                 swing = side*cos(a-.2)*(.37 if fast else .24 if walking else .045)
                 elbow = max(0, min(1, (4.1-z)/.26))*(reach+.05*sin(a-.45))
                 f, z = rotate(f, z, .14, 4.01, elbow)
-                f, z = rotate(f, z, .17, 4.72, reach-swing)
+                f, z = rotate(f, z, .17, 4.72, reach-swing + strike*(1.1 if side > 0 else .55))
             if part == 'head':
                 f, z = rotate(f, z, .4, 5.1, -.10+.065*sin(2*a-.6))
                 x += .045*sin(a+.6)*(z-5.1)
@@ -263,7 +264,7 @@ def mesh(variant='farmhand'):
     for name, _, _, stride in clips:
         for i in range(FRAMES):
             posed = (custom.pose(xyz, i/FRAMES, stride, name) if custom
-                     else pose(xyz, i/FRAMES, stride, name == "pivot"))
+                     else pose(xyz, i/FRAMES, stride, name == "pivot", name == "swipe"))
             points = [(f, x, z*height) for f, x, z in posed]
             axes = list(zip(*points))
             frames.extend(pack('<10f16s', *map(min, axes), *map(max, axes), 0, 0, 48, 64,

@@ -1,6 +1,15 @@
-## Play Outbreak solo
+## Play Outbreak solo on macOS or Linux
 
-Run `./play-browser.sh` from the repository root and choose **Play solo** for a browser match with 15 CPUs. See the [macOS and Linux setup and controls](web/solo/README.md).
+Install Git and Python 3.10 or newer. From the repository root on `main`, run
+
+```sh
+git pull --ff-only origin main
+./play-browser.sh
+```
+
+The first launch downloads the build tools and can take several minutes. Leave Terminal open. In Chrome, select **Blackwood · Three exits** and click **Play solo**. Click inside the game to take control. If Chrome is not your default browser, use `./play-browser.sh --no-open` and paste the printed local address into Chrome.
+
+You start with a knife alongside three CPU teammates. Walk over a weapon to equip it and watch for infected. Hold **M** for the map and **Tab** for the roster. See the [full controls and extraction rules](web/solo/README.md).
 
 ## What is AssaultCube?
 AssaultCube is a **FREE**, multiplayer, first-person shooter game, based on the

@@ -741,7 +741,11 @@ void parsemessages(int cn, playerent *d, ucharbuf &p, bool demo = false)
 #else
                 addmsg(SV_SPAWN, "rii", player1->lifesequence, player1->weaponsel->type);
 #endif
+#ifdef OUTBREAK_BROWSER_SOLO
+                player1->weaponswitch(player1->weaponsel, false);
+#else
                 player1->weaponswitch(player1->primweap, false);
+#endif
                 player1->weaponchanging -= weapon::weaponchangetime/2;
                 if(player1->lifesequence==0) player1->resetstats(); //NEW
 #if defined(OUTBREAK_NETWORK_CLIENT) && defined(__EMSCRIPTEN__) && !defined(STANDALONE)
