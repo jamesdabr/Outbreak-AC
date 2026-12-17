@@ -17,11 +17,24 @@ Each phase lasts five minutes. Gather supplies, follow the exit direction when t
 
 Choose **World map** in the menu or hold **M** during play. The red dot shows your position, blue diamonds mark possible starting areas and green circles mark the three extraction sites. The map is north up. Choose **Exit details** for the [central site plan](checkpoint.svg).
 
-The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine border. Each corner has four spawn slots, a paved approach to a crossroad and a secondary route. The north and south crossroads meet the central highway. Pine Trail and Freight Road bypass the center to the west and east. Cedar Heights, North Orchard, Blackwood Dairy and Motor Works have marked lots and signs. The school, market and surrounding districts still need buildings.
+The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine border. Each corner has four spawn slots, a paved approach to a crossroad and a secondary route. The north and south crossroads meet the central highway. Pine Trail and Freight Road bypass the center to the west and east. The world map marks the new buildings in cream and the barns, workshops and depots in orange. Short dark lines mark the north and south doors.
+
+| Area | Landmarks and routes |
+| --- | --- |
+| Cedar Heights · NW | Seven houses, walled gardens and alleys leading to Pine Trail |
+| North Orchard · NE | Tree rows, a fruit packing shed, a farmhouse and a barn |
+| Blackwood Dairy · SW | Twin silos, hay stacks, two barns and a farmhouse |
+| Motor Works · SE | Repair bays, a parts store, dispatch office and parked trucks |
+| North campus | School desks and lockers west of the highway, clinic beds and a triage lane east of it |
+| Market square | Covered stalls, shops and a loading yard on the south crossroad |
+| Pine Trail | A ranger station and logging camp on the western approach to B |
+| Freight Road | Depot, repair shop and container lanes on the eastern approach to C |
+
+Each starting district has two pistol ammo pickups, two primary ammo pickups, two health pickups and one helmet. Search the central aisles and nearby work areas. The 36 new buildings have ground-floor interiors and two opposing doors. The upper walls and canopies are scenery.
 
 **Play solo** randomly assigns the four squads to starting areas and selects one exit for the round. At 10:00 remaining, the HUD names the active site and gives a direction and distance. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final five minutes.
 
-Select a **Walkthrough start** and choose **Walk through the map without CPUs**. Starting at A, B or C faces you north toward that fixed exit. Starting in a district faces you along its inbound road and lets the server choose the exit. The usual clock and extraction rules apply. This setting does not affect Play solo.
+Select a **Walkthrough start** and choose **Walk through the map without CPUs**. Starting at A, B or C faces you north toward that fixed exit. Starting in a district faces you along its inbound road and lets the server choose the exit. The five **Around town** choices face north toward their front doors. Hold **W** to walk inside. The usual clock and extraction rules apply. This setting does not affect Play solo.
 
 | Site | Where to stand |
 | --- | --- |

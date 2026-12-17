@@ -8,6 +8,8 @@ WALKS = [(512, 572, 0), (320, 556, 0), (704, 556, 0)]
 DISTRICTS = ("Cedar Heights", "North Orchard", "Blackwood Dairy", "Motor Works")
 SQUADS = [(144, 144, 148), (880, 144, 212), (144, 880, 32), (880, 880, 328)]
 WALKS.extend((x, y, 0) for x, y, _ in SQUADS)
+# Tour cameras face north through the front entrances of the civic and bypass buildings.
+WALKS.extend((x, y, 0) for x, y in [(440, 288), (578, 288), (452, 852), (206, 474), (812, 474)])
 STARTS = [[(x+dx, y+dy, 0) for dx, dy in [(0,0), (-5,4), (5,4), (0,8)]]
           for x, y, _ in SQUADS]
 
@@ -38,6 +40,13 @@ TEXTURES = [
 SKY, GRASS, ROAD, DIRT, CONCRETE, TIN, BLOCK, CRATE, BLACK, OLIVE, ROCK, YELLOW, STRIPE, WHITE, SIGN, CAB, HOOD, CANVAS, SIGN_B, SIGN_C, RED, MEDICAL, FREIGHT, STEELBLUE, COACH, MOSS, STUBBLE = range(len(TEXTURES))
 BOARD = len(TEXTURES)
 TEXTURES.extend(f"outbreak/district{i}.png" for i in range(len(DISTRICTS)))
+BRICK, PLANK, TILE, TRIM, SHINGLE, SIDING, BARN, HAY, AWNING = range(len(TEXTURES), len(TEXTURES)+9)
+TEXTURES.extend(['makke/11-Brick.jpg', 'makke/wood_01.jpg', 'makke/tiles.jpg',
+                 'makke/concrete_trim.jpg', 'outbreak/shingle.png', 'outbreak/siding.png',
+                 'outbreak/barn.png', 'outbreak/hay.png', 'outbreak/awning.png'])
+SHOPS = ('SCHOOL', 'CLINIC', 'MARKET', 'GARAGE', 'DAIRY', 'DEPOT', 'RANGER', 'FRUIT')
+SHOP = len(TEXTURES)
+TEXTURES.extend(f'outbreak/shop{i}.png' for i in range(len(SHOPS)))
 SIZE = 1024
 BORDER = bytes((0, SKY, 0))
 ENTITY = struct.Struct('<hhhhBBBBhbB')
@@ -151,11 +160,32 @@ def markings(folder):
         tile(f'district{index}', 512, 256, board)
 
 
+    font.update(P='65644', U='55557', F='74644')
+    for index, word in enumerate(SHOPS):
+        def lettering(x, y):
+            # Boards are 16 units wide, mounted on a multiple of 16.
+            if min(x, 511-x, y, 255-y) < 10:
+                return gold
+            col, row = (x-256+(len(word)*4-1)*10)//20, (y-48)//32
+            if 0 <= col < len(word)*4 and 0 <= row < 5 and col%4 < 3:
+                if int(font[word[col//4]][row]) & (4 >> (col%4)):
+                    return white
+            return [(34, 64, 77), (151, 45, 33), (32, 92, 65), (52, 66, 72)][index%4]
+        tile(f'shop{index}', 512, 256, lettering)
+    tile('shingle', 128, 128, lambda x, y: dark if y%16 < 2 or (x+16*(y//16))%32 < 2 else (85, 98, 99))
+    tile('siding', 128, 128, lambda x, y: (99, 113, 113) if y%16 < 3 else (171, 189, 178))
+    tile('barn', 128, 128, lambda x, y: (86, 38, 27) if x%16 < 3 else (154, 62, 43))
+    tile('hay', 128, 128, lambda x, y: (96, 76, 45) if x%64 < 4 else (184-y%7*5, 145-y%7*4, 76))
+    tile('awning', 128, 128, lambda x, y: white if x%64 < 32 else (169, 55, 33))
+
+
 class Site:
     def __init__(self):
         self.cells = [[BORDER] * SIZE for _ in range(SIZE)]
         self.entities = []
         self.blocked = set()
+        self.buildings = []
+        self.trees = []
 
     def rect(self, x, y, w, h, surface, floor=0, wall=None, ceiling=32, roof=SKY, upper=None):
         wall = surface if wall is None else wall
@@ -364,7 +394,7 @@ class Site:
             for edge in (inset, SIZE-inset-3):
                 self.rect(inset, edge, SIZE-inset*2, 3, MOSS, 16-level, ROCK)
                 self.rect(edge, inset, 3, SIZE-inset*2, MOSS, 16-level, ROCK)
-        # Green belts separate future building plots without boxing in the spawns.
+        # Green belts separate building plots without boxing in the spawns.
         for x in (105, 919):
             for y in (310, 496, 714):
                 self.ridge(x, y, 49, 77, 11)
@@ -377,7 +407,7 @@ class Site:
         for x, y in [(268, 208), (756, 208), (268, 816), (756, 816)]:
             self.ridge(x, y, 44, 52, 9)
 
-        # District surfaces and street blocks reserve footprints for later buildings.
+        # Lay the district surfaces before cutting roads and placing buildings.
         self.rect(84, 84, 152, 96, CONCRETE)
         for x in (104, 184):
             for y in (94, 142):
@@ -427,14 +457,14 @@ class Site:
             self.light(x, y, 10, 26, (108, 94, 75))
 
         # Distinct silhouettes mark each district and the two civic plots.
-        for x, y, model in [(102, 128, 7), (226, 114, 7), (914, 192, 117), (914, 242, 117),
-                            (96, 792, 153), (918, 814, 153), (448, 204, 7), (576, 798, 7)]:
+        for x, y, model in [(85, 128, 7), (234, 114, 7), (914, 192, 117), (958, 242, 117),
+                            (134, 792, 153), (952, 814, 153), (478, 204, 7), (610, 798, 7)]:
             self.model(x, y, model)
-        for x in (96, 226, 802, 926):
+        for x in (68, 226, 802, 944):
             for y in (254, 414, 586, 756):
                 self.model(x, y, 117)
                 self.model(x+6, y+5, 170)
-        for x in (286, 738):
+        for x in (280, 738):
             for y in (294, 730):
                 self.model(x, y, 7)
                 self.light(x, y, 12, 22, (91, 88, 67))
@@ -443,6 +473,294 @@ class Site:
                 self.rect(x-8, y-6, 16, 12, CANVAS if x < 512 else STEELBLUE, 8)
         for x, y in [(842, 794), (858, 794), (830, 904), (170, 904), (86, 830)]:
             self.rect(x, y, 16, 8, FREIGHT if x > 512 else CRATE, 5)
+
+    def building(self, cx, y, width, depth, material, use, supply=4, name=None):
+        """One open interval per cell. Keep a clear central aisle between opposite doors."""
+        x, end = cx-width//2, y+depth
+        large = use in ('barn', 'workshop', 'depot', 'gym')
+        high = 16 if large else 11
+        door = 8 if large else 5
+        floor = PLANK if use in ('house', 'lodge', 'school') else TILE if use in ('clinic', 'shop') else CONCRETE
+        trim = WHITE if material in (SIDING, BARN, BRICK) else TIN
+        self.buildings.append((x, y, width, depth, use))
+        self.rect(x-1, y-1, width+2, depth+2, CONCRETE, ceiling=high+5, upper=SKY)
+        # Native solid cells stop the engine's visibility rays at the walls.
+        # The lower sky around the shell limits their visible height.
+        solid = bytes((0, material, 0))
+        for j in range(y, end):
+            self.cells[j][x:x+width] = [solid]*width
+        self.rect(x+2, y+2, width-4, depth-4, floor, 0, material, high, TRIM, trim)
+        for side in (x, x+width-2):
+            for j in range(y+5, end-7, 12):
+                self.rect(side, j, 2, 6, trim, 4, material, 9, TRIM, material)
+        for face in (y, end-2):
+            self.rect(cx-door, face, 2*door, 2, floor, 0, trim, high-2, TRIM, trim)
+            for side in (x+3, x+width-9):
+                self.rect(side, face, 6, 2, trim, 4, material, 9, TRIM, material)
+            for side in (x, x+width-2):
+                self.rect(side, face, 2, 2, trim, high+3, trim)
+        # A covered loading apron or front porch, with freestanding columns.
+        canopy = AWNING if use == 'shop' else SHINGLE if use in ('house', 'lodge') else trim
+        self.rect(cx-door-5, end, 2*door+10, 7, CONCRETE, ceiling=high, upper=SKY)
+        self.rect(cx-door-4, end, 2*door+8, 6, CONCRETE, ceiling=high-2, roof=canopy, upper=canopy)
+        for side in (cx-door-4, cx+door+2):
+            self.rect(side, end+4, 2, 2, canopy, high-2, trim, high, SKY, canopy)
+        if name:
+            # Top and bottom of the hanging sign align with the repeating texture.
+            left = round((cx-8)/16)*16
+            self.rect(left-1, end+6, 18, 3, CONCRETE, ceiling=16, upper=SKY)
+            self.rect(left, end+7, 16, 1, CONCRETE, ceiling=8, roof=BLACK, upper=SHOP+SHOPS.index(name))
+        else:
+            self.rect(x+3, y+1, 4, 4, BLACK, high+7, BRICK)
+            for side in (cx-door-7, cx+door+7):
+                self.model(side, end+3, 23)
+        self.light(cx, y+depth//2, high-3, min(31, width//2+6),
+                   (145, 175, 184) if use == 'clinic' else (184, 151, 107))
+        self.entity(cx, y+depth//2, 1, supply, 0)
+
+        def fixture(i, j, w, h, height, wall, top=None):
+            self.rect(i, j, w, h, top or wall, height, wall, high, TRIM, trim)
+
+        left, right = x+4, x+width-10
+        middle = y+depth//2
+        if use in ('house', 'lodge'):
+            # A partition screens the sleeping area from the front sitting room.
+            fixture(x+2, middle, width//2-8, 2, high-1, material)
+            fixture(left, y+5, 5, 9, 2, PLANK, WHITE)
+            fixture(right, middle+3, 6, 3, 3, PLANK)
+            self.model(right+2, middle+4, 86, up=0, radius=1)
+            self.model(left+3, end-6, 9, 180, radius=3)
+        elif use == 'school':
+            for row in range(y+10, end-6, 10):
+                for side in (left, right):
+                    self.model(side+3, row, 71, radius=3)
+                    self.model(side+3, row+3, 27, radius=1)
+            fixture(left, y+2, 12, 1, 8, OLIVE)
+            for i in range(3):
+                self.model(right+i*2, y+4, 30, radius=1)
+        elif use == 'clinic':
+            for row in range(y+5, end-9, 14):
+                for side in (left, right):
+                    fixture(side, row, 6, 9, 3, STEELBLUE, WHITE)
+                    fixture(side, row, 6, 2, 4, WHITE)
+                    fixture(side-1, row+10, 8, 1, 7, MEDICAL)
+        elif use == 'shop':
+            for row in range(y+6, end-6, 11):
+                for side in (left, right):
+                    fixture(side, row, 7, 3, 4, CRATE, PLANK)
+                    self.model(side+2, row+1, 131, radius=1)
+                    self.model(side+5, row+1, 69)
+        elif use == 'gym':
+            for side in (left, right):
+                for step in range(3):
+                    fixture(side+step*2, y+5, 2, depth-10, 2+step, PLANK)
+        else:
+            for j in range(y+6, end-7, 12):
+                if use == 'workshop':
+                    self.model(left+3, j, 87, radius=3)
+                    self.model(right+3, j, 83, radius=2)
+                    self.model(right+2, j+3, 88, radius=1)
+                else:
+                    fixture(left, j, 6, 6, 6, HAY if use == 'barn' else CRATE)
+                    self.model(right+3, j, 37, radius=3)
+                    self.model(right+3, j, 34, radius=1)
+
+    def tree(self, x, y, kind=118):
+        self.model(x, y, kind, (x*13+y*7)%360)
+        self.trees.append((x, y))
+
+    def neighborhoods(self):
+        # Cedar Heights. A broken garden wall and side alleys join two streets.
+        self.rect(96, 249, 16, 15, DIRT)
+        self.rect(112, 254, 20, 10, DIRT)
+        self.rect(908, 748, 24, 18, DIRT)
+        self.rect(886, 750, 28, 10, DIRT)
+        self.rect(76, 130, 60, 9, ROAD)
+        self.rect(74, 194, 59, 10, ROAD)
+        for i, (x, y) in enumerate([(104, 90), (158, 82), (212, 92), (104, 152),
+                                    (104, 216), (176, 256), (254, 84)]):
+            self.building(x, y, 36, 32, (SIDING, BRICK, PLANK)[i%3], 'house', (4, 6, 7, 3, 4, 6, 3)[i])
+            for side in (-1, 1):
+                self.rect(x+side*21-1, y+5, 2, 22, TRIM, 3, BRICK)
+                self.model(x+side*14, y+35, 170)
+        for x, y in [(78, 94), (130, 96), (185, 83), (132, 208), (166, 238), (204, 280)]:
+            self.tree(x, y, 117)
+        self.truck(79, 165)
+
+        # Orchard packing sheds, market garden, and parallel rows of fruit trees.
+        self.building(824, 88, 50, 36, PLANK, 'depot', 4, 'FRUIT')
+        self.building(920, 82, 36, 38, SIDING, 'house', 6)
+        self.building(926, 206, 44, 40, BARN, 'barn', 7)
+        for x in range(800, 969, 18):
+            for y in range(90, 286, 20):
+                cell = self.cells[y][x]
+                if cell[0] and cell[4] in (MOSS, GRASS) and cell[1] == 0 and cell[2] == 32:
+                    self.tree(x, y, 117)
+                    if y%40 == 10:
+                        self.model(x+3, y+2, 23)
+        for x, y in [(909, 166), (906, 260), (790, 182), (812, 270)]:
+            self.rect(x, y, 9, 5, CRATE, 4)
+            self.model(x+4, y+2, 131, radius=1)
+        # Dairy. Silos have stepped steel caps and an open gap between them.
+        self.building(104, 760, 48, 56, BARN, 'barn', 4, 'DAIRY')
+        self.building(206, 898, 36, 36, SIDING, 'house', 6)
+        self.building(104, 890, 42, 44, PLANK, 'barn', 7)
+        for cx in (77, 105):
+            for inset in range(5):
+                length = 18-inset*2
+                for w, h in [(length, length-6), (length-6, length)]:
+                    self.rect(cx-w//2, 733-h//2, w, h, TIN, 21+inset, TIN if not inset else STEELBLUE)
+        for x in (66, 128):
+            for y in (842, 865):
+                self.rect(x, y, 2, 15, PLANK, 4)
+        for x, y in [(96, 855), (166, 770), (160, 800), (237, 919), (245, 896)]:
+            self.rect(x, y, 12, 7, HAY, 5)
+        # Motor Works. A repair bay, parts store and a dispatch office around the lot.
+        self.building(920, 766, 48, 60, STEELBLUE, 'workshop', 4, 'GARAGE')
+        self.building(806, 892, 40, 38, BRICK, 'depot', 7)
+        self.building(926, 888, 36, 36, BLOCK, 'house', 6)
+        for x in (905, 923, 941):
+            self.truck(x, 850)
+            self.model(x+4, 873, 83, radius=2)
+        for x in (790, 816):
+            self.rect(x, 946, 20, 8, FREIGHT, 8)
+        self.rect(786, 928, 2, 20, STRIPE, 5)
+
+        # Match the seven residential pickups in every starting district.
+        # Outdoor supplies sit off the spawn pads, next to work areas and cover.
+        for locations in [
+            [(902, 168), (926, 264), (800, 174), (794, 120)],
+            [(92, 828), (176, 798), (122, 858), (206, 882)],
+            [(902, 846), (830, 882), (938, 882), (848, 810)],
+        ]:
+            for (x, y), kind in zip(locations, (3, 4, 6, 3)):
+                self.entity(x, y, 1, kind, 0)
+
+    def town(self):
+        # North campus. Side streets connect the back doors without crossing the highway.
+        for x in (336, 532):
+            self.rect(x, 162, 156, 10, ROAD)
+            self.rect(x, 268, 156, 12, ROAD)
+            self.rect(x, 724, 156, 12, ROAD)
+            self.rect(x, 838, 156, 10, ROAD)
+        self.building(440, 184, 60, 62, BRICK, 'school', 7, 'SCHOOL')
+        self.building(368, 186, 48, 58, BLOCK, 'gym', 4)
+        self.building(578, 190, 58, 56, WHITE, 'clinic', 6, 'CLINIC')
+        self.building(650, 198, 44, 42, MEDICAL, 'depot', 6)
+        for x in (538, 616):
+            self.rect(x-4, 252, 8, 2, WHITE, 8, MEDICAL)
+            self.light(x, 255, 8, 18, (183, 88, 75))
+        for x in (348, 380, 408):
+            self.model(x, 258, 9, radius=3)
+        # Abandoned school bus and triage lane. Crosswalks are clear for the whole squad.
+        self.rect(390, 286, 34, 10, YELLOW, 8, COACH)
+        self.model(426, 292, 84, radius=1)
+        self.model(430, 294, 131, radius=1)
+        for x in (394, 416):
+            self.rect(x, 295, 4, 2, BLACK, 3)
+        self.truck(608, 282)
+        self.barrier(548, 296, 14)
+        for x in (558, 596):
+            self.model(x, 259, 168, radius=1)
+            self.rect(x-3, 279, 6, 10, WHITE, 3, MEDICAL)
+            self.model(x, 280, 131, radius=1)
+        for y in (291, 739):
+            for x in range(498, 527, 4):
+                self.rect(x, y, 2, 9, WHITE)
+        # South square. Open stalls face a grocery, warehouse and a pair of shops.
+        self.building(452, 752, 56, 52, BRICK, 'shop', 4, 'MARKET')
+        self.building(368, 770, 46, 44, STEELBLUE, 'depot', 7)
+        self.building(578, 754, 46, 40, SIDING, 'shop', 6)
+        self.building(650, 750, 48, 46, PLANK, 'shop', 4)
+        for x in (400, 488, 556, 598, 632, 676):
+            for y in (808, 826):
+                self.rect(x-9, y-6, 18, 12, CONCRETE, ceiling=11, upper=SKY)
+                self.rect(x-8, y-5, 16, 10, CONCRETE, ceiling=9, roof=AWNING, upper=AWNING)
+                for dx in (-8, 7):
+                    self.rect(x+dx, y-5, 1, 10, PLANK, 9, PLANK)
+                self.rect(x-6, y, 12, 3, PLANK, 3, CRATE, 9, AWNING)
+                self.model(x+3, y+1, 69)
+                self.model(x-4, y+1, 131, radius=1)
+        for x, y in [(414, 818), (578, 816), (616, 828), (376, 746)]:
+            self.entity(x, y, 1, 6 if x > 512 else 4, 0)
+        # Short blocks flank the ridges. Courtyards allow rotations between exit lanes.
+        for x in (356, 470, 554, 668):
+            for y in (350, 628):
+                self.building(x, y, 34, 34, BRICK if x in (470, 554) else SIDING,
+                              'house', 4 if y == 350 else 6)
+        for x in (252, 346, 486, 538, 678, 772):
+            for y in (300, 716):
+                self.model(x, y, 143)
+                self.light(x, y, 9, 18, (132, 114, 84))
+
+    def bypasses(self):
+        # A woodland ranger station and a logging camp flank the western trail.
+        self.building(206, 394, 36, 40, PLANK, 'lodge', 6, 'RANGER')
+        self.building(212, 574, 40, 44, PLANK, 'barn', 4)
+        for x, y in [(130, 420), (200, 528), (138, 580), (230, 456)]:
+            for j in range(3):
+                self.rect(x, y+j*3, 14, 2, PLANK, 3+j%2)
+                self.model(x-3, y+j*3, 130, radius=1)
+        # Freight access and a bonded yard. Staggered containers leave two lanes.
+        self.building(812, 390, 44, 44, TIN, 'depot', 4, 'DEPOT')
+        self.building(812, 582, 44, 44, BRICK, 'workshop', 6)
+        for i, y in enumerate((452, 480, 530, 558, 600)):
+            for x in (862, 900):
+                self.rect(x, y, 26, 10, TIN, 8 if i%2 else 13, FREIGHT if (i+x//4)%2 else STEELBLUE)
+            self.model(858, y, 34, radius=1)
+        for x, y in [(826, 456), (792, 526), (868, 494), (872, 628)]:
+            self.truck(x, y)
+        for x, y in [(182, 540), (840, 540), (184, 456), (840, 456)]:
+            self.entity(x, y, 1, 4 if y == 540 else 6, 0)
+
+    def woodland(self):
+        # Use stable clusters and clear the roads, walls, camera starts and door aprons.
+        from random import Random
+        rng = Random(793)
+        occupied = set()
+        for x, y in self.trees:
+            occupied.add((x//10, y//10))
+        for cx, cy, rx, ry, count in [
+            (512, 61, 473, 33, 172), (512, 966, 473, 32, 174),
+            (64, 505, 37, 410, 136), (964, 507, 33, 404, 108),
+            (138, 495, 101, 208, 178), (904, 472, 58, 193, 42),
+            (278, 220, 63, 82, 48), (754, 216, 62, 76, 43),
+            (272, 810, 64, 82, 52), (744, 812, 62, 76, 45),
+            (352, 105, 94, 48, 42), (660, 109, 104, 53, 50),
+            (356, 910, 96, 44, 53), (668, 910, 96, 44, 50),
+            (410, 380, 187, 38, 69), (614, 376, 172, 43, 56),
+            (410, 636, 180, 40, 65), (614, 646, 178, 46, 60),
+        ]:
+            for _ in range(count):
+                x, y = rng.randint(cx-rx, cx+rx), rng.randint(cy-ry, cy+ry)
+                key = x//10, y//10
+                if abs(x-206) < 12 and 434 <= y <= 480:
+                    continue
+                if key in occupied or (244 < x < 786 and 422 < y < 604):
+                    continue
+                if any(not self.cells[j][i][0] or self.cells[j][i][4] not in (GRASS, MOSS) or self.cells[j][i][2] != 32
+                       for i in (x-3, x, x+3) for j in (y-3, y, y+3)):
+                    continue
+                occupied.add(key)
+                self.tree(x, y, rng.choice((117, 118, 118, 118)))
+                if rng.randrange(3) == 0:
+                    self.model(x+2, y+3, 170, rng.randrange(360))
+
+    def roadside(self):
+        # A stalled convoy and chicanes break long views but keep lane centers open.
+        for x, y in [(285, 294), (730, 332), (262, 718), (756, 678),
+                     (482, 398), (536, 608), (332, 582), (682, 386)]:
+            self.truck(x, y)
+        for y in (200, 360, 656, 830):
+            for x in (486, 520):
+                self.barrier(x, y+(14 if x == 522 else 0), 15)
+        for x in (276, 396, 584, 732):
+            for y in (308, 710):
+                self.rect(x, y, 13, 6, CRATE, 4)
+                self.model(x+5, y+2, 34, radius=1)
+        for x in (320, 512, 704):
+            for y in (378, 660):
+                self.entity(x, y, 1, 4 if x == 512 else 3, 0)
 
     def approaches(self):
         # Reopen the original site perimeters, stopping before the first props.
@@ -528,6 +846,11 @@ class Site:
         self.railway()
         self.links()
         self.approaches()
+        self.neighborhoods()
+        self.town()
+        self.bypasses()
+        self.roadside()
+        self.woodland()
         for group, (_, _, yaw) in zip(STARTS, SQUADS):
             for sx, sy, _ in group:
                 self.entity(sx, sy, 5, 2, yaw*10, 100)
@@ -545,8 +868,8 @@ class Site:
             start, last = 16, None
             for x in range(16, 1010, 2):
                 cell = self.cells[y][x]
-                color = palette.get(cell[4], '#b0b8a9') if cell != BORDER else None
-                if cell != BORDER and cell[1] and cell[4] == MOSS:
+                color = palette.get(cell[4], '#b0b8a9') if cell[0] else None
+                if cell[0] and cell[1] and cell[4] == MOSS:
                     color = ['#395547', '#466253', '#536e59', '#62775f'][min(3, cell[1]//4)]
                 if color != last:
                     if last:
@@ -554,6 +877,13 @@ class Site:
                     last, start = color, x
         for color, lines in paths.items():
             parts.append(f'<path stroke="{color}" stroke-width="2.1" d="{"".join(lines)}"/>')
+        for x, y in self.trees:
+            parts.append(f'<circle cx="{x}" cy="{y}" r="5" fill="#19392f" stroke="#49725a"/>')
+        for x, y, w, h, use in self.buildings:
+            fill = '#d49063' if use in ('depot', 'barn', 'workshop') else '#d5d1b2'
+            parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{fill}" '
+                         f'stroke="#162c30" stroke-width="2"/><path stroke="#384d4d" stroke-width="3" '
+                         f'd="M{x+w//2} {y}v6m0 {h-12}v6"/>')
         parts.append('<g fill="none" stroke="#d8f6dc" stroke-opacity=".13">')
         for k in range(64, SIZE, 64):
             parts.append(f'<path d="M{k} 16V1008M16 {k}H1008"/>')
@@ -570,7 +900,7 @@ class Site:
         for (x, y, _), name in zip(EXITS, ('A · Gate', 'B · Helipad', 'C · Rail yard')):
             parts.append(f'<circle cx="{x}" cy="{y}" r="12" fill="#c8fb76" stroke="#183f2b" stroke-width="4"/>')
             label(x, y+53, name, '#c8fb76')
-        for x, y, text in [(512, 222, 'School grounds'), (512, 808, 'Market square'),
+        for x, y, text in [(512, 154, 'School + clinic'), (512, 872, 'Market square'),
                            (124, 471, 'Pine trail'), (892, 471, 'Freight road'),
                            (512, 64, 'North ridge'), (512, 963, 'South woods')]:
             label(x, y, text)
@@ -584,7 +914,7 @@ class Site:
         title = b'Blackwood | Gate, helipad and railway yard'
         header[20:20+len(title)] = title
         header[148:916] = bytes(range(256))*3
-        struct.pack_into('<i4B4i', header, 916, -10000, 40, 80, 100, 255, 3, 0x777d81, 0, 0)
+        struct.pack_into('<i4B4i', header, 916, -10000, 40, 80, 100, 255, 4, 0x777d81, 0, 0)
         data = header + b''.join(self.entities)
         last, repeat = None, 0
         for row in self.cells:
@@ -604,7 +934,7 @@ class Site:
         # Keep a two-unit clearance envelope along the entire edge, including
         # doorways. Flood from extraction so patrol goals cannot be isolated.
         # A byte mask keeps clearance checks cheap across the full grid.
-        clear = [bytearray(cell[1] == 0 and cell != BORDER for cell in row) for row in self.cells]
+        clear = [bytearray(cell[0] != 0 and cell[1] == 0 for cell in row) for row in self.cells]
         for x, y in self.blocked:
             clear[y][x] = 0
 
@@ -624,10 +954,15 @@ class Site:
                         points.append(p)
                     edges.append(ids[p])
             graph.append(edges)
+        for x, y, w, h, use in self.buildings:
+            cx = x+w//2
+            if not all(safe(cx, j) for j in range(y-2, y+h+10)):
+                raise ValueError(f'Blocked {use} aisle at {cx}, {y}')
         for anchor in EXITS:
             if anchor[:2] not in ids:
                 raise ValueError(f'Exit off the navigation graph at {anchor}')
-        for x, y, _ in [*EXITS, *WALKS, *(p for group in STARTS for p in group)]:
+        pickups = [e[:3] for e in map(ENTITY.unpack, self.entities) if 3 <= e[4] <= 9]
+        for x, y, _ in [*EXITS, *WALKS, *pickups, *(p for group in STARTS for p in group)]:
             if not safe(x, y) or min((x-i)**2+(y-j)**2 for i, j in points) > step**2:
                 raise ValueError(f'Unreachable checkpoint anchor at {x}, {y}')
         return [(x, y, 2) for x, y in points], graph
@@ -641,7 +976,7 @@ def generate(folder, overview):
     markings(folder.parent / 'textures/outbreak')
     (folder / 'blackwood_checkpoint.cgz').write_bytes(site.encode())
     settings = ['mapsoundreset', 'texturereset', 'loadsky "steini/steini4"',
-                'fog 210', 'fogcolour 0xb4bec0']
+                'fog 156', 'fogcolour 0xb4bec0']
     settings.extend(f'texture 0 "{name}"' for name in TEXTURES)
     (folder / 'blackwood_checkpoint.cfg').write_text('\n'.join(settings) + '\n')
     return site.routes()

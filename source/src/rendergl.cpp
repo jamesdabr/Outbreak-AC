@@ -897,7 +897,12 @@ void drawminimap(int w, int h)
     glDepthFunc(GL_ALWAYS);
     renderstrips();
     glDepthFunc(GL_LESS);
-    rendermapmodels();
+#ifdef OUTBREAK_BROWSER_SOLO
+    // The full-town radar texture is only half a pixel per world unit.
+    // Skip tiny model draws on this pass. The in-world pass still draws them.
+    if(!ob_browser_map::checkpoint)
+#endif
+        rendermapmodels();
     renderzones(clmapdims.maxceil);
     resettmu(0);
     float hf = waterlevel - 0.3f;

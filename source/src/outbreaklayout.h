@@ -42,7 +42,8 @@ namespace outbreak_layout
         if(ob_browser_map::checkpoint)
         {
             if(!ob_browser_map::walkthrough) return checkpoint_yaw[area];
-            return ob_browser_map::walksite < 3 ? 0 : checkpoint_yaw[ob_browser_map::walksite - 3];
+            int district = ob_browser_map::walksite - 3;
+            return district >= 0 && district < 4 ? checkpoint_yaw[district] : 0;
         }
 #endif
         return yaw[area];
