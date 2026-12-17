@@ -15,11 +15,13 @@ Each phase lasts five minutes. Gather supplies, follow the exit direction when t
 
 ## Explore Blackwood
 
-Choose **View all three sites** to open the [site plan](checkpoint.svg). The west and east districts each connect to the highway by a northern dirt trail and a southern paved road. The playable area spans 536 × 176 units at its widest points on a 1,024 × 1,024 grid. The rest of the world remains closed.
+Choose **World map** in the menu or hold **M** during play. The red dot shows your position, blue diamonds mark possible starting areas and green circles mark the three extraction sites. The map is north up. Choose **Exit details** for the [central site plan](checkpoint.svg).
+
+The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine border. Each corner has four spawn slots, a paved approach to a crossroad and a secondary route. The north and south crossroads meet the central highway. Pine Trail and Freight Road bypass the center to the west and east. Cedar Heights, North Orchard, Blackwood Dairy and Motor Works have marked lots and signs. The school, market and surrounding districts still need buildings.
 
 **Play solo** randomly assigns the four squads to starting areas and selects one exit for the round. At 10:00 remaining, the HUD names the active site and gives a direction and distance. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final five minutes.
 
-**Walkthrough start** lets you pick the destination for **Walk through the map without CPUs**. It affects only the walkthrough. Start facing north, click the game and move forward. The match clock and extraction rules still apply.
+Select a **Walkthrough start** and choose **Walk through the map without CPUs**. Starting at A, B or C faces you north toward that fixed exit. Starting in a district faces you along its inbound road and lets the server choose the exit. The usual clock and extraction rules apply. This setting does not affect Play solo.
 
 | Site | Where to stand |
 | --- | --- |
@@ -29,6 +31,6 @@ Choose **View all three sites** to open the [site plan](checkpoint.svg). The wes
 
 Stay within four units of the center. The visual markings are guides. At B the painted landing circle is wider than the extraction area.
 
-The launcher runs [checkpoint.py](checkpoint.py) during the local build. It produces the native map, materials, anchor definitions and a connected waypoint graph. Desert keeps its original waypoints. The blueprint is an illustration and does not drive gameplay.
+The launcher runs [checkpoint.py](checkpoint.py) during the local build. It produces the native map, materials, anchor definitions, terrain overview and a connected waypoint graph. The browser uses reverse edges to compute routes to each target. CPUs share a route to the selected extraction zone once revealed. Desert keeps its original waypoints. The blueprint is an illustration and does not drive gameplay.
 
 This local build runs mode 22 with an embedded server in the tab. CPUs can get stuck and their aim is approximate. Gameplay audio is disabled. Each tab runs an independent match. The existing Blackwood multiplayer prototype remains separate. Keep the generated bundle local under the original asset terms.

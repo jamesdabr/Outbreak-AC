@@ -3,10 +3,42 @@
 // their own server weapons, team membership, life timers and extraction state.
 namespace solo
 {
-    enum { MAX_NODES = 2048, SLOTS = OUTBREAK_TEAM_COUNT * OUTBREAK_TEAM_CAPACITY };
+    enum { MAX_NODES = 32767, SLOTS = OUTBREAK_TEAM_COUNT * OUTBREAK_TEAM_CAPACITY };
     static int nodecount;
     static vec nodes[MAX_NODES];
-    static vector<short> hop;
+    static vector<int> offsets;
+    static vector<short> incoming;
+    static short queue[MAX_NODES];
+
+    struct route
+    {
+        int target;
+        vector<short> next;
+        route() : target(-1) {}
+
+        int step(int here, int goal)
+        {
+            if(target == goal) return next[here];
+            target = goal;
+            if(next.empty()) next.pad(nodecount);
+            loopi(nodecount) next[i] = -1;
+            next[goal] = goal;
+            queue[0] = goal;
+            for(int head = 0, tail = 1; head < tail; ++head)
+            {
+                int at = queue[head];
+                for(int j = offsets[at]; j < offsets[at+1]; ++j)
+                {
+                    int from = incoming[j];
+                    if(next[from] >= 0) continue;
+                    next[from] = at;
+                    queue[tail++] = from;
+                }
+            }
+            return next[here];
+        }
+    };
+    static route patrol[SLOTS], extraction;
     static bool ready = false;
 
     struct brain
@@ -22,9 +54,15 @@ namespace solo
         stream *file = openfile(ob_browser_map::checkpoint ? "checkpoint.routes" : "desert.routes", "rb");
         if(!file || file->read(&nodecount, sizeof(nodecount)) != sizeof(nodecount) ||
            nodecount <= 0 || nodecount > MAX_NODES) fatal("Invalid solo route count");
-        int points = nodecount * sizeof(vec), edges = nodecount * nodecount * sizeof(short);
-        if(file->read(nodes, points) != points || file->read(hop.pad(nodecount * nodecount), edges) != edges)
-            fatal("Incomplete solo routes");
+        int edges = 0;
+        if(file->read(&edges, sizeof(edges)) != sizeof(edges) || edges < 1 || edges > nodecount * 64)
+            fatal("Invalid solo edge count");
+        int points = nodecount * sizeof(vec), indexbytes = (nodecount+1) * sizeof(int), bytes = edges * sizeof(short);
+        if(file->read(nodes, points) != points || file->read(offsets.pad(nodecount+1), indexbytes) != indexbytes ||
+           file->read(incoming.pad(edges), bytes) != bytes) fatal("Incomplete solo routes");
+        if(offsets[0] || offsets[nodecount] != edges) fatal("Invalid solo index");
+        loopi(nodecount) if(offsets[i] > offsets[i+1]) fatal("Unordered solo index");
+        loopi(edges) if(incoming[i] < 0 || incoming[i] >= nodecount) fatal("Invalid solo edge");
         delete file;
         ready = true;
     }
@@ -140,7 +178,7 @@ namespace solo
             }
             goal = nodes[b.goal]; goal.z -= 2;
         }
-        b.next = hop[here * nodecount + b.goal];
+        b.next = (run && !frienddown ? extraction : patrol[c.clientnum]).step(here, b.goal);
         vec direct = vec(goal); direct.z += d.eyeheight;
         bool close = d.o.dist(direct) < 11 && visible(d.o, direct);
         vec aim = close || b.next < 0 || here == b.goal ? direct : nodes[b.next];

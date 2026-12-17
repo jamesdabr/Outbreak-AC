@@ -8,7 +8,6 @@
   <g id="tree" fill="#3e664d" stroke="#729678" stroke-width=".4"><circle r="4"/><circle cx="3" cy="2" r="2"/><circle cx="-2" cy="4" r="1.6"/></g>
   <g id="truck" fill="#78846a" stroke="#c3cdad" stroke-width=".5"><rect width="8" height="20"/><path d="M0 13H8M0 17H8M1 2L7 11M1 11 7 2"/></g>
   <g id="cabin" stroke="#dbe5d7" fill="#46595a" stroke-width=".6"><rect width="24" height="24"/><path d="M8 0H0V24H8M16 0H24V24H16" stroke-width="1.7" fill="none"/></g>
-  <g id="spawn" fill="#81ddff"><circle r="1"/><circle cx="-5" cy="4" r="1"/><circle cx="5" cy="4" r="1"/><circle cy="8" r="1"/></g>
   <path id="cover" d="M0 0H6V2H10V6H0Z" fill="#89785e" stroke="#c0ac8a" stroke-width=".4"/>
 </defs>
 <rect x="236" y="386" width="560" height="234" fill="#0c1a20"/>
@@ -56,7 +55,6 @@
 <path d="M310 479H330M694 493H714" stroke="#ffbe62" stroke-width="1.5"/>
 <rect x="248" y="432" width="144" height="144" fill="url(#grid)"/>
 <rect x="624" y="432" width="160" height="144" fill="url(#grid)"/>
-<use href="#spawn" x="272" y="450"/><use href="#spawn" x="368" y="550"/><use href="#spawn" x="650" y="450"/><use href="#spawn" x="760" y="550"/>
 <g fill="#d5fa6b" stroke="#d5fa6b" stroke-width=".85" fill-opacity=".45">
 <circle cx="320" cy="504" r="4"/><circle cx="704" cy="504" r="4"/>
 </g>
@@ -72,7 +70,7 @@
 <text x="704" y="458">FREIGHT SHED</text><text x="754" y="458">OFFICE</text>
 <text x="412" y="470">TRAIL</text><text x="608" y="470">TRAIL</text>
 <text x="412" y="537">ROAD</text><text x="608" y="537">ROAD</text>
-<text x="320" y="591" fill="#81ddff">● TEAM STARTS</text>
+<text x="320" y="591" fill="#81ddff">← PINE TRAIL</text>
 <text x="704" y="591" fill="#d5fa6b">○ EXTRACTION CENTERS</text>
 </g>
 <path d="M502 469H522" stroke="#ffbe62" stroke-width="1.5"/>

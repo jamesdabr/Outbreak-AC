@@ -1,7 +1,6 @@
 """Compile the solo profile of the existing browser client into a local cache."""
 import checkpoint
 import concurrent.futures
-from collections import deque
 import struct
 import json
 import os
@@ -28,7 +27,7 @@ def sources():
 
 
 def routes(dest):
-    """Compile the stock cube_bot v2 directed graph to a next-hop table."""
+    """Compile the stock cube_bot v2 directed graph for browser navigation."""
     data = (ROOT / 'bot/waypoints/ac_desert.wpt').read_bytes()
     tag, version, _, count, name = struct.unpack_from('<10s2xiii32s', data)
     if (tag.rstrip(b'\0'), version, count, name.rstrip(b'\0')) != (b'cube_bot', 2, 632, b'ac_desert'):
@@ -50,27 +49,28 @@ def routes(dest):
 
 
 def write_routes(dest, points, graph):
+    # Reverse adjacency lets each bot flood from its target, including on
+    # Desert's directed routes. Storage grows with the number of edges.
     count = len(points)
-    if not 0 < count <= 2048:
+    if not 0 < count <= 32767 or len(graph) != count:
         raise ValueError('Route count outside browser limits')
+    incoming = [[] for _ in points]
+    for src, neighbors in enumerate(graph):
+        for dst in neighbors:
+            incoming[dst].append(src)
+    offsets, edges = [0], []
+    for neighbors in incoming:
+        edges.extend(neighbors)
+        offsets.append(len(edges))
     with dest.open('wb') as out:
-        out.write(struct.pack('<I', count))
+        out.write(struct.pack('<II', count, len(edges)))
         for pos in points:
             out.write(struct.pack('<3f', *pos))
-        for start in range(count):
-            first = [-1] * count
-            first[start] = start
-            queue = deque([start])
-            while queue:
-                current = queue.popleft()
-                for nxt in graph[current]:
-                    if first[nxt] < 0:
-                        first[nxt] = nxt if current == start else first[current]
-                        queue.append(nxt)
-            out.write(struct.pack('<%dh' % count, *first))
+        out.write(struct.pack(f'<{len(offsets)}I', *offsets))
+        out.write(struct.pack(f'<{len(edges)}h', *edges))
 
 
-def assets(pack):
+def assets(pack, overview):
     # Stage only shipped game data. Never preload personal config, logs or profiles.
     shutil.copytree(ROOT / 'web/assets/original/pack-root', pack)
     for folder in ['textures', 'models', 'misc', 'crosshairs']:
@@ -80,7 +80,7 @@ def assets(pack):
         (pack / file).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / file, pack / file)
     routes(pack / 'desert.routes')
-    write_routes(pack / 'checkpoint.routes', *checkpoint.generate(pack / 'packages/maps'))
+    write_routes(pack / 'checkpoint.routes', *checkpoint.generate(pack / 'packages/maps', overview))
     cfg = pack / 'config/browser.cfg'
     controls = (HERE / 'controls.cfg').read_text()
     cfg.write_text(cfg.read_text().replace('isolatecontext MAPCFG', controls + '\nisolatecontext MAPCFG'))
@@ -88,6 +88,7 @@ def assets(pack):
 
 def current(out):
     outputs = [out / ('game.' + ext) for ext in ('js', 'wasm', 'data')]
+    outputs.append(out / 'blackwood.svg')
     if not all(p.is_file() and p.stat().st_size > 0 for p in outputs):
         return False
     stamp = min(p.stat().st_mtime_ns for p in outputs)
@@ -130,7 +131,7 @@ def build(out):
         objects.extend(pool.map(compile_one, files[1:]))
     with tempfile.TemporaryDirectory(dir=out) as stage:
         pack = Path(stage) / 'pack'
-        assets(pack)
+        assets(pack, out / 'blackwood.svg')
         subprocess.run(['em++', *map(str, objects), *PORTS, *CFG['link'],
                         '--preload-file', str(pack) + '@/outbreak', '-o', str(out / 'game.js')],
                        cwd=ROOT, check=True)

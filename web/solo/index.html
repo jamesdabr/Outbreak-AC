@@ -16,8 +16,8 @@ button:hover{color:var(--lime)}
 #menu{min-height:100svh;display:flex;flex-direction:column;isolation:isolate;position:relative}
 #menu:before,#menu:after{content:"";position:absolute;inset:0;z-index:-1}
 #menu:before{background:url(desert.jpg) center 55%/cover;filter:grayscale(.55) sepia(.22) contrast(1.15)}
-#menu.checkpoint:before{background:#101f22 url(checkpoint.svg) 49% 45%/auto max(100vh,680px) no-repeat;filter:none}
-#plan{display:inline-block;color:var(--lime);font-size:14px;margin-bottom:12px}
+#menu.checkpoint:before{background:#101f22 url(blackwood.svg) 72% 52%/max(90vw,900px) auto no-repeat;filter:none}
+#plan{display:flex;gap:16px;}#plan a{display:inline-block;color:var(--lime);font-size:14px;margin-bottom:12px}
 #menu:after{background:linear-gradient(90deg,#080e0efc 3%,#0b1314e8 32%,#0c161683 59%,#19201e22),linear-gradient(0deg,#090f10 0%,transparent 50%,#0c181a90)}
 header,footer,main{width:min(88%,1440px);margin:auto}
 header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:20px}
@@ -61,6 +61,8 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #bar{bottom:3%;right:2%;background:#0a1012cf;padding:8px 12px;font-size:clamp(10px,1vw,15px)}
 #hint{top:65%;left:50%;transform:translateX(-50%);background:#0a1012ed;padding:10px 20px;text-align:center}
 #quit{position:absolute;right:2%;top:2%;background:#101819e8;padding:9px 14px}
+#world{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:94%;aspect-ratio:1;background:center/contain no-repeat url(blackwood.svg);box-shadow:0 5px 40px #000a;pointer-events:none}
+#marker{position:absolute;transform:translate(-50%,-50%);width:2.6%;aspect-ratio:1;border-radius:50%;background:#ff694f;border:2px solid white;box-shadow:0 0 0 3px #25140f}
 #roster{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#0a1012ed;display:grid;grid-template-columns:1fr 1fr;gap:1.6em 3em;padding:2em;font-size:clamp(10px,1.3vw,20px);pointer-events:none}
 #roster pre{margin:.35em 0 0;line-height:1.6;color:white}
 @media(max-width:1180px){main{flex-direction:column;align-items:start;padding:40px 0}aside{width:100%;min-width:0}footer{font-size:10px;gap:10px}#menu:after{background:#0a1214cc}h1{font-size:clamp(40px,12vw,75px)}}
@@ -74,21 +76,22 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 <p>Join three CPU teammates. Gather supplies and reach the exit before time runs out.</p>
 <button id="start">Play solo <span>⟶</span></button>
 <div id="tour"><label for="site">Walkthrough start</label>
-<select id="site"><option value="0">A · Highway gate</option><option value="1">B · Emergency helipad</option><option value="2">C · Railway yard</option></select></div>
+<select id="site"><option value="0">A · Highway gate</option><option value="1">B · Emergency helipad</option><option value="2">C · Railway yard</option>
+<optgroup label="Team starts"><option value="3">Cedar Heights · NW</option><option value="4">North Orchard · NE</option><option value="5">Blackwood Dairy · SW</option><option value="6">Motor Works · SE</option></optgroup></select></div>
 <button id="walk">Walk through the map without CPUs</button>
 </div>
 <aside>
 <small>01 &nbsp; / &nbsp; Match briefing</small>
 <h2><label for="map">Choose map</label></h2>
 <select id="map"><option value="checkpoint">Blackwood · Three exits</option><option value="desert">Desert Village</option></select>
-<a id="plan" href="checkpoint.svg" target="_blank" rel="noopener">View all three sites ↗</a>
+<div id="plan"><a href="blackwood.svg" target="_blank" rel="noopener">World map ↗</a><a href="checkpoint.svg" target="_blank" rel="noopener">Exit details ↗</a></div>
 <div class="row"><span>Teams</span><b>4 × 4</b></div>
 <div class="row"><span>Roster</span><b>You + 15 CPUs</b></div>
 <div class="row"><span>Extraction site</span><b id="destination">Highway gate</b></div>
 <div class="row"><span>Extraction opens</span><b>05:00 left</b></div>
 </aside>
 </main>
-<footer><span><kbd>WASD</kbd>Move</span><span><kbd>Mouse 1</kbd>Fire</span><span><kbd>R</kbd>Reload</span><span><kbd>F</kbd>Hold to revive</span><span><kbd>Tab</kbd>Roster</span><span><kbd>Esc</kbd>Release mouse</span></footer>
+<footer><span><kbd>WASD</kbd>Move</span><span><kbd>Mouse 1</kbd>Fire</span><span><kbd>R</kbd>Reload</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>M</kbd>Map</span><span><kbd>Tab</kbd>Roster</span><span><kbd>Esc</kbd>Release mouse</span></footer>
 </section>
 <dialog id="options">
 <form method="dialog"><div class="tag">Solo play</div><h2>Settings</h2>
@@ -101,6 +104,7 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 <canvas id="canvas" width="960" height="540" tabindex="0" aria-label="Outbreak solo match"></canvas>
 <div id="hud" hidden><div id="clock"></div><div id="action"></div></div>
 <div id="bar" hidden></div>
+<div id="world" role="img" aria-label="Blackwood map. Your position is marked in red." hidden><i id="marker"></i></div>
 <div id="roster" hidden>
 <div style="color:#ff8b81">Red<pre></pre></div><div style="color:#84bfff">Blue<pre></pre></div>
 <div style="color:#a1ea90">Green<pre></pre></div><div style="color:#ffce65">Gold<pre></pre></div>
@@ -118,17 +122,34 @@ byId('sense').oninput = e => byId('value').value = e.target.value;
 quit.onclick = () => location.reload();
 canvas.oncontextmenu = e => e.preventDefault();
 const roster = byId('roster'), squads = roster.querySelectorAll('pre');
-function toggleRoster(e) {
-  if(e.key !== 'Tab' || !ready || failed || document.pointerLockElement !== canvas) return;
+const world = byId('world'), marker = byId('marker');
+function showPosition() {
+  const pos = window.OUTBREAK_DIAGNOSTICS?.player_position;
+  if(!pos) return;
+  marker.style.left = (pos[0] / 1024 * 100) + '%';
+  marker.style.top = (pos[1] / 1024 * 100) + '%';
+}
+function toggleOverlay(e) {
+  if(!ready || failed || document.pointerLockElement !== canvas) return;
+  if(e.code === 'KeyM' && Module.checkpoint) {
+    if(!e.repeat) {
+      world.hidden = e.type !== 'keydown';
+      roster.hidden = true;
+      showPosition();
+    }
+    return;
+  }
+  if(e.key !== 'Tab') return;
+  if(e.type === 'keydown') world.hidden = true;
   e.preventDefault();
   roster.hidden = e.type !== 'keydown';
 }
-window.addEventListener('keydown', toggleRoster, true);
-window.addEventListener('keyup', toggleRoster, true);
-window.addEventListener('blur', () => roster.hidden = true);
+window.addEventListener('keydown', toggleOverlay, true);
+window.addEventListener('keyup', toggleOverlay, true);
+window.addEventListener('blur', () => world.hidden = roster.hidden = true);
 function capture() {
   const locked = document.pointerLockElement === canvas;
-  if(!locked) roster.hidden = true;
+  if(!locked) world.hidden = roster.hidden = true;
   quit.hidden = locked;
   hint.hidden = locked && !failed;
   if (ready && !failed) hint.textContent = 'Click the game to take control';
@@ -144,6 +165,7 @@ var Module = {
   canvas, onAbort: fail,
   onSolo(round, action, cpus, down, out, rows) {
     if(failed) return;
+    if(!world.hidden) showPosition();
     if(!ready && (Module.walkthrough ? rows.some(row => row.includes("You")) : cpus === 15)) { ready = true; capture(); }
     squads.forEach((el,i) => { if(el.textContent !== rows[i]) el.textContent = rows[i]; });
     byId('clock').textContent = round;
@@ -155,7 +177,7 @@ var Module = {
 const map = byId('map');
 map.onchange = () => {
   byId('menu').classList.toggle('checkpoint', map.value === 'checkpoint');
-  byId('tour').hidden = byId('plan').hidden = map.value !== 'checkpoint';
+  byId('mapKey').hidden = byId('tour').hidden = byId('plan').hidden = map.value !== 'checkpoint';
   byId('destination').textContent = map.value === 'checkpoint' ? '1 of 3 at 10:00' : 'Revealed at 10:00';
 };
 map.onchange();

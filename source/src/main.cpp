@@ -1898,7 +1898,7 @@ static int browsermain()
 #ifdef OUTBREAK_BROWSER_SOLO
     ob_browser_map::checkpoint = EM_ASM_INT({ return Module.checkpoint ? 1 : 0; });
     ob_browser_map::walkthrough = EM_ASM_INT({ return Module.walkthrough ? 1 : 0; });
-    ob_browser_map::walksite = clamp(EM_ASM_INT({ return Module.walksite | 0; }), 0, 2);
+    ob_browser_map::walksite = clamp(EM_ASM_INT({ return Module.walksite | 0; }), 0, 6);
 #endif
     const char *required[] = {
         "config/browser.cfg", "config/font.cfg", "config/default_map_settings.cfg",
@@ -1952,6 +1952,9 @@ static int browsermain()
     setvar("soundvol", 96);
     setvar("musicvol", 0);
     audiomgr.browserproofpoll(); // uninitialized snapshot; no backend before gesture
+#endif
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::checkpoint) setvar("skyclip", 0);
 #endif
     setvar("hudgun", 0);
     setvar("autodownload", 0);

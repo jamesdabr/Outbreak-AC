@@ -5,7 +5,9 @@ import struct
 # North is decreasing y. Coordinates are feet on the 1024-square world grid.
 EXITS = [(512, 456, 0), (320, 504, 0), (704, 504, 0)]
 WALKS = [(512, 572, 0), (320, 556, 0), (704, 556, 0)]
-SQUADS = [(272, 450, 135), (368, 550, 315), (650, 450, 135), (760, 550, 315)]
+DISTRICTS = ("Cedar Heights", "North Orchard", "Blackwood Dairy", "Motor Works")
+SQUADS = [(144, 144, 148), (880, 144, 212), (144, 880, 32), (880, 880, 328)]
+WALKS.extend((x, y, 0) for x, y, _ in SQUADS)
 STARTS = [[(x+dx, y+dy, 0) for dx, dy in [(0,0), (-5,4), (5,4), (0,8)]]
           for x, y, _ in SQUADS]
 
@@ -31,8 +33,11 @@ TEXTURES = [
     'outbreak/exit.png', 'outbreak/cab.png', 'outbreak/hood.png', 'outbreak/canvas.png',
     'outbreak/exit_b.png', 'outbreak/exit_c.png', 'outbreak/red.png', 'outbreak/medical.png',
     'outbreak/freight.png', 'outbreak/steelblue.png', 'outbreak/coach.png',
+    'craig_fortune/terrain/Grass_mossy.jpg', 'craig_fortune/terrain/Grass_parched.jpg',
 ]
-SKY, GRASS, ROAD, DIRT, CONCRETE, TIN, BLOCK, CRATE, BLACK, OLIVE, ROCK, YELLOW, STRIPE, WHITE, SIGN, CAB, HOOD, CANVAS, SIGN_B, SIGN_C, RED, MEDICAL, FREIGHT, STEELBLUE, COACH = range(len(TEXTURES))
+SKY, GRASS, ROAD, DIRT, CONCRETE, TIN, BLOCK, CRATE, BLACK, OLIVE, ROCK, YELLOW, STRIPE, WHITE, SIGN, CAB, HOOD, CANVAS, SIGN_B, SIGN_C, RED, MEDICAL, FREIGHT, STEELBLUE, COACH, MOSS, STUBBLE = range(len(TEXTURES))
+BOARD = len(TEXTURES)
+TEXTURES.extend(f"outbreak/district{i}.png" for i in range(len(DISTRICTS)))
 SIZE = 1024
 BORDER = bytes((0, SKY, 0))
 ENTITY = struct.Struct('<hhhhBBBBhbB')
@@ -126,9 +131,29 @@ def markings(folder):
     tile('canvas', 128, 128, lambda x, y: (54, 58, 39) if x < 6 or y < 5 else (98, 104, 73))
 
 
+    # Fixed-width road lettering. The north lots face the opposite side of
+    # the world-space texture, so reverse their samples for approaching players.
+    font = dict(zip('ACDEHIKMNORSTWY BGL', (
+        '25755', '34443', '65556', '74647', '55755', '72227', '55655', '57755',
+        '57555', '25552', '65655', '34216', '72222', '55575', '55222', '00000', '65656', '34753', '44447')))
+    for index, name in enumerate(DISTRICTS):
+        lines = name.upper().split()
+        def board(x, y):
+            u = ((511-x if index < 2 else x)+256) % 512
+            if min(u, 511-u, y, 255-y) < 8:
+                return gold
+            line = lines[y//128]
+            col, row = (u - (256-(len(line)*4-1)*7))//14, (y%128-20)//18
+            if 0 <= col < len(line)*4 and 0 <= row < 5 and col%4 < 3:
+                if int(font[line[col//4]][row]) & (4 >> (col%4)):
+                    return white
+            return [(27, 77, 66), (91, 77, 34), (39, 72, 94), (105, 52, 35)][index]
+        tile(f'district{index}', 512, 256, board)
+
+
 class Site:
     def __init__(self):
-        self.cells = {}
+        self.cells = [[BORDER] * SIZE for _ in range(SIZE)]
         self.entities = []
         self.blocked = set()
 
@@ -136,9 +161,11 @@ class Site:
         wall = surface if wall is None else wall
         cell = struct.pack('<Bbb6B', 4, floor, ceiling, wall, surface, roof, 0,
                            wall if upper is None else upper, 0)
+        if not (0 <= x <= x+w <= SIZE and 0 <= y <= y+h <= SIZE):
+            raise ValueError('Geometry outside Blackwood')
+        row = [cell] * w
         for j in range(y, y+h):
-            for i in range(x, x+w):
-                self.cells[i, j] = cell
+            self.cells[j][x:x+w] = row
 
     def entity(self, x, y, z, kind, angle, a=0, b=0, c=0, pitch=0, roll=0):
         self.entities.append(ENTITY.pack(x, y, z, angle, kind, a, b, c, pitch, roll, 0))
@@ -297,7 +324,143 @@ class Site:
                 for edge in (center-12, center+12):
                     self.rect(left, edge, right-left, 1, GRASS, 6, ROCK)
 
+    def ridge(self, x, y, rx, ry, height):
+        # Broad, terraced contours. The outer skirt is traversable, the rocky
+        # crest breaks sight lines and leaves a choice of routes around it.
+        for level in range(1, height+1):
+            sx, sy = rx-level*2, ry-level*2
+            for dy in range(-sy, sy+1):
+                width = int(sx * (1-(dy/sy)**2)**.5)
+                self.rect(x-width, y+dy, 2*width+1, 1, MOSS, level, ROCK)
+
+    def road(self, path, width=20, surface=ROAD):
+        # Sweep shoulders first so neighboring samples cannot erase lane paint.
+        half = width//2
+        for (x, y), (tx, ty) in zip(path, path[1:]):
+            n = max(abs(tx-x), abs(ty-y))
+            vertical = abs(ty-y) >= abs(tx-x)
+            for i in range(n+1):
+                cx, cy = x+round((tx-x)*i/n), y+round((ty-y)*i/n)
+                def stripe(offset, span, texture):
+                    if vertical:
+                        self.rect(cx+offset, cy, span, 1, texture)
+                    else:
+                        self.rect(cx, cy+offset, 1, span, texture)
+                stripe(-half-3, width+6, DIRT)
+                stripe(-half, width, surface)
+                if surface == ROAD:
+                    for edge in (-half+1, half-2):
+                        stripe(edge, 1, WHITE)
+                    if i % 16 < 7:
+                        stripe(0, 1, YELLOW)
+        for x, y in path[1:-1]:
+            self.rect(x-half, y-half, width, width, surface)
+
+    def landscape(self):
+        self.rect(16, 16, 992, 992, GRASS)
+        # A high perimeter hides the engine boundary. Leave the native solid rim.
+        for level in range(12):
+            inset = 16+level*3
+            for edge in (inset, SIZE-inset-3):
+                self.rect(inset, edge, SIZE-inset*2, 3, MOSS, 16-level, ROCK)
+                self.rect(edge, inset, 3, SIZE-inset*2, MOSS, 16-level, ROCK)
+        # Green belts separate future building plots without boxing in the spawns.
+        for x in (105, 919):
+            for y in (310, 496, 714):
+                self.ridge(x, y, 49, 77, 11)
+        for x in (364, 660):
+            for y in (112, 912):
+                self.ridge(x, y, 86, 43, 10)
+        for x in (414, 609):
+            for y in (374, 649):
+                self.ridge(x, y, 48, 41, 8)
+        for x, y in [(268, 208), (756, 208), (268, 816), (756, 816)]:
+            self.ridge(x, y, 44, 52, 9)
+
+        # District surfaces and street blocks reserve footprints for later buildings.
+        self.rect(84, 84, 152, 96, CONCRETE)
+        for x in (104, 184):
+            for y in (94, 142):
+                self.rect(x, y, 36, 30, GRASS)
+        for x in range(796, 956, 18):
+            self.rect(x, 86, 8, 182, MOSS)
+        for y in range(752, 948, 22):
+            self.rect(80, y, 144, 12, STUBBLE)
+        self.rect(790, 770, 150, 166, ROAD)
+        for y in range(792, 928, 12):
+            for x in (796, 902):
+                self.rect(x, y, 32, 1, WHITE)
+        for y in (176, 746):
+            for x in (422, 548):
+                self.rect(x, y, 54, 86, CONCRETE)
+                self.rect(x+5, y+6, 44, 74, GRASS if y == 176 else DIRT)
+        # Secondary roads form a bypass on each side of the central highway.
+        for flip in (False, True):
+            def mirror(path):
+                return [(SIZE-x if flip else x, y) for x, y in path]
+            self.road(mirror([(144, 144), (144, 320), (176, 396), (176, 628),
+                              (144, 704), (144, 880)]), 14, ROAD if flip else DIRT)
+            for y in (144, 880):
+                self.road(mirror([(144, y), (320, y), (320, 320 if y == 144 else 704)]), 14, DIRT)
+        for y, cross in [(144, 320), (880, 704)]:
+            for x, inward in ((144, 256), (880, 768)):
+                self.road([(x, y), (inward, cross)])
+            self.road([(144, cross), (880, cross)])
+        self.road([(512, 80), (512, 944)], 32)
+        for y in (320, 704):
+            for x in (144, 256, 320, 512, 704, 768, 880):
+                w = 32 if x == 512 else 20
+                self.rect(x-w//2, y-10, w, 20, ROAD)
+        for index, (x, y, yaw) in enumerate(SQUADS):
+            self.rect(x-14, y-14, 28, 28, ROAD)
+            # Offset cover leaves the team clear of the road and each other.
+            dx, dy = (1 if x < 512 else -1), (1 if y < 512 else -1)
+            for side in (-1, 1):
+                cx, cy = x+dx*(32+side*20), y+dy*(32-side*20)
+                self.rect(cx-6, cy-4, 12, 8, CRATE, 5)
+                self.model(cx, cy, 34, up=0)
+            sx, sy = x+dx*48, y+dy*36
+            self.rect(sx-8, sy, 16, 2, TIN, 8, BOARD+index)
+            for px in (sx-9, sx+8):
+                self.rect(px, sy, 1, 2, TIN, 8)
+            self.model(x-12*dx, y+10*dy, 7, yaw)
+            self.light(x, y, 10, 26, (108, 94, 75))
+
+        # Distinct silhouettes mark each district and the two civic plots.
+        for x, y, model in [(102, 128, 7), (226, 114, 7), (914, 192, 117), (914, 242, 117),
+                            (96, 792, 153), (918, 814, 153), (448, 204, 7), (576, 798, 7)]:
+            self.model(x, y, model)
+        for x in (96, 226, 802, 926):
+            for y in (254, 414, 586, 756):
+                self.model(x, y, 117)
+                self.model(x+6, y+5, 170)
+        for x in (286, 738):
+            for y in (294, 730):
+                self.model(x, y, 7)
+                self.light(x, y, 12, 22, (91, 88, 67))
+        for x in (208, 816):
+            for y in (366, 662):
+                self.rect(x-8, y-6, 16, 12, CANVAS if x < 512 else STEELBLUE, 8)
+        for x, y in [(842, 794), (858, 794), (830, 904), (170, 904), (86, 830)]:
+            self.rect(x, y, 16, 8, FREIGHT if x > 512 else CRATE, 5)
+
+    def approaches(self):
+        # Reopen the original site perimeters, stopping before the first props.
+        for x in (320, 512, 704):
+            width = 32 if x == 512 else 20
+            for y, end in ((331, 431 if x == 512 else 439),
+                           (592 if x == 512 else 568, 693)):
+                self.road([(x, y), (x, end)], width)
+        self.road([(176, 504), (276, 504)], 14, DIRT)
+        self.road([(756, 506), (848, 506)], 10, DIRT)
+        # Additional footpaths break up the rock banks away from the main entrances.
+        for x in (280, 372, 460, 564, 648, 736):
+            top, bottom = (424, 600) if 432 < x < 592 else (432, 576)
+            self.road([(x, top-16), (x, top+8)], 10, DIRT)
+            self.road([(x, bottom-8), (x, bottom+16)], 10, DIRT)
+
     def build(self):
+        self.landscape()
         self.rect(432, 424, 160, 176, GRASS)
         # Embankments catch the edge of the play area, with recessed flank trails.
         for i in range(8):
@@ -364,9 +527,56 @@ class Site:
         self.helipad()
         self.railway()
         self.links()
+        self.approaches()
         for group, (_, _, yaw) in zip(STARTS, SQUADS):
             for sx, sy, _ in group:
                 self.entity(sx, sy, 5, 2, yaw*10, 100)
+
+    def overview(self):
+        """Sample the built terrain so the map stays aligned with player coordinates."""
+        parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">',
+                 '<title>Blackwood • North up • 1,024 units</title>',
+                 '<rect width="1024" height="1024" fill="#11252a"/>']
+        palette = {ROAD: '#737f83', WHITE: '#c6c9b6', YELLOW: '#efba5c',
+                   GRASS: '#294b40', MOSS: '#1f4034', DIRT: '#827055',
+                   CONCRETE: '#536362', STUBBLE: '#726a42', CRATE: '#bd935c'}
+        paths = {}
+        for y in range(16, 1008, 2):
+            start, last = 16, None
+            for x in range(16, 1010, 2):
+                cell = self.cells[y][x]
+                color = palette.get(cell[4], '#b0b8a9') if cell != BORDER else None
+                if cell != BORDER and cell[1] and cell[4] == MOSS:
+                    color = ['#395547', '#466253', '#536e59', '#62775f'][min(3, cell[1]//4)]
+                if color != last:
+                    if last:
+                        paths.setdefault(last, []).append(f'M{start} {y+1}H{x}')
+                    last, start = color, x
+        for color, lines in paths.items():
+            parts.append(f'<path stroke="{color}" stroke-width="2.1" d="{"".join(lines)}"/>')
+        parts.append('<g fill="none" stroke="#d8f6dc" stroke-opacity=".13">')
+        for k in range(64, SIZE, 64):
+            parts.append(f'<path d="M{k} 16V1008M16 {k}H1008"/>')
+        parts.append('</g><g font-family="system-ui,sans-serif" text-anchor="middle" font-weight="bold">')
+
+        def label(x, y, text, color='#f3f4db'):
+            w = len(text)*13+24
+            parts.append(f'<rect x="{x-w/2}" y="{y-22}" width="{w}" height="34" rx="5" fill="#0d1c20" opacity=".92"/>'
+                         f'<text x="{x}" y="{y+3}" fill="{color}" font-size="21">{text}</text>')
+
+        for (x, y, _), name in zip(SQUADS, DISTRICTS):
+            parts.append(f'<path d="M{x} {y-12}l12 12 -12 12 -12 -12Z" fill="#8fdafa" stroke="#142a34" stroke-width="3"/>')
+            label(x, y-38 if y < 512 else y+50, name, '#8fdafa')
+        for (x, y, _), name in zip(EXITS, ('A · Gate', 'B · Helipad', 'C · Rail yard')):
+            parts.append(f'<circle cx="{x}" cy="{y}" r="12" fill="#c8fb76" stroke="#183f2b" stroke-width="4"/>')
+            label(x, y+53, name, '#c8fb76')
+        for x, y, text in [(512, 222, 'School grounds'), (512, 808, 'Market square'),
+                           (124, 471, 'Pine trail'), (892, 471, 'Freight road'),
+                           (512, 64, 'North ridge'), (512, 963, 'South woods')]:
+            label(x, y, text)
+        parts.append('<path fill="#effbd9" d="M966 31l-12 31 12-6 12 6Z"/>'
+                     '<text x="966" y="86" fill="#effbd9" font-size="20">N</text></g></svg>')
+        return ''.join(parts)
 
     def encode(self):
         header = bytearray(980)
@@ -374,12 +584,11 @@ class Site:
         title = b'Blackwood | Gate, helipad and railway yard'
         header[20:20+len(title)] = title
         header[148:916] = bytes(range(256))*3
-        struct.pack_into('<i4B4i', header, 916, -10000, 40, 80, 100, 255, 2, 0x777d81, 0, 0)
+        struct.pack_into('<i4B4i', header, 916, -10000, 40, 80, 100, 255, 3, 0x777d81, 0, 0)
         data = header + b''.join(self.entities)
         last, repeat = None, 0
-        for y in range(SIZE):
-            for x in range(SIZE):
-                cell = self.cells.get((x, y), BORDER)
+        for row in self.cells:
+            for cell in row:
                 if cell == last and repeat < 255:
                     repeat += 1
                 else:
@@ -394,9 +603,13 @@ class Site:
     def routes(self):
         # Keep a two-unit clearance envelope along the entire edge, including
         # doorways. Flood from extraction so patrol goals cannot be isolated.
+        # A byte mask keeps clearance checks cheap across the full grid.
+        clear = [bytearray(cell[1] == 0 and cell != BORDER for cell in row) for row in self.cells]
+        for x, y in self.blocked:
+            clear[y][x] = 0
+
         def safe(x, y):
-            return all((i, j) not in self.blocked and self.cells.get((i, j), BORDER)[1] == 0
-                       for i in range(x-2, x+2) for j in range(y-2, y+2))
+            return all(clear[j].find(b'\0', x-2, x+2) == -1 for j in range(y-2, y+2))
         step = 6
         points = [EXITS[0][:2]]
         ids = {points[0]: 0}
@@ -420,9 +633,10 @@ class Site:
         return [(x, y, 2) for x, y in points], graph
 
 
-def generate(folder):
+def generate(folder, overview):
     site = Site()
     site.build()
+    overview.write_text(site.overview(), encoding="utf8")
     (folder.parent / 'textures/outbreak').mkdir(exist_ok=True)
     markings(folder.parent / 'textures/outbreak')
     (folder / 'blackwood_checkpoint.cgz').write_bytes(site.encode())

@@ -2,6 +2,9 @@
 
 #include "cube.h"
 #include "bot/bot.h"
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "browser_map_profile.h"
+#endif
 
 bool hasTE = false, hasMT = false, hasMDA = false, hasDRE = false, hasstencil = false, hasST2 = false, hasSTW = false, hasSTS = false, hasAF;
 
@@ -1153,7 +1156,13 @@ void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
     glRotatef(90, 1, 0, 0);
     glColor3f(1, 1, 1);
     glDisable(GL_FOG);
+#ifdef OUTBREAK_BROWSER_SOLO
+    // Blackwood extends past the fog cutoff. Fill the entire background before
+    // opaque terrain, retaining the sky depth mask for subsequent geometry.
+    glDepthFunc(ob_browser_map::checkpoint ? GL_ALWAYS : GL_GREATER);
+#else
     glDepthFunc(GL_GREATER);
+#endif
     draw_envbox(fog*4/3);
     glDepthFunc(GL_LESS);
     fixresizedscreen();

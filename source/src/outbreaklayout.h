@@ -39,7 +39,11 @@ namespace outbreak_layout
     inline int facing(int area)
     {
 #ifdef OUTBREAK_BROWSER_SOLO
-        if(ob_browser_map::checkpoint) return ob_browser_map::walkthrough ? 0 : checkpoint_yaw[area];
+        if(ob_browser_map::checkpoint)
+        {
+            if(!ob_browser_map::walkthrough) return checkpoint_yaw[area];
+            return ob_browser_map::walksite < 3 ? 0 : checkpoint_yaw[ob_browser_map::walksite - 3];
+        }
 #endif
         return yaw[area];
     }
