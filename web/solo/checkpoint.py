@@ -10,7 +10,7 @@ SQUADS = [(144, 144, 148), (880, 144, 212), (144, 880, 32), (880, 880, 328)]
 WALKS.extend((x, y, 0) for x, y, _ in SQUADS)
 # Tour cameras face north through the front entrances of the civic and bypass buildings.
 WALKS.extend((x, y, 0) for x, y in [(440, 288), (578, 288), (452, 852), (206, 474), (812, 474)])
-WALKS.append((176, 838, 0))  # Farmhand skin preview in the dairy yard.
+WALKS.extend([(176, 838, 0)] * 2)  # Farmhand motion and skin previews.
 STARTS = [[(x+dx, y+dy, 0) for dx, dy in [(0,0), (-5,4), (5,4), (0,8)]]
           for x, y, _ in SQUADS]
 

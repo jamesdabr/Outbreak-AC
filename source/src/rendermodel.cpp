@@ -1,6 +1,7 @@
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "browser_map_profile.h"
+#include "farmhand.h"
 #endif
 
 VARP(animationinterpolationtime, 0, 150, 1000);
@@ -1118,11 +1119,19 @@ void renderclientp(playerent *d)
 void renderclients()
 {
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(ob_browser_map::farmhand_preview())
+    if(ob_browser_map::farmhand_moving())
     {
-        // Three views of one static asset. No gameplay entities or player slots.
+        farmhand_actor &walker = farmhand();
+        vec feet = walker.o;
+        feet.z -= walker.eyeheight;
+        rendermodel("outbreak/farmhand", walker.clip|ANIM_LOOP|ANIM_DYNALLOC, 0, 0,
+                    feet, 0, walker.yaw, 0, 0, walker.since, &walker);
+    }
+    else if(ob_browser_map::farmhand_preview())
+    {
+        // Three angles of the idle cycle. No gameplay entities or player slots.
         const float angles[] = { 120, 180, 360 };
-        loopi(3) rendermodel("outbreak/farmhand", ANIM_MAPMODEL|ANIM_LOOP, 0, 0,
+        loopi(3) rendermodel("outbreak/farmhand", ANIM_IDLE|ANIM_LOOP, 0, 0,
                              vec(172+i*4, 831, 0), 0, angles[i], 0, 10);
     }
 #endif

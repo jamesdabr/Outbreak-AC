@@ -1,14 +1,89 @@
-"""Build the original Blackwood farmhand as a single-frame Quake III mesh."""
-from math import cos, pi, sin
+"""Build the original Blackwood farmhand with animated MD3 poses."""
+from math import cos, pi, sin, sqrt
 from pathlib import Path
 import shutil
 from struct import pack
 
 
+# Animation name, engine channel, frames per second and travel per cycle.
+# AC's slow locomotion channel is called "crouch walk" even for custom models.
+CLIPS = [('idle', 'idle', 8, 0), ('shamble', 'crouch walk', 15, 3.6), ('pursue', 'run', 24, 5.2),
+         ('pivot', 'mapmodel', 24, 0)]
+FRAMES = 24
+
+
+def leg_pose(side, phase, stride, hip, pivot):
+    """Plant each sole for half a cycle, then solve the bent knee in the sagittal plane."""
+    t = (phase + (.5 if side < 0 else 0)) % 1
+    ankle, lift = .25*side, 0
+    if pivot:
+        lift = .16*max(0, -sin(2*pi*t))**2
+    elif stride:
+        ankle = stride*(.25-t)
+        if t > .5:
+            swing = 2*t-1
+            ankle += stride*swing*swing*(3-2*swing)
+            lift = (.31 if side > 0 else .15)*sin(pi*swing)**2
+    height = hip - (.53+lift)
+    # Midpoint plus the perpendicular to the hip-to-ankle vector. Each
+    # segment is 1.38 units long. The knee always bends toward the front.
+    bend = sqrt(max(0, 1.38**2/(height*height+ankle*ankle)-.25))
+    return ankle, lift, ankle*.5+height*bend, hip-height*.5+ankle*bend
+
+
+def pose(vertices, phase, stride, pivot=False):
+    a = phase*2*pi
+    walking = stride > 0 or pivot
+    fast = stride > 4
+    hip = 3.02 + (-.09*cos(2*a)+.035*sin(a) if walking else .018*sin(a))
+    sway = (.10 if walking else .034)*sin(a)
+    breath = .04*sin(a) + .014*sin(2*a)
+    lean = (.22 if fast else .09 if walking else 0) + breath
+    twist = (.12 if walking else .025)*cos(a)
+    legs = {side: leg_pose(side, phase, stride, hip, pivot) for side in (-1, 1)}
+
+    for f, x, z, part, side in vertices:
+        if part in ('leg', 'boot'):
+            ankle, lift, knee, knee_z = legs[side]
+            # Deform the two segments along their center lines. The boot
+            # undergoes only translation, so the sole stays flat on contact.
+            upper = min(1, max(0, (z-1.84)/(3.02-1.84)))
+            lower = 1 if part == 'boot' else min(1, max(0, (1.84-z)/1.31))
+            mid = 1-upper-lower
+            f += lower*(ankle+.126-side*.334) + mid*(knee-.154-side*.145)
+            z += lower*lift + mid*(knee_z-1.84) + upper*(hip-3.02)
+            x += sway*(1-lower)
+        else:
+            if part == 'arm':
+                # Oppose each planted leg with a shoulder swing. The bent
+                # forearm trails the shoulder and reaches higher in pursuit.
+                reach = .26 if fast else .08
+                swing = side*cos(a-.2)*(.37 if fast else .24 if walking else .045)
+                elbow = max(0, min(1, (4.1-z)/.26))*(reach+.05*sin(a-.45))
+                f, z = rotate(f, z, .14, 4.01, elbow)
+                f, z = rotate(f, z, .17, 4.72, reach-swing)
+            if part == 'head':
+                f, z = rotate(f, z, .4, 5.1, -.10+.065*sin(2*a-.6))
+                x += .045*sin(a+.6)*(z-5.1)
+            weight = min(1, max(0, (z-3)/1.7)) if part != 'arm' else 1
+            f += lean*weight + twist*x*weight
+            x += sway*(1+weight*.75)
+            z += hip-3.02 + breath*weight
+        yield (16*f, 16*x, 16*z)
+
+
+def rotate(f, z, pivot, height, angle):
+    c, s = cos(angle), sin(angle)
+    return (pivot+(f-pivot)*c-(z-height)*s, height+(f-pivot)*s+(z-height)*c)
+
+
 def build(folder):
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(Path(__file__).with_suffix('.png'), folder / 'skin.png')
-    (folder / 'md3.cfg').write_text('md3load tris.md3\nmd3skin body skin.png\nmdlscale 100\nmdlcullface 0\n')
+    config = ['md3load tris.md3', 'md3skin body skin.png', 'mdlscale 100', 'mdlcullface 0']
+    for i, (_, channel, fps, _) in enumerate(CLIPS):
+        config.append(f'md3anim "{channel}" {i*FRAMES} {FRAMES} {fps}')
+    (folder / 'md3.cfg').write_text('\n'.join(config)+'\n')
     (folder / 'tris.md3').write_bytes(mesh())
 
 
@@ -16,9 +91,9 @@ def mesh():
     # Each closed section has two UV islands. Split vertices at the side seams
     # so front and back can share the same positions without interpolating UVs.
     xyz, uv, faces = [], [], []
-    scale = 16 * 5.95 / 1230
+    scale = 5.95 / 1230
 
-    def section(rows, side=1, steps=7, head=False):
+    def section(rows, side=1, steps=7, part="torso"):
         # Row units are atlas pixels: height down from crown image edge, front
         # center, half-width, depth radius, offset toward camera, posed lateral
         # offset, rear center and rear half-width. Mirror paired limbs.
@@ -32,7 +107,7 @@ def mesh():
                     x = side * (offset + t*w)
                     z = 1236-y
                     f = forward + (-r if rear else r)*depth
-                    if head:
+                    if part == "head":
                         # Protruding bridge, brow and chin, with a tilted skull.
                         if not rear:
                             f += {75: 6, 91: 9, 108: 18, 119: 8, 153: 4}.get(y, 0)*r**18
@@ -45,9 +120,19 @@ def mesh():
                     if 440 <= y <= 700 and offset >= 145:
                         # Give the forearms volume independent of the flat UV width.
                         x += side*t*6
-                    xyz.append((f*scale, x*scale, z*scale))
-                    s = back-side*t*bw if rear else u+side*t*w
-                    uv.append((s/1254, y/1254))
+                    xyz.append((f*scale, x*scale, z*scale, part, side))
+                    # Keep the UV seam inside the opaque edge of the atlas.
+                    # The rear hairline starts below the front of the scalp.
+                    edge = t - (.24 if part == "head" else .16)*t**5
+                    s = back-side*edge*bw if rear else u+side*edge*w
+                    v = y
+                    if part == "head":
+                        v = max(y, 40 if rear else 32)
+                    elif part == "boot":
+                        v = min(y, 1224)
+                    elif part == "arm" and y > 600:
+                        v = min(y, 690)
+                    uv.append((s/1254, v/1254))
                     if j and k:
                         d = len(xyz)-1
                         a, b, c = d-stride-1, d-stride, d-1
@@ -76,11 +161,11 @@ def mesh():
         (119,315,51,68,94,0,937,50), (136,315,43,58,101,0,937,46),
         (153,315,34,52,105,0,937,38), (166,315,28,37,107,0,937,30),
         (181,317,28,34,84,0,937,29)
-    ], steps=12, head=True)
+    ], steps=12, part="head")
     for side in (-1, 1):
-        def limb(rows):
+        def limb(rows, part="arm"):
             section([(y, 318+side*u, w, depth, f+side*shift, offset, 937-side*u, w)
-                     for y,u,w,depth,f,shift,offset in rows], side, steps=6)
+                     for y,u,w,depth,f,shift,offset in rows], side, steps=6, part=part)
 
         # Upper arms and rolled cuffs to dropped wrists.
         limb([
@@ -106,24 +191,32 @@ def mesh():
             (902,100,47,49,14,43,87), (960,106,48,54,-8,52,91),
             (1018,112,53,52,-22,63,95), (1069,118,44,45,-26,68,98),
             (1109,121,49,49,-26,69,99), (1128,124,31,41,-26,69,100)
-        ])
+        ], "leg")
         limb([
             (1104,119,26,36,-26,69,100), (1143,119,26,43,-23,69,100),
             (1179,126,28,57,-7,69,103), (1206,132,36,80,17,69,107),
             (1225,133,41,84,18,69,108), (1236,133,39,82,18,69,108)
-        ])
+        ], "boot")
 
-    # MD3 v15, one frame and one surface. AC reads positions in 1/64 units
+    # MD3 v15, multiple frames and one surface. AC reads positions in 1/64 units
     # and swaps the forward and lateral axes on import.
     assert len(xyz) <= 4096 and len(faces) <= 8192
-    verts = b''.join(pack('<3hH', *(round(v*64) for v in pos), 0) for pos in xyz)
+    frames, verts = bytearray(), bytearray()
+    count = FRAMES*len(CLIPS)
+    for name, _, _, stride in CLIPS:
+        for i in range(FRAMES):
+            points = list(pose(xyz, i/FRAMES, stride, name == "pivot"))
+            axes = list(zip(*points))
+            frames.extend(pack('<10f16s', *map(min, axes), *map(max, axes), 0, 0, 48, 64,
+                               f'{name}{i:02}'.encode()))
+            for pos in points:
+                verts.extend(pack('<3hH', *(round(v*64) for v in pos), 0))
     tex = b''.join(pack('<2f', *st) for st in uv)
     triangles = b''.join(pack('<3i', *tri) for tri in faces)
     st = 108 + len(triangles)
     end = st + len(tex) + len(verts)
-    surface = pack('<4s64s10i', b'IDP3', b'body', 0, 1, 0, len(xyz), len(faces),
+    surface = pack('<4s64s10i', b'IDP3', b'body', 0, count, 0, len(xyz), len(faces),
                    108, st, st, st+len(tex), end)
-    axes = list(zip(*xyz))
-    frame = pack('<10f16s', *map(min, axes), *map(max, axes), 0, 0, 48, 64, b'idle')
-    header = pack('<4si64s9i', b'IDP3', 15, b'farmhand', 0, 1, 0, 1, 0, 108, 164, 164, 164+end)
-    return header + frame + surface + triangles + tex + verts
+    start = 108 + len(frames)
+    header = pack('<4si64s9i', b'IDP3', 15, b'farmhand', 0, count, 0, 1, 0, 108, start, start, start+end)
+    return header + frames + surface + triangles + tex + verts

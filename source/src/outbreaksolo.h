@@ -1,6 +1,8 @@
 // Included only by the browser solo build's embedded mode 22 server.
 // Slot zero is the local browser. CPU slots share its map and physics, but have
 // their own server weapons, team membership, life timers and extraction state.
+#include "farmhand.h"
+
 namespace solo
 {
     enum { MAX_NODES = 32767, SLOTS = OUTBREAK_TEAM_COUNT * OUTBREAK_TEAM_CAPACITY };
@@ -199,10 +201,105 @@ namespace solo
         }
     }
 
+    static void movefarmhand(int now)
+    {
+        farmhand_actor &w = farmhand();
+        if(w.previous < 0 || now < w.previous)
+        {
+            w.started = w.previous = now;
+            w.since = lastmillis;
+        }
+        int remaining = clamp(now - w.previous, 0, 250);
+        w.previous = now;
+        if(!remaining) return;
+        vec delta = vec(player1->o).sub(w.o);
+        float distance = sqrtf(delta.sqrxy());
+        // Show the profile first, then notice the spectator. Keep a short
+        // memory of the last sighting instead of following through walls.
+        if(now - w.started > 3400 && distance < 48 && visible(w.o, player1->o))
+        {
+            w.target = player1->o;
+            w.lastseen = now;
+        }
+        const bool tracking = w.lastseen >= 0 && now - w.lastseen < 4000;
+        if(!tracking)
+        {
+            if(w.lastseen >= 0 || vec(w.target).sub(w.o).sqrxy() < .25f)
+                w.target = vec(w.o.x < 176 ? 182 : 170, 828, 0);
+            w.lastseen = -1;
+        }
+        delta = vec(w.target).sub(w.o);
+        distance = sqrtf(delta.sqrxy());
+        const bool seen = tracking && w.lastseen == now;
+        float stop = seen ? 7.0f : .35f;
+        if(distance > stop + (seen ? 1.2f : .1f)) w.pursuing = true;
+        if(distance <= stop) w.pursuing = false;
+
+        // If the direct path hits cover, take a graph edge before trying the
+        // target again. Hold the waypoint through the turn to avoid oscillation.
+        vec aim = w.target;
+        if(w.waypoint >= 0)
+        {
+            if(!w.pursuing || vec(nodes[w.waypoint]).sub(w.o).sqrxy() < .36f)
+                w.waypoint = -1;
+            else
+            {
+                aim = nodes[w.waypoint];
+                stop = .25f;
+            }
+        }
+
+        // The two strides cover 3.6 and 5.2 units per cycle respectively.
+        const bool hurry = tracking && distance > (w.clip == ANIM_RUN ? 12 : 16);
+        const float speed = hurry ? 5.2f : 2.25f;
+        int motion = ANIM_IDLE;
+        while(remaining > 0)
+        {
+            int ms = min(remaining, 25);
+            remaining -= ms;
+            float dt = ms*.001f;
+            delta = vec(aim).sub(w.o);
+            distance = sqrtf(delta.sqrxy());
+            if(distance < .01f) break;
+            float wanted = atan2f(delta.y, delta.x)/RAD + 90;
+            float turn = fmodf(wanted - w.yaw + 540, 360) - 180;
+            w.yaw = fmodf(w.yaw + clamp(turn, -135*dt, 135*dt) + 360, 360);
+            if(fabsf(turn) > 25)
+            {
+                motion = ANIM_MAPMODEL; // short pivot steps
+                continue;
+            }
+            if(!w.pursuing || distance <= stop) continue;
+            vec old = w.o;
+            w.vel = vec(delta.x/distance, delta.y/distance, 0);
+            w.o.add(vec(w.vel).mul(min(speed*dt, distance-stop)));
+            // Resolve the complete body against map cells, models and players.
+            if(collide(&w, true) || fabsf(w.o.z - old.z) > 1.25f)
+            {
+                w.o = old;
+                if(!ready) load();
+                static route detour;
+                int here = nearest(vec(old.x, old.y, old.z-w.eyeheight));
+                int goal = nearest(vec(w.target.x, w.target.y, 0));
+                int next = detour.step(here, goal);
+                w.waypoint = next == w.waypoint ? here : next;
+                break;
+            }
+            motion = hurry ? ANIM_RUN : ANIM_CROUCH_WALK;
+        }
+        w.animate(motion);
+    }
+
     static void update()
     {
-        if(ob_browser_map::walkthrough || !clients.length() || !clients[0]->isauthed || !clients[0]->isonrightmap ||
+        if(!clients.length() || !clients[0]->isauthed || !clients[0]->isonrightmap ||
            !team_isactive(clients[0]->team)) return;
+        if(ob_browser_map::walkthrough)
+        {
+            if(ob_browser_map::farmhand_moving() && player1->state == CS_ALIVE)
+                movefarmhand(sg->gamemillis);
+            return;
+        }
         if(!ready) load();
         const int now = sg->gamemillis;
         while(clients.length() < SLOTS)
