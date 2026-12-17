@@ -48,6 +48,9 @@ void processevent(client *c, shotevent &e)
     loopi(NUMGUNS) if(gs.gunwait[i]) gs.gunwait[i] = max(gs.gunwait[i] - (e.millis-gs.lastshot), 0);
     gs.lastshot = e.millis;
     gs.gunwait[e.gun] = attackdelay(e.gun);
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(e.gun != GUN_KNIFE && e.gun != GUN_GRENADE) director_preview::activity(*c, false);
+#endif
     if(e.gun==GUN_PISTOL && gs.akimbomillis>sg->gamemillis) gs.gunwait[e.gun] /= 2;
     sendf(-1, 1, "ri6x", SV_SHOTFX, c->clientnum, e.gun,
 //         int(e.from[0]*DMF), int(e.from[1]*DMF), int(e.from[2]*DMF),

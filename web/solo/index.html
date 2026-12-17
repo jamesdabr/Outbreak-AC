@@ -144,6 +144,7 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 </div>
 <button id="quit">Back to menu</button>
 </section>
+<script src="director.js"></script>
 <script>
 const byId = id => document.getElementById(id);
 const canvas = byId('canvas'), hint = byId('hint'), quit = byId('quit');
@@ -316,6 +317,8 @@ byId('walk').onclick = () => launch(true);
 function launch(walkthrough) {
   Module.checkpoint = map.value === 'checkpoint';
   Module.walkthrough = walkthrough;
+  if(Module.checkpoint && !walkthrough && window.BlackwoodDirector)
+    Module.director = BlackwoodDirector.observe(result => { window.OUTBREAK_DIRECTOR = result; });
   Module.walksite = walkthrough && Module.checkpoint ? +site.value : 0;
   Module.predator = ({17:'Screamer', 19:'Brute', 21:'Apex'})[Module.walksite];
   Module.previewWalker = [12, 13].includes(Module.walksite);

@@ -892,6 +892,10 @@ bool outbreakfreshposition(const client *c)
         c->state.o.x >= 0 && c->state.o.y >= 0;
 }
 
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "outbreakdirector.h"
+#endif
+
 bool setoutbreakexit(client *c)
 {
     if(outbreak_layout::configured(sg->smapname) || (c && c->life.locked())) return false;
@@ -1008,6 +1012,9 @@ void updateoutbreakround()
     {
         sendoutbreakround();
         sg->outbreaknextupdate = sg->gamemillis + 1000;
+#ifdef OUTBREAK_BROWSER_SOLO
+        director_preview::publish(phase);
+#endif
     }
 }
 
@@ -2152,6 +2159,9 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
         ts.health = 1;
         ts.armour = 0;
         target->life.bleedend = sg->gamemillis + outbreak_round::bleedtime(outbreak_round::phase(sg->gamemillis));
+#ifdef OUTBREAK_BROWSER_SOLO
+        director_preview::activity(*target, true);
+#endif
         sg->outbreaknextupdate = 0;
     }
     if(damage < INT_MAX)
@@ -2632,6 +2642,9 @@ void resetserver(const char *newname, int newmode, int newtime)
     sg->outbreakexit = vec(0, 0, 0);
     sg->outbreakwinners = 0;
     sg->outbreaklastphase = -1;
+#ifdef OUTBREAK_BROWSER_SOLO
+    EM_ASM({ if(Module.director) Module.director.reset(); });
+#endif
     sg->outbreaknextupdate = 0;
     if(m_fourteam && outbreak_layout::configured(sg->smapname))
     {

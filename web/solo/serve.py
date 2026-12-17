@@ -12,6 +12,7 @@ routes = {
     '/blackwood.svg': (bundle / 'blackwood.svg', 'image/svg+xml'),
     '/checkpoint.svg': (HERE / 'checkpoint.svg', 'image/svg+xml'),
     '/desert.jpg': (HERE.parents[1] / 'packages/maps/official/preview/ac_desert.jpg', 'image/jpeg'),
+    '/director.js': (HERE / 'director.js', 'application/javascript'),
     '/game.js': (bundle / 'game.js', 'application/javascript'),
     '/game.wasm': (bundle / 'game.wasm', 'application/wasm'),
     '/game.data': (bundle / 'game.data', 'application/octet-stream'),

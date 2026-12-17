@@ -81,3 +81,20 @@ In **Blackwood → Walkthrough start**, choose a **Predator encounter** and clic
 Under **Character preview**, select **Predators · Full lineup** to compare the Stalker, Screamer, Brute and Apex from left to right. Each also has a passive **Three angles** view.
 
 All encounters are repeatable by returning to the menu with **Esc** and **Back to menu**. The three new enemies have temporary health values of 5, 8 and 16. They affect movement without taking survivor health. The two escort Walkers only demonstrate the call. The Apex is guaranteed in its preview so you can practice. These characters do not spawn in regular rounds. Director selection, rare extraction events and multiplayer combat are pending.
+
+## Inspect the Director dry run
+
+Start a normal **Blackwood** solo round with `./play-browser.sh`. In the browser console, inspect `window.OUTBREAK_DIRECTOR`. The embedded server publishes a new snapshot on its round update, roughly once a second and on life or phase changes. Walkthroughs and Desert do not enable this observer.
+
+- `state` includes time in milliseconds, phase, revealed exit or null, team and life records, and a 3 × 3 regional summary. Positions are server foot coordinates. Missing or stale positions are null. Shots and downs cover the previous 15 seconds. Reloads do not count.
+- `world` describes the population used for this evaluation. Regular rounds currently have zero infected. Live placement checks are unavailable, so the evaluator blocks new spawns. No commands are sent back to the engine.
+- `decisions` records recommendations and reasons by region. The 12 Walker and one Predator caps apply across all regions, including pending allocations. The Apex uses the Predator slot and can appear at most once per round. These are provisional policy limits, not measured browser capacity.
+
+Run the generated scenarios from the repository root with Node.js. No package installation is needed.
+
+```sh
+node web/solo/director-scenarios.cjs
+node web/solo/director-scenarios.cjs --json > /tmp/blackwood-director.json
+```
+
+The JSON includes the generated snapshots, simulated population and placement checks, and every proposed command. The simulator supplies regional occupants separately from idle Walkers available to move. Each spawn site represents a distinct prevalidated slot. Before any future execution, the server must recheck the population, visibility, distance and route and commit reservations and event history across ticks. The browser observer has no authority to do this.
