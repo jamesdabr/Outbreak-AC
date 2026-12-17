@@ -46,7 +46,7 @@ Stay within four units of the center. The visual markings are guides. At B the p
 
 The launcher runs [checkpoint.py](checkpoint.py) during the local build. It produces the native map, materials, anchor definitions, terrain overview and a connected waypoint graph. The browser uses reverse edges to compute routes to each target. CPUs share a route to the selected extraction zone once revealed. Desert keeps its original waypoints. The blueprint is an illustration and does not drive gameplay.
 
-This local build runs mode 22 with an embedded server in the tab. CPUs can get stuck and their aim is approximate. Gameplay audio is disabled. Each tab runs an independent match. The existing Blackwood multiplayer prototype remains separate. Keep the generated bundle local under the original asset terms.
+This local build runs mode 22 with an embedded server in the tab. CPUs can get stuck and their aim is approximate. Standard gameplay audio is disabled. The new Predator previews have their own optional warning sounds. Each tab runs an independent match. The existing Blackwood multiplayer prototype remains separate. Keep the generated bundle local under the original asset terms.
 
 ## Preview the Walkers
 
@@ -69,3 +69,15 @@ Select **Blackwood → Walkthrough start → Stalker · Pounce encounter** and c
 - Fire at the torso to interrupt an attack. Three hits defeat the Stalker. Press **Esc** and choose **Back to menu** to try again.
 
 This encounter uses temporary tuning. The pin restricts movement without taking survivor health. The Stalker has one local target and a short memory of its last sighting. It has no Director, team targeting or regular match spawns.
+
+## Try the other Predators
+
+In **Blackwood → Walkthrough start**, choose a **Predator encounter** and click **Walk through the map without CPUs**. The first click inside the map starts the encounter. Turn off **Predator encounter sounds** in Settings for a silent preview. The HUD still shows each attack warning.
+
+- **Screamer · Scream and spit** — Two nearby Walkers converge on the last marked position when the Screamer calls. On its next attack it spits at the spot you occupied during the windup. Step out of the green pool to restore normal movement speed. Shoot the swollen throat during the windup to interrupt either attack.
+- **Brute · Charge** — Strafe when the Brute lowers its shoulders. The charge follows a straight line and knocks you back on contact. Lead it into a solid obstacle to stun it and deal double damage during recovery.
+- **Apex · Highway gate** — One Apex starts at the highway extraction point. Back out of the red ring when it raises its arms. The slam knocks you away if you stay within reach.
+
+Under **Character preview**, select **Predators · Full lineup** to compare the Stalker, Screamer, Brute and Apex from left to right. Each also has a passive **Three angles** view.
+
+All encounters are repeatable by returning to the menu with **Esc** and **Back to menu**. The three new enemies have temporary health values of 5, 8 and 16. They affect movement without taking survivor health. The two escort Walkers only demonstrate the call. The Apex is guaranteed in its preview so you can practice. These characters do not spawn in regular rounds. Director selection, rare extraction events and multiplayer combat are pending.

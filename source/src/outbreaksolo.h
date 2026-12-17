@@ -2,6 +2,7 @@
 // Slot zero is the local browser. CPU slots share its map and physics, but have
 // their own server weapons, team membership, life timers and extraction state.
 #include "stalker.h"
+#include "predator.h"
 #include <emscripten/emscripten.h>
 
 namespace solo
@@ -401,6 +402,158 @@ namespace solo
         EM_ASM({ Module.onStalker($0, $1, $2); }, int(s.stage), s.taps, s.hits);
     }
 
+    static bool advance(farmhand_actor &actor, const vec &direction, float travel)
+    {
+        vec old(actor.o);
+        actor.vel = direction;
+        actor.o.add(vec(direction).mul(travel));
+        if(!collide(&actor, true) && fabsf(actor.o.z-old.z) <= 1.25f) return true;
+        actor.o = old;
+        return false;
+    }
+
+    static void driveescorts(predator_actor &p, int step)
+    {
+        loopi(2)
+        {
+            farmhand_actor &w = p.escorts[i];
+            vec goal(p.target);
+            goal.x += i ? 3 : -3;
+            vec dir = vec(goal).sub(w.o);
+            dir.z = 0;
+            float range = dir.magnitude();
+            if(p.alert && range > 2)
+            {
+                dir.div(range);
+                w.yaw = atan2f(dir.y, dir.x)/RAD+90;
+                if(advance(w, dir, .0052f*step)) { w.animate(ANIM_RUN); continue; }
+            }
+            w.animate(ANIM_IDLE);
+        }
+    }
+
+    static void movepredator(int now)
+    {
+        typedef predator_actor P;
+        P &p = predator();
+        if(p.previous < 0 && !EM_ASM_INT({ return document.pointerLockElement === Module.canvas; })) return;
+        int ms = p.previous < 0 ? 0 : clamp(now-p.previous, 0, 250);
+        p.previous = now;
+        bool screamer = p.species == P::SCREAMER, brute = p.species == P::BRUTE;
+        while(ms > 0)
+        {
+            int step = min(ms, 20);
+            ms -= step;
+            int before = p.elapsed;
+            p.elapsed += step;
+            p.pool = max(0, p.pool-step);
+            p.wave = max(0, p.wave-step);
+            p.impact = max(0, p.impact-step);
+            p.alert = max(0, p.alert-step);
+            p.burning = p.pool && vec(player1->o).sub(p.acid).sqrxy() <= 16 &&
+                        fabsf(player1->o.z-player1->eyeheight-p.acid.z) < 1;
+            if(screamer) driveescorts(p, step);
+            if(p.stage == P::DEAD) break;
+            vec delta = vec(player1->o).sub(p.o);
+            delta.z = 0;
+            float distance = delta.magnitude();
+            if(distance > .01f) delta.div(distance);
+            bool seen = distance < 55 && visible(p.o, player1->o);
+            switch(p.stage)
+            {
+                case P::TRACK:
+                {
+                    if(!seen || distance < .01f || p.elapsed < 700) { p.animate(ANIM_IDLE); break; }
+                    p.direction = delta;
+                    p.yaw = atan2f(delta.y,delta.x)/RAD+90;
+                    float reach = screamer ? 21 : brute ? 17 : 10;
+                    if(screamer && distance < 12 && advance(p, vec(delta).mul(-1), step*.004f))
+                    {
+                        p.animate(ANIM_RUN);
+                        break;
+                    }
+                    if(distance > reach)
+                    {
+                        p.animate(advance(p, delta, step*(p.species == P::APEX ? .005f : .004f)) ? ANIM_RUN : ANIM_IDLE);
+                        break;
+                    }
+                    p.target = player1->o;
+                    p.target.z -= player1->eyeheight;
+                    p.enter(P::WINDUP);
+                    break;
+                }
+                case P::WINDUP:
+                    if(p.elapsed >= (screamer ? 1000 : brute ? 1150 : 1500))
+                    {
+                        if(screamer && p.spitnext)
+                        {
+                            p.origin = vec(p.direction).mul(2).add(p.o);
+                            p.origin.z -= .4f;
+                            intersectgeometry(p.o, p.origin);
+                            p.acid = p.target;
+                            p.acid.z += .08f;
+                            intersectgeometry(p.origin, p.acid);
+                            p.enter(P::SPIT);
+                        }
+                        else if(screamer)
+                        {
+                            p.alert = 5400;
+                            p.enter(P::SCREAM);
+                        }
+                        else p.enter(brute ? P::CHARGE : P::SLAM);
+                    }
+                    break;
+                case P::SCREAM:
+                    if(p.elapsed >= 1200) { p.spitnext = true; p.enter(P::RECOVER); }
+                    break;
+                case P::SPIT:
+                    if(p.elapsed >= 800)
+                    {
+                        p.pool = 4200;
+                        p.spitnext = false;
+                        p.enter(P::RECOVER);
+                    }
+                    break;
+                case P::CHARGE:
+                    // Include the forward reach of the lowered shoulders, but keep
+                    // the lateral hit width narrow enough to dodge the locked line.
+                    if(seen && distance < 4.25f && delta.dot(p.direction) > 0 &&
+                       distance*fabsf(delta.x*p.direction.y-delta.y*p.direction.x) < p.radius+1 &&
+                       fabsf(player1->o.z-p.o.z) < 4)
+                    {
+                        player1->vel.add(vec(p.direction).mul(3.6f));
+                        p.impact = 950;
+                        p.enter(P::RECOVER);
+                    }
+                    else if(!advance(p, p.direction, step*.016f))
+                    {
+                        p.enter(P::RECOVER);
+                        p.stunned = true;
+                    }
+                    else if(p.elapsed >= 1550) p.enter(P::RECOVER);
+                    break;
+                case P::SLAM:
+                    if(before < 600 && p.elapsed >= 600)
+                    {
+                        p.wave = 700;
+                        if(seen && distance <= 13 && fabsf(player1->o.z-p.o.z) < 6)
+                        {
+                            player1->vel.add(vec(delta).mul(4.5f));
+                            p.impact = 1000;
+                        }
+                    }
+                    if(p.elapsed >= 800) p.enter(P::RECOVER);
+                    break;
+                case P::RECOVER:
+                    if(p.elapsed >= (p.stunned ? 2300 : screamer ? 1200 : brute ? 1550 : 2000)) p.enter(P::TRACK);
+                    break;
+                case P::DEAD: break;
+            }
+        }
+        int effect = p.burning ? 1 : p.impact ? 2 : p.stunned ? 3 : 0;
+        EM_ASM({ Module.onPredator($0, $1, $2, $3, $4); }, int(p.stage), p.hp, p.maximum, effect, int(p.spitnext));
+    }
+
     static void update()
     {
         if(!clients.length() || !clients[0]->isauthed || !clients[0]->isonrightmap ||
@@ -409,6 +562,7 @@ namespace solo
         {
             if(ob_browser_map::walker_moving() && player1->state == CS_ALIVE)
                 movefarmhand(sg->gamemillis);
+            if(ob_browser_map::predator_fight() && player1->state == CS_ALIVE) movepredator(sg->gamemillis);
             if(ob_browser_map::hunting() && player1->state == CS_ALIVE) movestalker(sg->gamemillis);
             return;
         }

@@ -3,7 +3,7 @@
 #include "cube.h"
 #include "bot/bot.h"
 #ifdef OUTBREAK_BROWSER_SOLO
-#include "browser_map_profile.h"
+#include "predator.h"
 #endif
 
 bool hasTE = false, hasMT = false, hasMDA = false, hasDRE = false, hasstencil = false, hasST2 = false, hasSTW = false, hasSTS = false, hasAF;
@@ -533,7 +533,8 @@ void recomputecamera()
         intersectgeometry(player1->o, end);
         float fraction = max(0.0f, (end.dist(player1->o) - .35f)/boom.magnitude());
         chasecam.o = vec(boom).mul(fraction).add(player1->o);
-        if(ob_browser_map::walker_preview() || ob_browser_map::inspecting_stalker() || ob_browser_map::hunting())
+        if(ob_browser_map::predator_preview()) chasecam.o = player1->o;
+        else if(ob_browser_map::walker_preview() || ob_browser_map::inspecting_stalker() || ob_browser_map::hunting())
         {
             // Inspect the model at chest level without the local avatar in the way.
             chasecam.o = player1->o;
@@ -1093,6 +1094,71 @@ VARP(ignoreoverride_nostencilshadows, 0, 0, 1);
 
 int effective_stencilshadow = 0;
 
+#ifdef OUTBREAK_BROWSER_SOLO
+// Draw in world space with depth testing so cover hides the attack cues.
+static void predatoreffects()
+{
+    typedef predator_actor P;
+    P &p = predator();
+    if(!p.pool && !p.wave && p.stage != P::WINDUP && p.stage != P::SPIT && p.stage != P::SCREAM && p.stage != P::SLAM) return;
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    auto ring = [](const vec &v, float inner, float outer)
+    {
+        glBegin(GL_TRIANGLE_STRIP);
+        loopi(65)
+        {
+            float angle = i*2*PI/64;
+            float x = cosf(angle), y = sinf(angle);
+            glVertex3f(v.x+x*inner, v.y+y*inner, v.z);
+            glVertex3f(v.x+x*outer, v.y+y*outer, v.z);
+        }
+        glEnd();
+    };
+    vec base(p.o);
+    base.z += .08f-p.eyeheight;
+    if(p.pool)
+    {
+        glColor4f(.58f,.94f,.08f,.48f);
+        ring(p.acid,0,4);
+        glColor4f(.85f,1,.22f,.8f);
+        ring(p.acid,3.8f,4);
+    }
+    if(p.stage == P::SPIT && p.elapsed >= 240)
+    {
+        float t = (p.elapsed-240)/560.0f;
+        vec drop = vec(p.origin).mul(1-t).add(vec(p.acid).mul(t));
+        drop.z += 5*t*(1-t);
+        glColor4f(.8f,1,.08f,.95f);
+        loopi(7)
+        {
+            ring(drop,0,.36f-.06f*fabsf(i-3.0f));
+            drop.z += .08f;
+        }
+    }
+    if(p.stage == P::SCREAM)
+    {
+        glColor4f(.98f,.84f,.35f,.65f);
+        float radius = 1+p.elapsed*.012f;
+        ring(base,radius-.25f,radius);
+    }
+    if(p.species == P::APEX && (p.stage == P::WINDUP || p.stage == P::SLAM || p.wave))
+    {
+        glColor4f(1,.21f,.05f,.85f);
+        if(!p.wave) ring(base,12.6f,13);
+        else
+        {
+            float radius = 1+(700-p.wave)*.018f;
+            ring(base,radius-1,radius);
+        }
+    }
+    glColor4f(1,1,1,1);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+}
+#endif
+
 void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
 {
     extern int mapoverride_nostencilshadows, mapoverride_nowaterreflect;
@@ -1227,6 +1293,9 @@ void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
 
     glDisable(GL_FOG);
     glDisable(GL_TEXTURE_2D);
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::predator_fight()) predatoreffects();
+#endif
 
     if(editmode)
     {

@@ -3,6 +3,7 @@
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "stalker.h"
+#include "predator.h"
 #endif
 #include "outbreaklayout.h"
 #include "bot/bot.h"
@@ -946,8 +947,17 @@ void movelocalplayer()
             player1->jumpnext = false;
             return;
         }
+        if(ob_browser_map::predator_fight() && predator().burning)
+        {
+            // Reduce walking speed without modifying persistent movement stats.
+            float speed = player1->maxspeed;
+            player1->maxspeed *= .55f;
+            moveplayer(player1, 10, true);
+            player1->maxspeed = speed;
+        }
+        else
 #endif
-        moveplayer(player1, 10, true);
+            moveplayer(player1, 10, true);
         if(!player1->combat.downed) checkitems(player1);
     }
 }

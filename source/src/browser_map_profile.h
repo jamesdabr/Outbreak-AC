@@ -18,6 +18,9 @@ namespace ob_browser_map {
 extern bool checkpoint, walkthrough;
 extern int walksite;
 const int walker_motion = 12, walker_angles = 13, walker_lineup = 14, stalker_hunt = 15, stalker_angles = 16;
+const int screamer_hunt = 17, brute_hunt = 19, apex_hunt = 21, predator_lineup = 23;
+inline bool predator_preview() { return checkpoint && walkthrough && walksite >= screamer_hunt && walksite <= predator_lineup; }
+inline bool predator_fight() { return predator_preview() && walksite != predator_lineup && walksite % 2 == 1; }
 inline bool hunting() { return checkpoint && walkthrough && walksite == stalker_hunt; }
 inline bool inspecting_stalker() { return checkpoint && walkthrough && walksite == stalker_angles; }
 inline bool walker_preview() { return checkpoint && walkthrough && walksite >= walker_motion && walksite <= walker_lineup; }

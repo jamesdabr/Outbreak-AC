@@ -11,6 +11,8 @@ WALKS.extend((x, y, 0) for x, y, _ in SQUADS)
 # Tour cameras face north through the front entrances of the civic and bypass buildings.
 WALKS.extend((x, y, 0) for x, y in [(440, 288), (578, 288), (452, 852), (206, 474), (812, 474)])
 WALKS.extend([(176, 838, 0)] * 5)  # Three Walker views and two Stalker views.
+# Screamer and Brute pairs, Apex at Highway Gate, Apex inspection and lineup.
+WALKS.extend([(176, 838, 0)] * 4 + [(512, 478, 0)] + [(176, 838, 0)] * 2)
 STARTS = [[(x+dx, y+dy, 0) for dx, dy in [(0,0), (-5,4), (5,4), (0,8)]]
           for x, y, _ in SQUADS]
 

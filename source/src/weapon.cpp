@@ -3,6 +3,7 @@
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "stalker.h"
+#include "predator.h"
 #endif
 #include "bot/bot.h"
 #include "hudgun.h"
@@ -312,6 +313,21 @@ static inline bool intersectcylinder(const vec &from, const vec &to, const vec &
 
 
 #ifdef OUTBREAK_BROWSER_SOLO
+void predator_actor::shot(const vec &from, const vec &to)
+{
+    if(stage == DEAD || previous < 0) return;
+    vec bottom(o), top(o);
+    bottom.z -= eyeheight;
+    top.z += aboveeye;
+    float distance;
+    if(!intersectcylinder(from, to, bottom, top, radius, distance)) return;
+    float z = from.z + distance*(to.z-from.z) - bottom.z;
+    bool throat = species == SCREAMER && stage == WINDUP && z >= 4.3f && z <= 5.5f;
+    hp = max(0, hp - (throat || stunned ? 2 : 1));
+    if(!hp) enter(DEAD);
+    else if(throat) enter(RECOVER);
+}
+
 void stalker_actor::shot(const vec &from, const vec &to)
 {
     if(stage == DEAD) return;
@@ -1427,12 +1443,13 @@ bool gun::attack(vec &targ)
     from.z -= weaponbeloweye;
 
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(owner == player1 && ob_browser_map::hunting()) from = camera1->o;
+    if(owner == player1 && (ob_browser_map::hunting() || ob_browser_map::predator_fight())) from = camera1->o;
 #endif
     attackphysics(from, to);
     if(outbreakactive()) intersectgeometry(from, to);
 
 #ifdef OUTBREAK_BROWSER_SOLO
+    if(owner == player1 && ob_browser_map::predator_fight()) predator().shot(from, to);
     if(owner == player1 && ob_browser_map::hunting()) stalker().shot(from, to);
 #endif
     attackevent(owner, type);

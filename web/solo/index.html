@@ -81,8 +81,17 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 <select id="site"><option value="0">A · Highway gate</option><option value="1">B · Emergency helipad</option><option value="2">C · Railway yard</option>
 <optgroup label="Team starts"><option value="3">Cedar Heights · NW</option><option value="4">North Orchard · NE</option><option value="5">Blackwood Dairy · SW</option><option value="6">Motor Works · SE</option></optgroup>
 <optgroup label="Around town"><option value="7">School</option><option value="8">Clinic</option><option value="9">Market square</option><option value="10">Pine Trail · Ranger station</option><option value="11">Freight Road · Depot</option></optgroup>
-<optgroup label="Character preview">
+<optgroup label="Predator encounters">
+<option value="17">Screamer · Scream and spit</option>
+<option value="19">Brute · Charge</option>
+<option value="21">Apex · Highway gate</option>
 <option value="15">Stalker · Pounce encounter</option>
+</optgroup>
+<optgroup label="Character preview">
+<option value="23">Predators · Full lineup</option>
+<option value="18">Screamer · Three angles</option>
+<option value="20">Brute · Three angles</option>
+<option value="22">Apex · Three angles</option>
 <option value="16">Stalker · Three angles</option>
 <option value="14">Walkers · Full lineup</option>
 <option value="12">Walker · Follow me</option>
@@ -118,6 +127,7 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 <form method="dialog"><div class="tag">Solo play</div><h2>Settings</h2>
 <label>Mouse sensitivity <output id="value">3</output><input type="range" id="sense" min="0.5" max="10" value="3" step="0.5"></label>
 <label><input type="checkbox" id="high" checked> High resolution (1280 × 720)</label>
+<label><input type="checkbox" id="cues" checked> Predator encounter sounds</label>
 <button>Done</button></form>
 </dialog>
 <section id="game" hidden>
@@ -203,8 +213,62 @@ function fail(message) {
   hint.hidden = quit.hidden = false;
   hint.textContent = 'Game stopped. ' + String(message).slice(0,200);
 }
+// Local preview cues. Generate a voiced growl with a breathy noise layer so
+// the warning and impact remain distinct even when the target is off camera.
+let cueAudio;
+canvas.addEventListener('pointerdown', () => {
+  if(!Module.predator || !byId('cues').checked || !window.AudioContext) return;
+  try {
+    cueAudio ||= new AudioContext();
+    if(cueAudio.state === 'suspended') cueAudio.resume().catch(() => {});
+  } catch { /* Visual attack warnings remain available without audio. */ }
+});
+function predatorCue(name, stage) {
+  if(!cueAudio || cueAudio.state !== 'running') return;
+  const scream = name === 'Screamer' && stage === 2;
+  const roar = name === 'Apex' && stage === 1;
+  const impact = name === 'Apex' && stage === 5;
+  const grunt = name === 'Brute' && stage === 1;
+  if(!scream && !roar && !impact && !grunt) return;
+  const duration = scream ? 1.15 : roar ? 1.45 : grunt ? .85 : .48;
+  const rate = cueAudio.sampleRate;
+  const buffer = cueAudio.createBuffer(1, Math.floor(rate*duration), rate);
+  const data = buffer.getChannelData(0);
+  let phase = 0, noise = 0;
+  for(let i=0; i<data.length; i++) {
+    const t = i/data.length, time = i/rate;
+    const f = scream ? 380+220*Math.sin(t*3.6) : impact ? 44+85*Math.exp(-12*t)
+      : (roar ? 54 : 92)*(1.1+.42*Math.sin(4*t));
+    phase += 2*Math.PI*f*(1+.065*Math.sin(79*time))/rate;
+    noise += (Math.random()*2-1-noise)*(scream ? .4 : .12);
+    const voice = Math.sin(phase+1.4*Math.sin(2*phase))+.45*Math.sin(phase*3.04);
+    const envelope = impact ? Math.exp(-6*t) : Math.sin(Math.PI*t)**.65;
+    data[i] = .16*envelope*Math.tanh(voice+noise*(impact ? 6 : 2));
+  }
+  const source = cueAudio.createBufferSource();
+  source.buffer = buffer;
+  source.connect(cueAudio.destination);
+  source.start(cueAudio.currentTime+(impact ? .6 : 0));
+}
 var Module = {
   canvas, onAbort: fail, shakes: 0,
+  onPredator(stage, hp, maxHP, effect, nextSpit) {
+    const name = this.predator;
+    if(this.predatorStage !== stage) predatorCue(name, stage);
+    this.predatorStage = stage;
+    const warning = name === 'Screamer' ? (nextSpit ? 'Spit incoming • Move away' : 'Shoot the exposed throat')
+      : name === 'Brute' ? 'Charge incoming • Sidestep' : 'Slam incoming • Leave the ring';
+    const action = ['Tracking', warning, 'Walkers alerted', 'Spitting', 'Charging', 'Ground slam',
+      'Recovering • Fire now', 'Defeated • Esc to leave'][stage];
+    const message = ['','Acid • Move out of the pool','Impact • Knocked back','Stunned • Fire now'][effect] || action;
+    const label = name + '   ' + hp + ' / ' + maxHP + ' HP';
+    if(this.predatorMessage === message && this.predatorLabel === label) return;
+    this.predatorMessage = message;
+    this.predatorLabel = label;
+    byId('clock').textContent = label;
+    byId('action').textContent = message;
+    byId('hud').classList.toggle('danger', stage >= 1 && stage <= 5 || effect === 1 || effect === 2);
+  },
   onStalker(state, taps, hits) {
     if(this.stalkerState === state && this.stalkerTaps === taps && this.stalkerHits === hits) return;
     this.stalkerState = state;
@@ -221,7 +285,12 @@ var Module = {
     if(!world.hidden) showPosition();
     if(!ready && (Module.walkthrough ? rows.some(row => row.includes("You")) : cpus === 15)) { ready = true; capture(); }
     squads.forEach((el,i) => { if(el.textContent !== rows[i]) el.textContent = rows[i]; });
-    if(Module.walksite === 15 && Module.stalkerState === undefined) {
+    if(Module.predator) {
+      if(!Module.predatorLabel) {
+        byId('clock').textContent = Module.predator;
+        byId('action').textContent = 'Click to start the encounter';
+      }
+    } else if(Module.walksite === 15 && Module.stalkerState === undefined) {
       byId('clock').textContent = 'Stalker';
       byId('action').textContent = 'Dodge with A or D when it crouches';
     } else if(Module.walksite !== 15) {
@@ -248,6 +317,7 @@ function launch(walkthrough) {
   Module.checkpoint = map.value === 'checkpoint';
   Module.walkthrough = walkthrough;
   Module.walksite = walkthrough && Module.checkpoint ? +site.value : 0;
+  Module.predator = ({17:'Screamer', 19:'Brute', 21:'Apex'})[Module.walksite];
   Module.previewWalker = [12, 13].includes(Module.walksite);
   Module.walker = walker.selectedIndex;
   hint.textContent = 'Loading ' + map.selectedOptions[0].text + '…';

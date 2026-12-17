@@ -1,6 +1,7 @@
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "stalker.h"
+#include "predator.h"
 #include <emscripten/emscripten.h>
 #include "outbreaklayout.h"
 #endif
@@ -1120,7 +1121,41 @@ void renderclientp(playerent *d)
 void renderclients()
 {
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(ob_browser_map::hunting())
+    if(ob_browser_map::predator_preview())
+    {
+        using namespace ob_browser_map;
+        static const char *names[] = {"outbreak/screamer", "outbreak/brute", "outbreak/apex"};
+        if(walksite == predator_lineup)
+        {
+            loopi(4) rendermodel(i ? names[i-1] : "outbreak/stalker", ANIM_IDLE|ANIM_LOOP,
+                                 0, 0, vec(167+i*6, 823, 0), 0, 168+8*i, 0, 10, -i*460);
+        }
+        else if(predator_fight())
+        {
+            predator_actor &p = predator();
+            vec feet(p.o);
+            feet.z -= p.eyeheight;
+            int loop = p.stage == predator_actor::TRACK || p.stage == predator_actor::CHARGE ? ANIM_LOOP : 0;
+            if(p.species == predator_actor::SCREAMER && p.clip == ANIM_RUN && p.vel.dot(p.direction) < 0)
+                loop |= ANIM_REVERSE;
+            rendermodel(names[p.species], p.clip|loop|ANIM_DYNALLOC, 0, 0, feet, 0, p.yaw, 0, 0, p.since, &p);
+            if(p.species == predator_actor::SCREAMER) loopi(2)
+            {
+                farmhand_actor &w = p.escorts[i];
+                vec base(w.o);
+                base.z -= w.eyeheight;
+                rendermodel(outbreak_layout::walker_models[i+1], w.clip|ANIM_LOOP|ANIM_DYNALLOC,
+                            0, 0, base, 0, w.yaw, 0, 0, w.since, &w);
+            }
+        }
+        else
+        {
+            const float angles[] = { 100, 180, 340 };
+            loopi(3) rendermodel(names[(walksite-screamer_hunt)/2], ANIM_IDLE|ANIM_LOOP, 0, 0,
+                                 vec(170+i*6, 825, 0), 0, angles[i], 0, 10, -i*400);
+        }
+    }
+    else if(ob_browser_map::hunting())
     {
         stalker_actor &s = stalker();
         vec feet(s.o);

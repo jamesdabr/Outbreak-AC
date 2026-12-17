@@ -89,15 +89,18 @@ def rotate(f, z, pivot, height, angle):
     return (pivot+(f-pivot)*c-(z-height)*s, height+(f-pivot)*s+(z-height)*c)
 
 
+PREDATORS = ('stalker', 'screamer', 'brute', 'apex')
+
+
 def rig(name):
-    if name == 'stalker':
-        return import_module((f'{__package__}.' if __package__ else '') + 'stalker')
+    if name in PREDATORS:
+        return import_module((f'{__package__}.' if __package__ else '') + name)
     return None
 
 
 def skin_path(name):
-    if name == 'stalker':
-        return Path(__file__).with_name('stalker.png')
+    if name in PREDATORS:
+        return Path(__file__).with_name(name + '.png')
     if name == 'farmhand':
         return Path(__file__).with_suffix('.png')
     return Path(__file__).parent / 'walkers' / (name + '.png')
@@ -116,7 +119,7 @@ def build(folder, variant='farmhand'):
 
 def mesh(variant='farmhand'):
     custom = rig(variant)
-    width, height, torso_depth = (.97, 1, .88) if custom else VARIANTS[variant]
+    width, height, torso_depth = (.97, 1, .88) if variant == 'stalker' else VARIANTS.get(variant, (1, 1, 1))
     remap = None
     if custom:
         remap = custom.uv
@@ -161,7 +164,7 @@ def mesh(variant='farmhand'):
                     # the leg and foot travel alone to preserve ground contact.
                     if part == "torso":
                         f *= torso_depth
-                    if custom and part in ('arm', 'leg'):
+                    if variant == 'stalker' and part in ('arm', 'leg'):
                         # Preserve the unposed ring radius for articulated limbs.
                         f -= forward
                         z = 1236-y
