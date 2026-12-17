@@ -1898,7 +1898,7 @@ static int browsermain()
 #ifdef OUTBREAK_BROWSER_SOLO
     ob_browser_map::checkpoint = EM_ASM_INT({ return Module.checkpoint ? 1 : 0; });
     ob_browser_map::walkthrough = EM_ASM_INT({ return Module.walkthrough ? 1 : 0; });
-    ob_browser_map::walksite = clamp(EM_ASM_INT({ return Module.walksite | 0; }), 0, 11);
+    ob_browser_map::walksite = clamp(EM_ASM_INT({ return Module.walksite | 0; }), 0, ob_browser_map::farmhand_site);
 #endif
     const char *required[] = {
         "config/browser.cfg", "config/font.cfg", "config/default_map_settings.cfg",

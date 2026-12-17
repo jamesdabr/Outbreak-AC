@@ -17,6 +17,8 @@ namespace ob_browser_map {
 #ifdef OUTBREAK_BROWSER_SOLO
 extern bool checkpoint, walkthrough;
 extern int walksite;
+const int farmhand_site = 12;
+inline bool farmhand_preview() { return checkpoint && walkthrough && walksite == farmhand_site; }
 #endif
 inline const char *name() {
 #if defined(OUTBREAK_BROWSER_SOLO)

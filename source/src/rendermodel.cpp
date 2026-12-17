@@ -1,4 +1,7 @@
 #include "cube.h"
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "browser_map_profile.h"
+#endif
 
 VARP(animationinterpolationtime, 0, 150, 1000);
 
@@ -1114,6 +1117,15 @@ void renderclientp(playerent *d)
 
 void renderclients()
 {
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::farmhand_preview())
+    {
+        // Three views of one static asset. No gameplay entities or player slots.
+        const float angles[] = { 120, 180, 360 };
+        loopi(3) rendermodel("outbreak/farmhand", ANIM_MAPMODEL|ANIM_LOOP, 0, 0,
+                             vec(172+i*4, 831, 0), 0, angles[i], 0, 10);
+    }
+#endif
     playerent *d;
     loopv(players) if((d = players[i]) && d->state!=CS_SPAWNING && d->state!=CS_SPECTATE && (!player1->isspectating() || player1->spectatemode != SM_FOLLOW1ST || player1->followplayercn != i)) renderclientp(d);
     bool localbody = player1->state==CS_DEAD || ((reflecting && !refracting) && (player1->state!=CS_SPECTATE || player1->spectatemode==SM_FLY));

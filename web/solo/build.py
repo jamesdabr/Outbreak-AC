@@ -1,5 +1,6 @@
 """Compile the solo profile of the existing browser client into a local cache."""
 import checkpoint
+import farmhand
 import concurrent.futures
 import struct
 import json
@@ -79,6 +80,7 @@ def assets(pack, overview):
     for file in ['packages/maps/official/ac_desert.cgz', 'config/default_map_settings.cfg']:
         (pack / file).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / file, pack / file)
+    farmhand.build(pack / 'packages/models/outbreak/farmhand')
     routes(pack / 'desert.routes')
     write_routes(pack / 'checkpoint.routes', *checkpoint.generate(pack / 'packages/maps', overview))
     cfg = pack / 'config/browser.cfg'
@@ -93,7 +95,8 @@ def current(out):
         return False
     stamp = min(p.stat().st_mtime_ns for p in outputs)
     inputs = [*sources(), *SRC.rglob('*.h'), *(ROOT / 'source/enet/include').rglob('*.h'),
-              SRC / 'Makefile', HERE / 'controls.cfg', HERE / 'checkpoint.py', HERE / 'build.py', ROOT / 'web/build/client-config.json',
+              SRC / 'Makefile', HERE / 'controls.cfg', HERE / 'checkpoint.py', HERE / 'build.py',
+              HERE / 'farmhand.py', HERE / 'farmhand.png', ROOT / 'web/build/client-config.json',
               ROOT / 'config/default_map_settings.cfg', ROOT / 'bot/waypoints/ac_desert.wpt',
               ROOT / 'packages/maps/official/ac_desert.cgz']
     for folder in ['textures', 'models', 'misc', 'crosshairs']:
