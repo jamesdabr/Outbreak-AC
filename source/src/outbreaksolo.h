@@ -1,7 +1,8 @@
 // Included only by the browser solo build's embedded mode 22 server.
 // Slot zero is the local browser. CPU slots share its map and physics, but have
 // their own server weapons, team membership, life timers and extraction state.
-#include "farmhand.h"
+#include "stalker.h"
+#include <emscripten/emscripten.h>
 
 namespace solo
 {
@@ -290,6 +291,116 @@ namespace solo
         w.animate(motion);
     }
 
+    static void movestalker(int now)
+    {
+        typedef stalker_actor S;
+        S &s = stalker();
+        // Give the player time to capture the mouse before the first attack.
+        if(s.previous < 0 && !EM_ASM_INT({ return document.pointerLockElement === Module.canvas; })) return;
+        int ms = s.previous < 0 ? 0 : clamp(now-s.previous, 0, 250);
+        s.previous = now;
+        const int shakes = EM_ASM_INT({
+            const count = Module.shakes;
+            Module.shakes = 0;
+            return count;
+        });
+        if(s.stage == S::PIN) s.taps += shakes;
+        while(ms > 0 && s.stage != S::DEAD)
+        {
+            int step = min(ms, 20);
+            if(s.stage == S::LEAP) step = min(step, 600-s.elapsed);
+            ms -= step;
+            s.elapsed += step;
+            vec delta = vec(player1->o).sub(s.o);
+            float distance = sqrtf(delta.sqrxy());
+            bool sight = distance < 50 && visible(s.o, player1->o);
+            switch(s.stage)
+            {
+                case S::HUNT:
+                {
+                    if(sight)
+                    {
+                        s.lastseen = now;
+                        s.target = player1->o;
+                    }
+                    if(s.lastseen < 0 || now-s.lastseen > 3000)
+                    {
+                        s.animate(ANIM_IDLE);
+                        break;
+                    }
+                    if(s.waypoint >= 0 && vec(nodes[s.waypoint]).sub(s.o).sqrxy() < .36f)
+                        s.waypoint = -1;
+                    vec dir = vec(s.waypoint >= 0 ? nodes[s.waypoint] : s.target).sub(s.o);
+                    dir.z = 0;
+                    float range = dir.magnitude();
+                    if(range < .01f) break;
+                    dir.div(range);
+                    float wanted = atan2f(dir.y, dir.x)/RAD + 90;
+                    float turn = fmodf(wanted-s.yaw+540, 360)-180;
+                    s.yaw = fmodf(s.yaw + clamp(turn, -.24f*step, .24f*step) + 360, 360);
+                    if(fabsf(turn) > 20) break;
+                    if(s.waypoint < 0 && sight && distance <= 11 && s.elapsed > 700)
+                    {
+                        s.launch = dir.mul(max(0.0f, distance-3.65f));
+                        s.enter(S::COIL);
+                        break;
+                    }
+                    if((s.waypoint < 0 && range < 3) || s.elapsed < 700) { s.animate(ANIM_IDLE); break; }
+                    vec old(s.o);
+                    s.o.add(dir.mul(.006f*step));
+                    if(collide(&s, true) || fabsf(old.z-s.o.z) > 1.25f)
+                    {
+                        s.o = old;
+                        s.animate(ANIM_IDLE);
+                        if(!ready) load();
+                        static route detour;
+                        int here = nearest(vec(old.x, old.y, old.z-s.eyeheight));
+                        int goal = nearest(vec(s.target.x, s.target.y, s.target.z-player1->eyeheight));
+                        int next = detour.step(here, goal);
+                        s.waypoint = next == s.waypoint ? here : next;
+                        ms = 0;
+                    }
+                    else s.animate(ANIM_RUN);
+                    break;
+                }
+                case S::COIL:
+                    if(s.elapsed >= 900) s.enter(S::LEAP);
+                    break;
+                case S::LEAP:
+                {
+                    // Keep the original heading, sweep in short steps and reserve
+                    // overhead clearance for the airborne body along the arc.
+                    const int flight = 600;
+                    float t = float(s.elapsed)/flight;
+                    s.lift = 7.2f*t*(1-t);
+                    s.aboveeye = .65f+s.lift;
+                    vec old(s.o);
+                    s.o.add(vec(s.launch).mul(float(step)/flight));
+                    if(collide(&s, true) || fabsf(s.o.z-old.z) > 1.25f)
+                    {
+                        s.o = old;
+                        s.enter(S::RECOVER);
+                    }
+                    else if(s.elapsed >= flight)
+                    {
+                        vec gap = vec(player1->o).sub(s.o);
+                        bool caught = gap.sqrxy() <= 4.05f*4.05f && fabsf(gap.z) < 3 && visible(s.o, player1->o);
+                        s.enter(caught ? S::PIN : S::RECOVER);
+                    }
+                    break;
+                }
+                case S::PIN:
+                    if(s.taps >= 4 || s.elapsed >= 4500) s.enter(S::RECOVER);
+                    break;
+                case S::RECOVER:
+                    if(s.elapsed >= 2000) s.enter(S::HUNT);
+                    break;
+                case S::DEAD: break;
+            }
+        }
+        EM_ASM({ Module.onStalker($0, $1, $2); }, int(s.stage), s.taps, s.hits);
+    }
+
     static void update()
     {
         if(!clients.length() || !clients[0]->isauthed || !clients[0]->isonrightmap ||
@@ -298,6 +409,7 @@ namespace solo
         {
             if(ob_browser_map::walker_moving() && player1->state == CS_ALIVE)
                 movefarmhand(sg->gamemillis);
+            if(ob_browser_map::hunting() && player1->state == CS_ALIVE) movestalker(sg->gamemillis);
             return;
         }
         if(!ready) load();

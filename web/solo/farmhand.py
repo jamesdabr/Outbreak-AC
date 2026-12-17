@@ -89,7 +89,15 @@ def rotate(f, z, pivot, height, angle):
     return (pivot+(f-pivot)*c-(z-height)*s, height+(f-pivot)*s+(z-height)*c)
 
 
+def rig(name):
+    if name == 'stalker':
+        return import_module((f'{__package__}.' if __package__ else '') + 'stalker')
+    return None
+
+
 def skin_path(name):
+    if name == 'stalker':
+        return Path(__file__).with_name('stalker.png')
     if name == 'farmhand':
         return Path(__file__).with_suffix('.png')
     return Path(__file__).parent / 'walkers' / (name + '.png')
@@ -99,16 +107,20 @@ def build(folder, variant='farmhand'):
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(skin_path(variant), folder / 'skin.png')
     config = ['md3load tris.md3', 'md3skin body skin.png', 'mdlscale 100', 'mdlcullface 0']
-    for i, (_, channel, fps, _) in enumerate(CLIPS):
+    custom = rig(variant)
+    for i, (_, channel, fps, _) in enumerate(custom.CLIPS if custom else CLIPS):
         config.append(f'md3anim "{channel}" {i*FRAMES} {FRAMES} {fps}')
     (folder / 'md3.cfg').write_text('\n'.join(config)+'\n')
     (folder / 'tris.md3').write_bytes(mesh(variant))
 
 
 def mesh(variant='farmhand'):
-    width, height, torso_depth = VARIANTS[variant]
+    custom = rig(variant)
+    width, height, torso_depth = (.97, 1, .88) if custom else VARIANTS[variant]
     remap = None
-    if variant != 'farmhand':
+    if custom:
+        remap = custom.uv
+    elif variant != 'farmhand':
         group = 'civic' if variant in ('nurse', 'civilian') else 'industrial'
         package = f'{__package__}.' if __package__ else ''
         remap = import_module(f'{package}walkers.{group}').uv
@@ -149,6 +161,10 @@ def mesh(variant='farmhand'):
                     # the leg and foot travel alone to preserve ground contact.
                     if part == "torso":
                         f *= torso_depth
+                    if custom and part in ('arm', 'leg'):
+                        # Preserve the unposed ring radius for articulated limbs.
+                        f -= forward
+                        z = 1236-y
                     xyz.append((f*scale, x*scale*width, z*scale, part, side))
                     # Keep the UV seam inside the opaque edge of the atlas.
                     # The rear hairline starts below the front of the scalp.
@@ -239,11 +255,13 @@ def mesh(variant='farmhand'):
     # and swaps the forward and lateral axes on import.
     assert len(xyz) <= 4096 and len(faces) <= 8192
     frames, verts = bytearray(), bytearray()
-    count = FRAMES*len(CLIPS)
-    for name, _, _, stride in CLIPS:
+    clips = custom.CLIPS if custom else CLIPS
+    count = FRAMES*len(clips)
+    for name, _, _, stride in clips:
         for i in range(FRAMES):
-            points = [(f, x, z*height)
-                      for f, x, z in pose(xyz, i/FRAMES, stride, name == "pivot")]
+            posed = (custom.pose(xyz, i/FRAMES, stride, name) if custom
+                     else pose(xyz, i/FRAMES, stride, name == "pivot"))
+            points = [(f, x, z*height) for f, x, z in posed]
             axes = list(zip(*points))
             frames.extend(pack('<10f16s', *map(min, axes), *map(max, axes), 0, 0, 48, 64,
                                f'{name}{i:02}'.encode()))

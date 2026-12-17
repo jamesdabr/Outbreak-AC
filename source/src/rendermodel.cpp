@@ -1,8 +1,8 @@
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
+#include "stalker.h"
 #include <emscripten/emscripten.h>
 #include "outbreaklayout.h"
-#include "farmhand.h"
 #endif
 
 VARP(animationinterpolationtime, 0, 150, 1000);
@@ -1120,7 +1120,21 @@ void renderclientp(playerent *d)
 void renderclients()
 {
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(ob_browser_map::walker_preview())
+    if(ob_browser_map::hunting())
+    {
+        stalker_actor &s = stalker();
+        vec feet(s.o);
+        feet.z += s.lift-s.eyeheight;
+        int loop = s.stage == stalker_actor::HUNT || s.stage == stalker_actor::PIN ? ANIM_LOOP : 0;
+        rendermodel("outbreak/stalker", s.clip|loop|ANIM_DYNALLOC, 0, 0, feet, 0, s.yaw, 0, 0, s.since, &s);
+    }
+    else if(ob_browser_map::inspecting_stalker())
+    {
+        const float angles[] = { 105, 180, 340 };
+        loopi(3) rendermodel("outbreak/stalker", ANIM_IDLE|ANIM_LOOP, 0, 0,
+                             vec(171+i*5, 829, 0), 0, angles[i], 0, 10, -i*400);
+    }
+    else if(ob_browser_map::walker_preview())
     {
         using outbreak_layout::walker_models;
         const int count = sizeof(walker_models)/sizeof(walker_models[0]);

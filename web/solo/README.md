@@ -59,3 +59,13 @@ Select **Blackwood**. Under **Walkthrough start**, scroll to **Character preview
 In either single-character view, press **[** or **]** to cycle backward or forward through the six Walkers. Switching during pursuit preserves the current position and movement.
 
 The launcher builds a 96-frame MD3 for each Walker from the [Farmhand rig](farmhand.py), the [original skin](farmhand.png) and [five additional skins](walkers/). They share the idle, shamble, pivot and pursuit animations. Clothing and proportions vary. Movement speed, perception and collision dimensions are the same. The moving Walker checks world collision and can use waypoints to detour around cover. Walkers occupy no roster slots. These previews have no attacks, damage or blocking of player movement. Walkers stay out of regular matches.
+
+## Try the Stalker
+
+Select **Blackwood → Walkthrough start → Stalker · Pounce encounter** and click **Walk through the map without CPUs**. Click the game to take control. **Stalker · Three angles** is a separate, passive view for inspecting the model.
+
+- Watch the shoulders drop. The Stalker locks its direction when it crouches. Strafe with **A** or **D** to dodge. A miss leaves it staggered for two seconds.
+- If pinned, tap **E** four times to shake it off. The preview also releases you after 4.5 seconds. You can still aim and shoot during a pin.
+- Fire at the torso to interrupt an attack. Three hits defeat the Stalker. Press **Esc** and choose **Back to menu** to try again.
+
+This encounter uses temporary tuning. The pin restricts movement without taking survivor health. The Stalker has one local target and a short memory of its last sighting. It has no Director, team targeting or regular match spawns.

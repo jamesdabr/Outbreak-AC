@@ -1,6 +1,9 @@
 // clientgame.cpp: core game related stuff
 
 #include "cube.h"
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "stalker.h"
+#endif
 #include "outbreaklayout.h"
 #include "bot/bot.h"
 #include "extractiontest.h"
@@ -936,6 +939,14 @@ void movelocalplayer()
     }
     else if(!intermission)
     {
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(ob_browser_map::hunting() && stalker().stage == stalker_actor::PIN)
+        {
+            player1->vel = vec(0,0,0);
+            player1->jumpnext = false;
+            return;
+        }
+#endif
         moveplayer(player1, 10, true);
         if(!player1->combat.downed) checkitems(player1);
     }

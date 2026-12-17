@@ -1,6 +1,9 @@
 // weapon.cpp: all shooting and effects code
 
 #include "cube.h"
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "stalker.h"
+#endif
 #include "bot/bot.h"
 #include "hudgun.h"
 
@@ -307,6 +310,19 @@ static inline bool intersectcylinder(const vec &from, const vec &to, const vec &
     return dist >= 0 && dist <= 1;
 }
 
+
+#ifdef OUTBREAK_BROWSER_SOLO
+void stalker_actor::shot(const vec &from, const vec &to)
+{
+    if(stage == DEAD) return;
+    vec low(o), high(o);
+    low.z += lift-eyeheight;
+    high.z += lift+.5f;
+    float distance;
+    if(intersectcylinder(from, to, low, high, 1.15f, distance))
+        enter(++hits >= 3 ? DEAD : RECOVER);
+}
+#endif
 
 int intersect(playerent *d, const vec &from, const vec &to, vec *end)
 {
@@ -1410,9 +1426,15 @@ bool gun::attack(vec &targ)
     vec to = targ;
     from.z -= weaponbeloweye;
 
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(owner == player1 && ob_browser_map::hunting()) from = camera1->o;
+#endif
     attackphysics(from, to);
     if(outbreakactive()) intersectgeometry(from, to);
 
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(owner == player1 && ob_browser_map::hunting()) stalker().shot(from, to);
+#endif
     attackevent(owner, type);
 
     hits.setsize(0);

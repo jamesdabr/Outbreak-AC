@@ -58,6 +58,8 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #hud,#bar,#hint{position:absolute;pointer-events:none;text-shadow:0 1px 4px black}
 #hud{top:3%;left:2%;padding:10px 16px;background:#0a1012cf;border-left:3px solid var(--lime);font-weight:650;font-size:clamp(12px,1.25vw,20px)}
 #action{color:var(--lime)}
+#hud.danger{border-color:#ff8162}
+#hud.danger #action{color:#ff987a}
 #bar{bottom:3%;right:2%;background:#0a1012cf;padding:8px 12px;font-size:clamp(10px,1vw,15px)}
 #hint{top:65%;left:50%;transform:translateX(-50%);background:#0a1012ed;padding:10px 20px;text-align:center}
 #quit{position:absolute;right:2%;top:2%;background:#101819e8;padding:9px 14px}
@@ -80,6 +82,8 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 <optgroup label="Team starts"><option value="3">Cedar Heights · NW</option><option value="4">North Orchard · NE</option><option value="5">Blackwood Dairy · SW</option><option value="6">Motor Works · SE</option></optgroup>
 <optgroup label="Around town"><option value="7">School</option><option value="8">Clinic</option><option value="9">Market square</option><option value="10">Pine Trail · Ranger station</option><option value="11">Freight Road · Depot</option></optgroup>
 <optgroup label="Character preview">
+<option value="15">Stalker · Pounce encounter</option>
+<option value="16">Stalker · Three angles</option>
 <option value="14">Walkers · Full lineup</option>
 <option value="12">Walker · Follow me</option>
 <option value="13">Walker · Three angles</option>
@@ -153,6 +157,12 @@ function showPosition() {
 }
 function toggleOverlay(e) {
   if(!ready || failed || document.pointerLockElement !== canvas) return;
+  if(Module.stalkerState === 3 && e.code === 'KeyE') {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if(e.type === 'keydown' && !e.repeat) Module.shakes++;
+    return;
+  }
   if(Module.previewWalker && ['BracketLeft','BracketRight'].includes(e.code)) {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -194,14 +204,30 @@ function fail(message) {
   hint.textContent = 'Game stopped. ' + String(message).slice(0,200);
 }
 var Module = {
-  canvas, onAbort: fail,
+  canvas, onAbort: fail, shakes: 0,
+  onStalker(state, taps, hits) {
+    if(this.stalkerState === state && this.stalkerTaps === taps && this.stalkerHits === hits) return;
+    this.stalkerState = state;
+    this.stalkerTaps = taps;
+    this.stalkerHits = hits;
+    byId('hud').classList.toggle('danger', state >= 1 && state <= 3);
+    const messages = ['Hunting • Shoot to interrupt', 'Pounce • Dodge sideways!', 'Pouncing!',
+      'Pinned • Tap E to escape  ' + taps + '/4', 'Staggered • Shoot now', 'Stalker defeated • Esc to leave'];
+    byId('action').textContent = messages[state];
+    byId('clock').textContent = 'Stalker   ' + (3-hits) + ' / 3 HP';
+  },
   onSolo(round, action, cpus, down, out, rows) {
     if(failed) return;
     if(!world.hidden) showPosition();
     if(!ready && (Module.walkthrough ? rows.some(row => row.includes("You")) : cpus === 15)) { ready = true; capture(); }
     squads.forEach((el,i) => { if(el.textContent !== rows[i]) el.textContent = rows[i]; });
-    byId('clock').textContent = round;
-    byId('action').textContent = action;
+    if(Module.walksite === 15 && Module.stalkerState === undefined) {
+      byId('clock').textContent = 'Stalker';
+      byId('action').textContent = 'Dodge with A or D when it crouches';
+    } else if(Module.walksite !== 15) {
+      byId('clock').textContent = round;
+      byId('action').textContent = action;
+    }
     let label = Module.checkpoint ? site.selectedOptions[0].text : 'Desert Village';
     if(Module.previewWalker) label = walker.selectedOptions[0].text + '  •  [ / ] Change Walker';
     byId('bar').textContent = Module.walkthrough ? 'Walkthrough  •  ' + label :
