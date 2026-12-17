@@ -1330,5 +1330,8 @@ extern const char *extractiontesthud();
 
 // Server-controlled Outbreak round presentation.
 extern void receiveoutbreakround(ucharbuf &p);
+extern void receiveoutbreaklife(ucharbuf &p);
+extern const char *outbreaklifehud();
+extern bool outbreakeliminated();
 extern const char *outbreakroundhud();
 extern bool outbreakroundlocked();

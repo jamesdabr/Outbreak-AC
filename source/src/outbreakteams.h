@@ -33,6 +33,13 @@ inline bool team_allowed(int t, bool fourteams)
 {
     return team_isvalid(t) && (fourteams || t <= TEAM_SPECT);
 }
+inline const float *outbreak_color(int base)
+{
+    static const float rgb[4][3] = {
+        {1, .19f, .15f}, {.18f, .46f, 1}, {.16f, 1, .30f}, {1, .78f, .12f}
+    };
+    return rgb[base];
+}
 inline int outbreak_team_pick(const int counts[OUTBREAK_TEAM_COUNT])
 {
     int pick = -1;

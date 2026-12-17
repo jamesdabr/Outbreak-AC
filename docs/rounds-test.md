@@ -13,32 +13,53 @@ The round starts when the server starts the map. The HUD shows the round countdo
 phase countdown and exit status. Phase changes and results come from the server;
 menus and multiplayer pause requests do not stop its clock. Map-vote time arguments
 cannot shorten or lengthen this mode. Other game modes keep their existing timing.
-Gather/Make the run currently provide the timing and instructions; this change
-adds no new gathering items or travel mechanics.
+Gather provides time to prepare. This mode uses the map's existing pickups.
 
-## Marking the prototype exit
+## Playing on ac_desert
 
-For the initial playtest, the host/admin marks one exit during Gather. No map edit
-or asset generation is required. Use a rebuilt native client and server, protocol
-**-1302**. Older binaries need rebuilding.
+Rebuild both native targets for protocol **-1303**. Enter `/mode 22` and then
+`/map ac_desert`. Use `/outbreakroundstatus` to check the clock and exit state.
 
-For a one-client local test:
+- The server shuffles four starting areas among the teams each round. Each area
+  has four starting positions. A Gather respawn returns you to your team's area.
+- The server selects one of three exits. It withholds the chosen location during
+  Gather, including from late joiners. At 10:00 remaining the HUD shows direction
+  and distance. The marker turns green at 5:00 remaining.
+- Enter the marked area alive before time runs out. Standing there when it opens
+  also works. The zone has a radius of four engine units and a vertical tolerance
+  of two units from the floor. Downed players cannot extract.
+- Other maps use stock spawns. A living local host or admin must stand at the
+  desired exit and use `/outbreaksetexit` during Gather on those maps. Without
+  a marked exit, everyone loses. This command cannot override the ac_desert exit.
 
-1. `/mode 22`, then `/map ac_desert`.
-2. Once spawned, stand where the exit should be and run `/outbreaksetexit`.
-   The server uses your latest accepted foot position, and a particle ring marks
-   the area. If it reports that you must be alive/on the map, wait for spawning to
-   finish and retry.
-3. Move away. Check `/outbreakroundstatus`: it reports Gather and extraction closed.
-4. At elapsed 5:00 the phase becomes Make the run. At elapsed 10:00 the phase becomes
-   Attempt to exit and the ring turns green. The HUD uses text as well as color.
-5. Enter the ring while alive, before elapsed 15:00. A player already waiting in
-   the zone when it opens also extracts. The zone has radius 4 engine units and
-   vertical tolerance 2 units around the marked foot position.
+## Downed players and revival
 
-Only the local host or a dedicated-server admin may mark/move this exit, and only
-while Gather is active. Later-phase attempts are rejected. If no exit is marked,
-there is nowhere to extract and everyone loses at expiry.
+Lethal damage puts you down. You can crawl at 22% of normal movement speed.
+You cannot fire, jump, collect items or revive another player. Further damage
+does not shorten the timer. A living teammate can hold **F** within six units
+with a clear view for five seconds to restore 40 health and no armor. Releasing
+the key, losing sight, leaving range or going down interrupts the revive.
+If F is already assigned, bind another key to `outbreakassist`.
+
+| Phase when downed | Time to revive |
+| --- | --- |
+| Gather | 60 seconds |
+| Make the run | 30 seconds |
+| Attempt to exit | 15 seconds |
+
+The timer stays fixed across phase changes. Bleeding out **during Gather**
+automatically respawns you. From the start of Make the run, bleeding out
+eliminates you until the next round. For example, going down at elapsed 4:45
+and bleeding out at 5:45 means elimination. The round deadline takes priority
+over bleed-out, and bleed-out takes priority over a tied revive.
+
+Eliminated players follow a living teammate or wait on a fixed camera when
+none remain. The server blocks team changes while downed or eliminated.
+Disconnecting while downed also forfeits that life. Reconnect restrictions
+use the engine's saved score lookup by player name and network address.
+This does not establish a persistent identity for players who change either.
+
+## Private server
 
 For a private dedicated-server test, run from the repository root, for example:
 
@@ -47,8 +68,8 @@ For a private dedicated-server test, run from the repository root, for example:
 ```
 
 Connect clients with `/connect 127.0.0.1 28763`. On the host's client, claim admin
-with `/setadmin 1 YOUR_LOCAL_TEST_PASSWORD`, select mode22/ac_desert, then mark the
-exit while alive. Ordinary clients cannot set the zone or send round-state grants.
+with `/setadmin 1 YOUR_LOCAL_TEST_PASSWORD`, then select mode 22 and ac_desert.
+The server handles exit selection automatically.
 Team selection and the four-player-per-team cap remain as in teams-test.md.
 
 ## Results and reset
@@ -68,17 +89,17 @@ its individual outcome; a reconnect receives no prior extraction grant.
 
 After the engine's 10-second results interval, the same map starts another standard
 round unless the host queued a different map. Team membership persists; the clock,
-exit marker, extraction flags and winner count reset. Mark the exit again during
-Gather. Changing the map also resets these fields. Non-extracted players otherwise
-retain the engine's current combat/respawn behavior; further life-state rules are
-separate work.
+exit, life states, spawn assignments and winner count reset.
 
-Timing, exit availability and extraction awards are server-owned. Movement still
-uses the engine's existing client-reported position path; full movement validation
-remains separate work. The server requires a fresh accepted position for extraction.
-This native milestone has not been rebuilt/playtested through the browser gateway.
+The server owns timers, revive eligibility by team and distance, and extraction
+awards. Movement still uses client-reported positions. The native client checks
+line of sight when selecting a revive target. The browser gateway has not been
+updated for this protocol.
 
-## Verification
+## Existing checks
+
+The earlier native checks predate the new map layout and life states.
+Gameplay verification for this revision is deferred.
 
 With native server build dependencies installed, on Linux:
 
@@ -86,14 +107,3 @@ With native server build dependencies installed, on Linux:
 make -C source/src CXX=g++ test-outbreak-round
 make -C source/src CXX=g++ test-outbreak-teams
 ```
-
-The round tests cover the exact production 300000/600000/900000 ms boundaries,
-closed/open exit, no/one/multiple winners, host permissions, dead/stale positions,
-deadline rejection, terminal combat/spawn suppression, snapshots, disconnect and
-reset. Server tests use simulated local clients, not human players.
-
-An explicit build-only `OUTBREAK_TEST_PHASE_MS` can accelerate a paired native
-smoke test; both server and client timing units must use the same value. Default
-builds always use 300000 ms per phase. No runtime/player setting changes the baseline.
-The recorded automated network test used separate `*-fast` binaries with 10000 ms per
-phase; this verifies transitions/replication, not a 15-minute wall-clock playtest.

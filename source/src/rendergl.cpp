@@ -570,7 +570,7 @@ void recomputecamera()
             {
                 playerent *f = updatefollowplayer();
                 //if(!f) { togglespect(); return; }//why turn off spectating - better to switch to SM_FLY
-                if(!f){ player1->spectatemode = SM_FLY; recomputecamera(); return; }
+                if(!f){ player1->spectatemode = outbreakeliminated() ? SM_DEATHCAM : SM_FLY; recomputecamera(); return; }
                 camera1 = f;
                 break;
             }
@@ -579,7 +579,7 @@ void recomputecamera()
             {
                 playerent *p = updatefollowplayer();
                 //if(!p) { togglespect(); return; }//why turn off spectating - better to switch to SM_FLY
-                if(!p){ player1->spectatemode = SM_FLY; recomputecamera(); return; }
+                if(!p){ player1->spectatemode = outbreakeliminated() ? SM_DEATHCAM : SM_FLY; recomputecamera(); return; }
                 static physent followcam;
                 static playerent *lastplayer;
                 if(lastplayer != p || &followcam != camera1)

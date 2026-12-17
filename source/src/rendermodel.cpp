@@ -605,6 +605,17 @@ batchedmodel &addbatchedmodel(model *m)
     return b->batched.add();
 }
 
+static void playerlighting(playerent *d, int texture, const sqr *s)
+{
+    if(m_fourteam && d && texture < 0 && team_isactive(d->team))
+    {
+        const float *rgb = outbreak_color(team_base(d->team));
+        float light = max(0.65f, (s->r + s->g + s->b) / 765.0f);
+        glColor3f(rgb[0]*light, rgb[1]*light, rgb[2]*light);
+    }
+    else glColor3ub(s->r, s->g, s->b);
+}
+
 void renderbatchedmodel(model *m, batchedmodel &b)
 {
     modelattach *a = NULL;
@@ -620,7 +631,7 @@ void renderbatchedmodel(model *m, batchedmodel &b)
     if(!OUTBORD(x, y))
     {
         sqr *s = S(x, y);
-        glColor3ub(s->r, s->g, s->b);
+        playerlighting(b.d, b.tex, s);
     }
     else glColor3f(1, 1, 1);
 
@@ -846,7 +857,7 @@ void rendermodel(const char *mdl, int anim, int tex, float rad, const vec &o, fl
                 m->rendershadow(anim, varseed, speed, basetime, dynshadowquad ? center : o, yaw, a);
             }
         }
-        glColor3ub(s->r, s->g, s->b);
+        playerlighting(d, tex, s);
     }
     else glColor3f(1, 1, 1);
 
@@ -1082,7 +1093,8 @@ void renderclientp(playerent *d)
         cs = team ? d->skin_rvsf : d->skin_cla;
         if(!m_teammode && d->skin_noteam) cs = d->skin_noteam;
     }
-    if(cs)
+    if(m_fourteam) copystring(skin, SKINBASE "/RVSF/07_gray.jpg");
+    else if(cs)
         formatstring(skin)("%s/custom/%s.jpg", skinbase, cs);
     else
     {

@@ -2,6 +2,7 @@
 // runs dedicated or as client coroutine
 
 #include "cube.h"
+#include "outbreaklayout.h"
 
 #ifdef STANDALONE
 #include "serverlifecycle.h"
@@ -52,6 +53,7 @@ struct servergame
     int arenaround, arenaroundstartmillis;
     int lastfillup;
     bool outbreakexitset;
+    int areas[4];
     vec outbreakexit;
     int outbreakwinners, outbreaklastphase, outbreaknextupdate;
     vector<server_entity> sents;
@@ -776,31 +778,79 @@ void sendservmsgverbose(const char *msg, int cn = -1) // channel server spam her
     sendf(cn, 1, "ris", SV_SERVMSGVERB, msg);
 }
 
+// The existing spawn index carries a server-selected area and slot in mode 22.
+static int outbreakstart(client *c)
+{
+    if(!outbreak_layout::configured(sg->smapname) || !team_isactive(c->team)) return -1;
+    const int area = sg->areas[team_base(c->team)];
+    bool taken[4] = {}, occupied[4] = {};
+    loopv(clients)
+    {
+        client *other = clients[i];
+        if(other == c || other->type == ST_EMPTY || !other->isauthed) continue;
+        if(other->team == c->team && other->life.slot >= 0) taken[other->life.slot] = true;
+        if(other->state.state != CS_ALIVE) continue;
+        loopj(4)
+        {
+            const outbreak_layout::point &p = outbreak_layout::starts[area][j];
+            if(other->state.o.dist(vec(p.x,p.y,p.z)) < 3) occupied[j] = true;
+        }
+    }
+    int slot = c->life.slot;
+    if(slot < 0 || taken[slot] || occupied[slot])
+    {
+        slot = -1;
+        loopi(4) if(!taken[i] && !occupied[i]) { slot = i; break; }
+        if(slot < 0) loopi(4) if(!taken[i]) { slot = i; break; }
+    }
+    c->life.slot = slot;
+    return slot < 0 ? -1 : area*4 + slot;
+}
+
 void sendspawn(client *c)
 {
-    if(team_isspect(c->team) || (m_fourteam && (c->outbreakextracted || sg->gamemillis >= outbreak_round::DURATION_MS))) return;
+    if(team_isspect(c->team) || (m_fourteam && (c->life.locked() || c->outbreakextracted || sg->gamemillis >= outbreak_round::DURATION_MS))) return;
     clientstate &gs = c->state;
+    if(m_fourteam) c->outbreakpositionmillis = -1;
     gs.respawn();
     gs.spawnstate(sg->smode);
     gs.lifesequence++;
     sendf(c->clientnum, 1, "ri7vv", SV_SPAWNSTATE, gs.lifesequence,
         gs.health, gs.armour,
-        gs.primary, gs.gunselect, m_arena ? c->spawnindex : -1,
+        gs.primary, gs.gunselect, m_fourteam ? outbreakstart(c) : m_arena ? c->spawnindex : -1,
         NUMGUNS, gs.ammo, NUMGUNS, gs.mag);
     gs.lastspawn = sg->gamemillis;
 }
 
 void checkintermission();
 
+// Remaining time is positive while downed, zero on revival and -1 after elimination.
+static void putlife(packetbuf &p, const client &c)
+{
+    putint(p, SV_OUTBREAKLIFE);
+    putint(p, c.clientnum);
+    putint(p, c.life.eliminated ? -1 : c.life.bleedend ? max(1, c.life.bleedend - sg->gamemillis) : 0);
+    putint(p, c.life.helper);
+    putint(p, c.life.helper < 0 ? 0 : min(outbreak_round::REVIVE_MS, sg->gamemillis - c.life.started));
+    putint(p, c.state.health);
+}
+
 void putoutbreakround(packetbuf &p, const client *c)
 {
     putint(p, SV_OUTBREAKROUND);
     putint(p, outbreak_round::PHASE_MS);
     putint(p, outbreak_round::elapsed(sg->gamemillis));
-    putint(p, sg->outbreakexitset ? 1 : 0);
-    loopi(3) putint(p, int(sg->outbreakexit[i]*DMF));
+    bool visible = sg->outbreakexitset && (!outbreak_layout::configured(sg->smapname) || sg->gamemillis >= outbreak_round::PHASE_MS);
+    putint(p, visible ? 1 : 0);
+    loopi(3) putint(p, visible ? int(sg->outbreakexit[i]*DMF) : 0);
     putint(p, c && c->outbreakextracted ? 1 : 0);
     putint(p, sg->outbreakwinners);
+    loopv(clients)
+    {
+        const client &other = *clients[i];
+        if(other.type != ST_EMPTY && other.isauthed && other.life.locked() &&
+           (&other == c || (c && other.team == c->team && other.life.bleedend))) putlife(p, other);
+    }
 }
 
 void sendoutbreakround(int cn = -1)
@@ -808,7 +858,7 @@ void sendoutbreakround(int cn = -1)
     if(!m_fourteam) return;
     loopv(clients) if(clients[i]->type != ST_EMPTY && clients[i]->isauthed && (cn < 0 || cn == i))
     {
-        packetbuf p(64, ENET_PACKET_FLAG_RELIABLE);
+        packetbuf p(256, ENET_PACKET_FLAG_RELIABLE);
         putoutbreakround(p, clients[i]);
         sendpacket(i, 1, p.finalize());
     }
@@ -823,6 +873,7 @@ bool outbreakfreshposition(const client *c)
 
 bool setoutbreakexit(client *c)
 {
+    if(outbreak_layout::configured(sg->smapname) || (c && c->life.locked())) return false;
     if(!m_fourteam || !c || (c->type != ST_LOCAL && c->role != CR_ADMIN) ||
        outbreak_round::phase(sg->gamemillis) != outbreak_round::GATHER || !outbreakfreshposition(c) || c->outbreakextracted) return false;
     sg->outbreakexit = c->state.o; // Server's last accepted foot position; no client-supplied zone coordinates.
@@ -830,6 +881,72 @@ bool setoutbreakexit(client *c)
     sendservmsg("Exit marked. It opens for the final phase.");
     sendoutbreakround();
     return true;
+}
+
+static bool canassist(const client &h, const client &target)
+{
+    return &h != &target && h.type != ST_EMPTY && h.isauthed && h.team == target.team &&
+           !h.life.locked() && !h.outbreakextracted && outbreakfreshposition(&h) &&
+           target.life.bleedend > sg->gamemillis && outbreakfreshposition(&target) &&
+           h.state.o.dist(target.state.o) <= outbreak_round::REVIVE_RANGE;
+}
+
+static void stopassisting(client &h)
+{
+    int cn = h.life.intent;
+    if(clients.inrange(cn) && clients[cn]->life.helper == h.clientnum)
+    {
+        clients[cn]->life.helper = -1;
+        sg->outbreaknextupdate = 0;
+    }
+    h.life.intent = -1;
+}
+
+static bool updatelives()
+{
+    bool changed = false;
+    loopv(clients)
+    {
+        client &t = *clients[i];
+        if(t.type == ST_EMPTY || !t.life.bleedend) continue;
+        if(sg->gamemillis >= t.life.bleedend)
+        {
+            loopvj(clients) if(clients[j]->life.intent == i) clients[j]->life.intent = -1;
+            t.life.bleedend = 0;
+            t.life.helper = -1;
+            t.life.eliminated = sg->gamemillis >= outbreak_round::PHASE_MS;
+            t.state.deaths++;
+            t.events.setsize(0);
+            t.position.setsize(0);
+            forcedeath(&t);
+            if(!t.life.eliminated) sendspawn(&t);
+            changed = true;
+            continue;
+        }
+        int helper = t.life.helper;
+        if(!clients.inrange(helper) || clients[helper]->life.intent != i || !canassist(*clients[helper], t))
+        {
+            helper = -1;
+            loopvj(clients) if(clients[j]->life.intent == i && canassist(*clients[j], t)) { helper = j; break; }
+        }
+        if(helper != t.life.helper)
+        {
+            t.life.helper = helper;
+            t.life.started = sg->gamemillis;
+            changed = true;
+        }
+        if(helper < 0 || sg->gamemillis - t.life.started < outbreak_round::REVIVE_MS) continue;
+        t.life.bleedend = 0;
+        t.life.helper = -1;
+        loopvj(clients) if(clients[j]->life.intent == i) clients[j]->life.intent = -1;
+        t.state.health = outbreak_round::REVIVE_HEALTH;
+        t.state.armour = 0;
+        packetbuf p(64, ENET_PACKET_FLAG_RELIABLE);
+        putlife(p, t);
+        sendpacket(-1, 1, p.finalize());
+        changed = true;
+    }
+    return changed;
 }
 
 void updateoutbreakround()
@@ -848,12 +965,13 @@ void updateoutbreakround()
             sendservmsg(sg->outbreakwinners ? "Round over: extracted players win; everyone else loses." : "Everyone lost: nobody extracted.");
         }
     }
+    if(phase != outbreak_round::RESULTS && updatelives()) changed = true;
     if(outbreak_round::exit_open(sg->gamemillis) && sg->outbreakexitset)
     {
         loopv(clients)
         {
             client *c = clients[i];
-            if(c->type == ST_EMPTY || !c->isauthed || c->outbreakextracted || !outbreakfreshposition(c)) continue;
+            if(c->type == ST_EMPTY || !c->isauthed || c->life.locked() || c->outbreakextracted || !outbreakfreshposition(c)) continue;
             vec delta(c->state.o); delta.sub(sg->outbreakexit);
             if(!outbreak_round::inside(delta.x, delta.y, delta.z)) continue;
             c->outbreakextracted = true;
@@ -1965,7 +2083,7 @@ bool serverpickup(int i, int sender)         // server side item pickup, acknowl
         client *cl = clients[sender];
         if(cl->type==ST_TCPIP)
         {
-            if(cl->state.state != CS_ALIVE || !cl->state.canpickup(e.type)) return false;
+            if((m_fourteam && cl->life.locked()) || cl->state.state != CS_ALIVE || !cl->state.canpickup(e.type)) return false;
             vec v(e.x, e.y, cl->state.o.z);
             float dist = cl->state.o.dist(v);
             int pdist = check_pdist(cl,dist);
@@ -2005,7 +2123,16 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
 {
     if ( m_arena && gun == GUN_GRENADE && sg->arenaroundstartmillis + 2000 > sg->gamemillis && target != actor ) return;
     clientstate &ts = target->state;
+    if(m_fourteam && (target->life.locked() || target->outbreakextracted || ts.state != CS_ALIVE)) return;
     ts.dodamage(damage, gun);
+    if(m_fourteam && ts.health <= 0)
+    {
+        stopassisting(*target);
+        ts.health = 1;
+        ts.armour = 0;
+        target->life.bleedend = sg->gamemillis + outbreak_round::bleedtime(outbreak_round::phase(sg->gamemillis));
+        sg->outbreaknextupdate = 0;
+    }
     if(damage < INT_MAX)
     {
         actor->state.damage += damage;
@@ -2128,7 +2255,7 @@ void updatesdesc(const char *newdesc, ENetAddress *caller = NULL)
 
 int canspawn(client *c)   // beware: canspawn() doesn't check m_arena!
 {
-    if(m_fourteam && ((c && c->outbreakextracted) || sg->gamemillis >= outbreak_round::DURATION_MS)) return SP_SPECT;
+    if(m_fourteam && ((c && (c->life.locked() || c->outbreakextracted)) || sg->gamemillis >= outbreak_round::DURATION_MS)) return SP_SPECT;
     // more readable code; TODO clear up intention of especially "failwild" here and more generally the use of TEAM_ANYACTIVE
     bool failclientbasics = (!c || c->type == ST_EMPTY || !c->isauthed);
     bool failteam = !(c->team == TEAM_ANYACTIVE || team_isvalid(c->team));//TEST WAS JUST:!team_isvalid(c->team);//but since the code is calling updateclientteam(BLAH, TEAM_ANYACTIVE, BLAH) all over the place..
@@ -2180,6 +2307,7 @@ bool updateclientteam(int cln, int newteam, int ftr)
     if(!valid_client(cln)) return false;
     if(!team_allowed(newteam, m_fourteam) && newteam != TEAM_ANYACTIVE) return false;
     client &cl = *clients[cln];
+    if(m_fourteam && cl.life.locked() && newteam != cl.team) return false;
     if(m_fourteam && (cl.outbreakextracted || sg->gamemillis >= outbreak_round::DURATION_MS) && newteam != TEAM_SPECT && newteam != cl.team) return false;
     if(cl.team == newteam && ftr != FTR_AUTOTEAM) return true; // no change
     int *teamsizes = numteamclients(cln);
@@ -2244,6 +2372,11 @@ bool updateclientteam(int cln, int newteam, int ftr)
         }
     }
     if(cl.team == newteam && ftr != FTR_AUTOTEAM) return true; // no change
+    if(m_fourteam && cl.team != newteam)
+    {
+        stopassisting(cl);
+        cl.life.slot = -1;
+    }
     if(cl.team != newteam) sdropflag(cl.clientnum);
     if(ftr != FTR_INFO && (team_isspect(newteam) || (team_isactive(newteam) && team_isactive(cl.team)))) forcedeath(&cl);
     sendf(-1, 1, "riii", SV_SETTEAM, cln, newteam | ((ftr == FTR_SILENTFORCE ? FTR_INFO : ftr) << 4));
@@ -2479,7 +2612,20 @@ void resetserver(const char *newname, int newmode, int newtime)
     sg->outbreakwinners = 0;
     sg->outbreaklastphase = -1;
     sg->outbreaknextupdate = 0;
-    loopv(clients) { clients[i]->outbreakextracted = false; clients[i]->outbreakpositionmillis = -1; }
+    if(m_fourteam && outbreak_layout::configured(sg->smapname))
+    {
+        loopi(4) sg->areas[i] = i;
+        for(int i = 3; i > 0; --i) swap(sg->areas[i], sg->areas[rnd(i+1)]);
+        const outbreak_layout::point &exit = outbreak_layout::exits[rnd(3)];
+        sg->outbreakexit = vec(exit.x, exit.y, exit.z);
+        sg->outbreakexitset = true;
+    }
+    loopv(clients)
+    {
+        clients[i]->life = client::roundlife();
+        clients[i]->outbreakextracted = false;
+        clients[i]->outbreakpositionmillis = -1;
+    }
     sg->arenaround = sg->arenaroundstartmillis = 0;
 
     sg->interm = sg->nextsendscore = 0;
@@ -2965,6 +3111,11 @@ void disconnect_client(int n, int reason)
     if(!clients.inrange(n) || clients[n]->type!=ST_TCPIP) return;
     sdropflag(n);
     client &c = *clients[n];
+    if(m_fourteam)
+    {
+        stopassisting(c);
+        loopv(clients) if(clients[i]->life.intent == n) clients[i]->life.intent = -1;
+    }
     c.state.lastdisc = servmillis;
     const char *scoresaved = "";
     if(c.haswelcome)
@@ -2973,6 +3124,7 @@ void disconnect_client(int n, int reason)
         if(sc)
         {
             sc->save(c.state, c.team);
+            sc->outofround = m_fourteam && (c.life.locked() || c.outbreakextracted);
             scoresaved = ", score saved";
         }
     }
@@ -3028,6 +3180,12 @@ bool restorescore(client &c)
     savedscore *sc = findscore(c, false);
     if(sc && sc->valid)
     {
+        if(m_fourteam && sc->outofround)
+        {
+            if(team_isactive(sc->team)) updateclientteam(c.clientnum, sc->team, FTR_INFO);
+            c.life.eliminated = true;
+            sendoutbreakround(c.clientnum);
+        }
         sc->restore(c.state);
         sc->valid = false;
         if ( c.connectmillis - c.state.lastdisc < 5000 ) c.state.reconnections++;
@@ -3182,7 +3340,7 @@ int checktype(int type, client *cl)
                         SV_CALLVOTESUC, SV_CALLVOTEERR, SV_VOTERESULT,
                         SV_SETTEAM, SV_TEAMDENY, SV_SERVERMODE, SV_IPLIST,
                         SV_SENDDEMOLIST, SV_SENDDEMO, SV_DEMOPLAYBACK,
-                        SV_CLIENT, SV_DEMOCHECKSUM, SV_PAUSEMODE, SV_OUTBREAKROUND };
+                        SV_CLIENT, SV_DEMOCHECKSUM, SV_PAUSEMODE, SV_OUTBREAKROUND, SV_OUTBREAKLIFE };
     // only allow edit messages in coop-edit mode
     static int edittypes[] = { SV_EDITENT, SV_EDITXY, SV_EDITARCH, SV_EDITBLOCK, SV_EDITD, SV_EDITE, SV_NEWMAP };
     if(cl)
@@ -3840,8 +3998,19 @@ void process(ENetPacket *packet, int sender, int chan)
                 break;
             }
 
+            case SV_OUTBREAKREVIVE:
+            {
+                int cn = getint(p);
+                if(!m_fourteam || cn == cl->life.intent) break;
+                stopassisting(*cl);
+                // The following position packet may bring the helper into range.
+                // updatelives validates both live positions on every server tick.
+                if(clients.inrange(cn) && cn != sender && !cl->life.locked() && !cl->outbreakextracted &&
+                   cl->team == clients[cn]->team && clients[cn]->life.bleedend) cl->life.intent = cn;
+                break;
+            }
             case SV_OUTBREAKEXIT:
-                if(!setoutbreakexit(cl)) sendservmsg("Only the host/admin can mark the exit during Gather, while alive on the map.", sender);
+                if(!setoutbreakexit(cl)) sendservmsg("Exit fixed on ac_desert. Elsewhere only a living host/admin can mark it during Gather.", sender);
                 break;
 
             case SV_SWITCHTEAM:
@@ -3882,7 +4051,7 @@ void process(ENetPacket *packet, int sender, int chan)
             case SV_SPAWN:
             {
                 int ls = getint(p), gunselect = getint(p);
-                if(m_fourteam && (cl->outbreakextracted || sg->gamemillis >= outbreak_round::DURATION_MS)) break;
+                if(m_fourteam && (cl->life.locked() || cl->outbreakextracted || sg->gamemillis >= outbreak_round::DURATION_MS)) break;
                 if((cl->state.state!=CS_ALIVE && cl->state.state!=CS_DEAD && cl->state.state!=CS_SPECTATE) ||
                     ls!=cl->state.lifesequence || cl->state.lastspawn<0 || !valid_weapon(gunselect)) break;
                 cl->state.lastspawn = -1;

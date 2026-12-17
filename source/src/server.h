@@ -165,6 +165,7 @@ struct savedscore
     uint ip;
     int frags, flagscore, deaths, teamkills, shotdamage, damage, team, events, lastdisc, reconnections;
     bool valid, forced;
+    bool outofround;
 
     void reset()
     {
@@ -174,6 +175,7 @@ struct savedscore
 
     void save(clientstate &cs, int t)
     {
+        outofround = false;
         frags = cs.frags;
         flagscore = cs.flagscore;
         deaths = cs.deaths;
@@ -249,6 +251,13 @@ struct client                   // server side version of "dynent" type
     int connectmillis, ldt, spj;
     int mute, spam, lastvc; // server side voice comm spam control
     int acversion, acbuildtype;
+    struct roundlife
+    {
+        int slot, bleedend, helper, started, intent;
+        bool eliminated;
+        roundlife() : slot(-1), bleedend(0), helper(-1), started(0), intent(-1), eliminated(false) {}
+        bool locked() const { return eliminated || bleedend != 0; }
+    } life;
     bool outbreakextracted;
     int outbreakpositionmillis;
     bool isauthed; // for passworded servers
@@ -320,6 +329,7 @@ struct client                   // server side version of "dynent" type
         vita = NULL;
         bottomRTT = ping = 9999;
         team = TEAM_SPECT;
+        life = roundlife();
         outbreakextracted = false;
         outbreakpositionmillis = -1;
         maxroll = maxrolleffect = ffov = scopefov = 0;
@@ -448,7 +458,7 @@ const char *messagenames[SV_NUM] =
     "SV_MAPIDENT", "SV_DEMOCHECKSUM", "SV_DEMOSIGNATURE",
     "SV_PAUSEMODE",
     "SV_GETVITA", "SV_VITADATA",
-    "SV_OUTBREAKROUND", "SV_OUTBREAKEXIT"
+    "SV_OUTBREAKROUND", "SV_OUTBREAKEXIT", "SV_OUTBREAKLIFE", "SV_OUTBREAKREVIVE"
 };
 
 const char *entnames[] =

@@ -15,13 +15,15 @@ Use **Outbreak Teams**, mode **22** (`OBT`). The four teams are:
 
 The client displays all four roster counts and your current team. The scoreboard,
 chat/reticle name labels, teammate identification and team chat use the four actual
-team identities. Existing character skins are reused; green/gold labels do not
-claim newly colored character art. Native third-person view is enabled in this mode.
+team identities. The native client tints one shared gray skin for each team,
+including the local third-person body. Personal skins are ignored in mode 22.
+The radar shows teammates in the same team color. On ac_desert each team gets
+a separate starting area with four positions, shuffled between rounds.
 
 ## Local playtest
 
 Pull the updated source and **rebuild both the native client and dedicated server**
-using your platform's native build tools. The fork protocol is now **-1302**;
+using your platform's native build tools. The fork protocol is now **-1303**;
 previous binaries and stock AssaultCube clients cannot join this version.
 
 For a quick one-client check, start the newly built native client, open its console
@@ -41,7 +43,7 @@ normal death/respawn behavior; press Fire to respawn on your selected team.
 Open the scoreboard: all four teams and their
 rosters appear. The in-game menu also offers **Choose team (4 players maximum)**.
 The mode menu contains **Outbreak Teams (4 x 4)**. `/team SPECTATOR` releases your
-slot; `/outbreakteam 1` joins CLA if it has room.
+slot. `/outbreakteam 1` joins CLA if it has room. Team changes are locked while downed or eliminated.
 
 For multiple local clients, run a newly built private dedicated server from the
 repository root, for example on Linux:
@@ -87,8 +89,8 @@ loading/dead reservation, respawn identity, release/rejoin, invalid requests and
 legacy-mode guards. It starts no sockets or workers. These simulated participants
 are not a16-person network playtest.
 
-Mode22 now also has standard server-controlled rounds and a basic prototype exit;
-see [rounds-test.md](rounds-test.md). Extraction outcomes are individual; kills do
+Mode 22 has server-controlled rounds, teammate revives and one randomly selected exit on ac_desert.
+See [rounds-test.md](rounds-test.md). Extraction outcomes are individual; kills do
 not award extraction wins. Legacy flag modes
 retain their two-side rules; the extra sides are admitted only in mode22. The
 browser build and gateway have not been rebuilt or playtested for this change.

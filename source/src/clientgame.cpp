@@ -1,6 +1,7 @@
 // clientgame.cpp: core game related stuff
 
 #include "cube.h"
+#include "outbreaklayout.h"
 #include "bot/bot.h"
 #include "extractiontest.h"
 #if defined(OUTBREAK_NETWORK_CLIENT) && defined(__EMSCRIPTEN__) && !defined(STANDALONE)
@@ -24,17 +25,105 @@ bool outbreakactive() { return outbreak && !m_mp(gamemode) && !multiplayer(NULL)
 // Presentation follows server snapshots; only the server awards extraction.
 static bool roundvalid = false, roundexitset = false, roundextracted = false;
 static int roundelapsed = 0, roundreceived = 0, roundwinners = 0, roundmarker = 0;
+static bool eliminated = false, assisting = false;
+static int assisttarget = -1;
+
+bool outbreakeliminated() { return m_fourteam && eliminated; }
+
 static vec roundexit(0, 0, 0);
 
 static void resetoutbreakround()
 {
+    eliminated = assisting = false;
+    assisttarget = -1;
+    if(m_fourteam)
+    {
+        player1->combat.reset();
+        loopv(players) if(players[i]) players[i]->combat.reset();
+        keym *key = findbindc(SDLK_f);
+        if(key && !key->actions[keym::ACTION_DEFAULT][0]) bindkey(key, "outbreakassist");
+    }
     roundvalid = roundexitset = roundextracted = false;
     roundelapsed = roundreceived = roundwinners = roundmarker = 0;
 }
 
 bool outbreakroundlocked()
 {
-    return m_fourteam && roundvalid && (roundextracted || outbreak_round::phase(roundelapsed) == outbreak_round::RESULTS);
+    return m_fourteam && roundvalid && (eliminated || roundextracted || outbreak_round::phase(roundelapsed) == outbreak_round::RESULTS);
+}
+
+void receiveoutbreaklife(ucharbuf &p)
+{
+    const int cn = getint(p), remaining = getint(p), helper = getint(p), progress = getint(p), health = getint(p);
+    if(!m_fourteam || p.overread() || cn < 0 || cn >= MAXCLIENTS || remaining < -1 || remaining > 60000 ||
+       helper < -1 || helper >= MAXCLIENTS || progress < 0 || progress > outbreak_round::REVIVE_MS)
+    { neterr("Outbreak player state"); return; }
+    playerent *d = getclient(cn);
+    if(!d) return;
+    if(d == player1)
+    {
+        if(remaining < 0 && !eliminated) showscores(false);
+        eliminated = remaining < 0;
+    }
+    d->combat.downed = remaining > 0;
+    d->combat.downmillis = totalmillis + remaining;
+    d->combat.helper = helper;
+    d->combat.revivemillis = totalmillis - progress;
+    if(remaining >= 0) { d->health = health; d->armour = 0; }
+    if(d == player1 && remaining > 0)
+    {
+        d->attacking = d->jumpnext = false;
+        setscope(false);
+    }
+}
+
+static playerent *nearbydowned()
+{
+    if(player1->state != CS_ALIVE || player1->combat.downed || outbreakroundlocked()) return NULL;
+    playerent *nearest = NULL;
+    float best = outbreak_round::REVIVE_RANGE;
+    loopv(players)
+    {
+        playerent *d = players[i];
+        if(!d || d->state != CS_ALIVE || !d->combat.downed || !isteam(player1->team, d->team)) continue;
+        vec delta = vec(d->o).sub(player1->o);
+        delta.z += player1->eyeheight - d->eyeheight;
+        float distance = delta.magnitude();
+        if(distance > outbreak_round::REVIVE_RANGE || (distance > best && d->clientnum != assisttarget)) continue;
+        vec end(d->o);
+        intersectgeometry(player1->o, end);
+        if(end.dist(d->o) > 0.1f) continue;
+        if(d->clientnum == assisttarget) return d;
+        nearest = d;
+        best = distance;
+    }
+    return nearest;
+}
+
+void outbreakassist(bool held) { assisting = held && m_fourteam; }
+COMMAND(outbreakassist, "d");
+
+const char *outbreaklifehud()
+{
+    if(!m_fourteam || !roundvalid || roundelapsed >= outbreak_round::DURATION_MS || roundextracted) return NULL;
+    if(eliminated) return player1->spectatemode == SM_DEATHCAM ? "Eliminated | Waiting for next round" : "Eliminated | Watching teammate";
+    static string line;
+    playerent *d = player1->combat.downed ? player1 : nearbydowned();
+    if(d)
+    {
+        int seconds = max(0, d->combat.downmillis - totalmillis + 999)/1000;
+        formatstring(line)("%s | Bleed-out in %ds", d == player1 ? "DOWNED - crawl to a teammate" : d->name, seconds);
+        if(d->combat.helper >= 0)
+            concatformatstring(line, " | Reviving %d%%", clamp(totalmillis - d->combat.revivemillis, 0, outbreak_round::REVIVE_MS)*100/outbreak_round::REVIVE_MS);
+        else if(d != player1) concatstring(line, " | Hold F to revive");
+        return line;
+    }
+    if(!roundexitset || player1->state != CS_ALIVE) return NULL;
+    vec delta = vec(roundexit).sub(player1->o);
+    int yaw = int(atan2f(delta.y, delta.x)/RAD + 90 - player1->yaw + 1080) % 360;
+    static const char *direction[] = { "ahead", "ahead right", "right", "behind right", "behind", "behind left", "left", "ahead left" };
+    formatstring(line)("Exit %s | %.0f units", direction[((yaw+22)/45)%8], sqrtf(delta.sqrxy()));
+    return line;
 }
 
 void receiveoutbreakround(ucharbuf &p)
@@ -76,7 +165,7 @@ const char *outbreakroundhud()
     const int seconds = (outbreak_round::DURATION_MS - elapsed + 999)/1000;
     const int phaseleft = ((phase+1)*outbreak_round::PHASE_MS - elapsed + 999)/1000;
     formatstring(text)("%02d:%02d | %s %02d:%02d | %s", seconds/60, seconds%60, outbreak_round::name(phase), phaseleft/60, phaseleft%60,
-        roundextracted ? "Extracted - wait for results" : !roundexitset ? "Exit not marked" : phase == outbreak_round::EXIT ? "Extraction OPEN" : "Extraction closed");
+        roundextracted ? "Extracted - wait for results" : !roundexitset ? (outbreak_layout::configured(getclientmap()) ? "Exit revealed at 10:00 remaining" : "Exit not marked") : phase == outbreak_round::EXIT ? "Extraction OPEN" : "Extraction closed");
     return text;
 }
 
@@ -95,6 +184,19 @@ COMMANDF(outbreaksetexit, "", (void)
 static void updateoutbreakpresentation()
 {
     if(!m_fourteam || !roundvalid) return;
+    if(eliminated && !intermission)
+    {
+        int mode = updatefollowplayer() ? SM_FOLLOW1ST : SM_DEATHCAM;
+        if(player1->spectatemode != mode) { player1->spectatemode = mode; showscores(false); }
+    }
+    playerent *target = assisting ? nearbydowned() : NULL;
+    int cn = target ? target->clientnum : -1;
+    if(assisttarget != cn)
+    {
+        assisttarget = cn;
+        addmsg(SV_OUTBREAKREVIVE, "ri", cn);
+    }
+    if(player1->combat.downed || target) player1->attacking = player1->jumpnext = false;
     if(outbreakroundlocked())
     {
         player1->attacking = player1->jumpnext = false;
@@ -993,7 +1095,8 @@ void updateworld(int curtime, int lastmillis)        // main game update loop
 
     syncentchanges();
     physicsframe();
-    updateoutbreak();
+    if(!m_fourteam) updateoutbreak();
+    else if(assisttarget >= 0 || player1->combat.downed) player1->attacking = false;
     checkweaponstate();
     if(getclientnum()>=0) shoot(player1, worldpos);     // only shoot when connected to server
     movebounceents();
@@ -1041,6 +1144,17 @@ void gotoplayerstart(playerent *d, entity *e)
 
 void findplayerstart(playerent *d, bool mapcenter, int arenaspawn)
 {
+    if(m_fourteam && !mapcenter && arenaspawn >= 0 && arenaspawn < 16)
+    {
+        const int area = arenaspawn / 4;
+        const outbreak_layout::point &p = outbreak_layout::starts[area][arenaspawn % 4];
+        d->o = vec(p.x, p.y, p.z + d->eyeheight);
+        d->yaw = outbreak_layout::yaw[area];
+        d->pitch = d->roll = d->movroll = d->effroll = 0;
+        entinmap(d);
+        exechook(HOOK_SP, "onSpawn", "%d", d->clientnum);
+        return;
+    }
     int r = fixspawn-->0 ? 4 : rnd(10)+1;
     entity *e = NULL;
     if(!mapcenter)
@@ -2089,6 +2203,8 @@ playerent *updatefollowplayer(int shiftdirection)
     vector<playerent *> available;
     loopv(players) if(players[i])
     {
+        if(outbreakeliminated() && (!team_isactive(player1->team) || players[i]->state != CS_ALIVE ||
+            players[i]->combat.downed || players[i]->team != player1->team)) continue;
         if(m_fourteam && !watchingdemo && player1->team != TEAM_SPECT && team_group(players[i]->team) != team_group(player1->team)) continue;
         if(team_group(players[i]->team) == omit_team) continue; // if not team SPECT and not watchingdemo and teammode: don't spectate enemy team
         if((players[i]->state == CS_DEAD || players[i]->isspectating()) && (!stayondeadplayers || players[i] != f)) continue; // don't spect dead players, but in some cases stay on them
@@ -2131,7 +2247,7 @@ COMMANDF(setfollowplayer, "i", (int *cn) { setfollowplayer(*cn); });
 // SM_OVERVIEW shows all players and their activity - could be used unfairly, possible TODO: allow restricting access by server config and votes
 bool smoverviewflyforbidden()
 {
-    return (player1->team != TEAM_SPECT && !watchingdemo);
+    return outbreakeliminated() || (player1->team != TEAM_SPECT && !watchingdemo);
 }
 
 // set new spect mode

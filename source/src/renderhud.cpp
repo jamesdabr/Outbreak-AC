@@ -357,7 +357,35 @@ void drawradarent(float x, float y, float yaw, int col, int row, float iconsize,
     else glColor4f(1, 1, 1, 1);
     glTranslatef(x, y, 0);
     glRotatef(yaw, 0, 0, 1);
-    drawradaricon(-iconsize/2.0f, -iconsize/2.0f, iconsize, col, row);
+    // The stock radar atlas has precolored red, blue and green icons only.
+    if(m_fourteam && row >= 4 && row < 4 + OUTBREAK_TEAM_COUNT)
+    {
+        const float *rgb = outbreak_color(row - 4);
+        float r = iconsize * (pulse ? .38f + .06f*sinf(lastmillis/80.0f) : .32f);
+        glColor3f(rgb[0], rgb[1], rgb[2]);
+        glDisable(GL_TEXTURE_2D);
+        if(col == 1)
+        {
+            glRotatef(45, 0, 0, 1);
+            loopi(2)
+            {
+                glRotatef(90, 0, 0, 1);
+                glBegin(GL_QUADS);
+                glVertex2f(-r, -r/4); glVertex2f(r, -r/4);
+                glVertex2f(r, r/4); glVertex2f(-r, r/4);
+                glEnd();
+            }
+        }
+        else
+        {
+            glBegin(GL_TRIANGLES);
+            glVertex2f(0, -r); glVertex2f(r*.7f, r); glVertex2f(-r*.7f, r);
+            glEnd();
+        }
+        glEnable(GL_TEXTURE_2D);
+        glColor3f(1, 1, 1);
+    }
+    else drawradaricon(-iconsize/2.0f, -iconsize/2.0f, iconsize, col, row);
     glPopMatrix();
     if(label && showmap)
     {
@@ -509,17 +537,17 @@ void drawradar_showmap(playerent *p, int w, int h)
     vec mdd = vec(clmapdims.x1 - offx, clmapdims.y1 - offy, 0);
     vec ppv = vec(p->o).sub(mdd).mul(coordtrans);
 
-    if(!(p->isspectating() && spect3rd)) drawradarent(ppv.x, ppv.y, p->yaw, (p->state==CS_ALIVE || p->state==CS_EDITING) ? (isattacking(p) ? 2 : 0) : 1, 2, iconsize, isattacking(p), "%s", colorname(p)); // local player
+    if(!(p->isspectating() && spect3rd)) drawradarent(ppv.x, ppv.y, p->yaw, (p->state==CS_ALIVE || p->state==CS_EDITING) ? (isattacking(p) ? 2 : 0) : 1, m_fourteam && team_isactive(p->team) ? 4 + team_base(p->team) : 2, iconsize, isattacking(p), "%s", colorname(p)); // local player
     loopv(players) // other players
     {
         playerent *pl = players[i];
         if(!pl || pl == p || !team_isactive(pl->team)) continue;
         if(OUTBORD(pl->o.x, pl->o.y)) continue;
         int pl_baseteam = team_base(pl->team);
-        if(p->team < TEAM_SPECT && ((m_teammode && !isteam(p_baseteam, pl_baseteam)) || (!m_teammode && !(spect3rd && d == pl)))) continue;
-        if(p->team == TEAM_SPECT && !(spect3rd && (isteam(p_baseteam, pl_baseteam) || d == pl))) continue;
+        if(p->team != TEAM_SPECT && ((m_teammode && p_baseteam != pl_baseteam) || (!m_teammode && !(spect3rd && d == pl)))) continue;
+        if(p->team == TEAM_SPECT && !(spect3rd && (p_baseteam == pl_baseteam || d == pl))) continue;
         vec rtmp = vec(pl->o).sub(mdd).mul(coordtrans);
-        drawradarent(rtmp.x, rtmp.y, pl->yaw, pl->state==CS_ALIVE ? (isattacking(pl) ? 2 : 0) : 1, spect3rd && d == pl ? 2 : team_skinbase(pl->team), iconsize, isattacking(pl), "%s", colorname(pl));
+        drawradarent(rtmp.x, rtmp.y, pl->yaw, pl->state==CS_ALIVE ? (isattacking(pl) ? 2 : 0) : 1, m_fourteam ? 4 + pl_baseteam : spect3rd && d == pl ? 2 : team_skinbase(pl->team), iconsize, isattacking(pl), "%s", colorname(pl));
     }
     if(m_flags_)
     {
@@ -598,21 +626,21 @@ void drawradar_vicinity(playerent *p, int w, int h)
     circle(minimaptex, halfviewsize, halfviewsize, halfviewsize, usecenter.x/(float)gdim, usecenter.y/(float)gdim, scaleh, 31); //Draw mimimaptext as radar background
     glTranslatef(halfviewsize, halfviewsize, 0);
 
-    if(!(p->isspectating() && spect3rd)) drawradarent(0, 0, p->yaw, (p->state==CS_ALIVE || p->state==CS_EDITING) ? (isattacking(p) ? 2 : 0) : 1, 2, iconsize, isattacking(p), "%s", colorname(p)); // local player
+    if(!(p->isspectating() && spect3rd)) drawradarent(0, 0, p->yaw, (p->state==CS_ALIVE || p->state==CS_EDITING) ? (isattacking(p) ? 2 : 0) : 1, m_fourteam && team_isactive(p->team) ? 4 + team_base(p->team) : 2, iconsize, isattacking(p), "%s", colorname(p)); // local player
     loopv(players) // other players
     {
         playerent *pl = players[i];
         if(!pl || pl == p || !team_isactive(pl->team)) continue;
         if(OUTBORD(pl->o.x, pl->o.y)) continue;
         int pl_baseteam = team_base(pl->team);
-        if(p->team < TEAM_SPECT && ((m_teammode && !isteam(p_baseteam, pl_baseteam)) || (!m_teammode && !(spect3rd && d == pl)))) continue;
-        if(p->team == TEAM_SPECT && !(spect3rd && (isteam(p_baseteam, pl_baseteam) || d == pl))) continue;
+        if(p->team != TEAM_SPECT && ((m_teammode && p_baseteam != pl_baseteam) || (!m_teammode && !(spect3rd && d == pl)))) continue;
+        if(p->team == TEAM_SPECT && !(spect3rd && (p_baseteam == pl_baseteam || d == pl))) continue;
         vec rtmp = vec(pl->o).sub(d->o);
         bool isok = rtmp.sqrxy() < d2s;
         if(isok)
         {
             rtmp.mul(scaled);
-            drawradarent(rtmp.x, rtmp.y, pl->yaw, pl->state==CS_ALIVE ? (isattacking(pl) ? 2 : 0) : 1, spect3rd && d == pl ? 2 : team_skinbase(pl->team), iconsize, isattacking(pl), "%s", colorname(pl));
+            drawradarent(rtmp.x, rtmp.y, pl->yaw, pl->state==CS_ALIVE ? (isattacking(pl) ? 2 : 0) : 1, m_fourteam ? 4 + pl_baseteam : spect3rd && d == pl ? 2 : team_skinbase(pl->team), iconsize, isattacking(pl), "%s", colorname(pl));
         }
     }
     if(m_flags_)
@@ -928,11 +956,12 @@ void gl_drawhud(int w, int h, int curfps, int nquads, int curvert, bool underwat
         int counts[OUTBREAK_TEAM_COUNT] = {0};
         if(team_isactive(player1->team)) ++counts[team_base(player1->team)];
         loopv(players) if(players[i] && players[i] != player1 && team_isactive(players[i]->team)) ++counts[team_base(players[i]->team)];
-        draw_textf("CLA %d/4 | RVSF %d/4 | GREEN %d/4 | GOLD %d/4", 40, 100, counts[0], counts[1], counts[2], counts[3]);
-        draw_textf("Your team: %s | /outbreakteam 1..4", 40, 100 + FONTH, team_string(player1->team));
+        draw_textf("\f3CLA %d/4 \f7| \f1RVSF %d/4 \f7| \f0GREEN %d/4 \f7| \f2GOLD %d/4", 40, 100, counts[0], counts[1], counts[2], counts[3]);
+        draw_textf("Your team: \f%c%s\f7 | /outbreakteam 1..4", 40, 100 + FONTH, team_isactive(player1->team) ? "3102"[team_base(player1->team)] : '7', team_string(player1->team));
     }
 
     if(const char *roundhud = outbreakroundhud()) draw_text(roundhud, 40, 100 + 2*FONTH);
+    if(const char *lifehud = outbreaklifehud()) draw_text(lifehud, 40, 100 + 3*FONTH);
 
     if(const char *testhud = extractiontesthud())
         draw_text(testhud, VIRTW - text_width(testhud)/2, 100);
@@ -994,7 +1023,7 @@ void gl_drawhud(int w, int h, int curfps, int nquads, int curvert, bool underwat
 		renderdoc(offsetx, VIRTH, max(commandh*2 - VIRTH, 0));
 	}
 
-    if(!hidespecthud && !menu && p->state==CS_DEAD && p->spectatemode<=SM_DEATHCAM)
+    if(!outbreakeliminated() && !hidespecthud && !menu && p->state==CS_DEAD && p->spectatemode<=SM_DEATHCAM)
     {
         glLoadIdentity();
         glOrtho(0, VIRTW*3/2, VIRTH*3/2, 0, -1, 1);
