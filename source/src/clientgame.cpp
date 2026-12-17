@@ -122,7 +122,19 @@ const char *outbreaklifehud()
     vec delta = vec(roundexit).sub(player1->o);
     int yaw = int(atan2f(delta.y, delta.x)/RAD + 90 - player1->yaw + 1080) % 360;
     static const char *direction[] = { "ahead", "ahead right", "right", "behind right", "behind", "behind left", "left", "ahead left" };
-    formatstring(line)("Exit %s | %.0f units", direction[((yaw+22)/45)%8], sqrtf(delta.sqrxy()));
+    const char *destination = "Exit";
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::checkpoint)
+    {
+        static const char *names[] = { "A - Highway gate", "B - Helipad", "C - Railway yard" };
+        loopi(3)
+        {
+            const outbreak_layout::point &p = outbreak_layout::checkpoint_exits[i];
+            if(roundexit.x == p.x && roundexit.y == p.y) destination = names[i];
+        }
+    }
+#endif
+    formatstring(line)("%s %s | %.0f units", destination, direction[((yaw+22)/45)%8], sqrtf(delta.sqrxy()));
     return line;
 }
 

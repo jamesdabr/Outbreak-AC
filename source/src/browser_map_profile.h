@@ -16,6 +16,7 @@
 namespace ob_browser_map {
 #ifdef OUTBREAK_BROWSER_SOLO
 extern bool checkpoint, walkthrough;
+extern int walksite;
 #endif
 inline const char *name() {
 #if defined(OUTBREAK_BROWSER_SOLO)
@@ -30,7 +31,7 @@ inline const char *name() {
 }
 inline int revision() {
 #if defined(OUTBREAK_BROWSER_SOLO)
-    return checkpoint ? 1 : 19;
+    return checkpoint ? 2 : 19;
 #elif defined(OUTBREAK_SWAMP_CLIENT)
     return 179;
 #elif defined(OUTBREAK_BLACKWOOD_CLIENT)

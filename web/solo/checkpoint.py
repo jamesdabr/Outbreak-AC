@@ -1,10 +1,11 @@
-"""Build the first Blackwood site, including spawn, extraction and routing data."""
+"""Build the connected Blackwood extraction sites, including spawn, extraction and routing data."""
 import gzip
 import struct
 
 # North is decreasing y. Coordinates are feet on the 1024-square world grid.
-EXIT = (512, 456, 0)
-SQUADS = [(512, 572, 0), (450, 550, 56), (574, 550, 304), (448, 442, 135)]
+EXITS = [(512, 456, 0), (320, 504, 0), (704, 504, 0)]
+WALKS = [(512, 572, 0), (320, 556, 0), (704, 556, 0)]
+SQUADS = [(272, 450, 135), (368, 550, 315), (650, 450, 135), (760, 550, 315)]
 STARTS = [[(x+dx, y+dy, 0) for dx, dy in [(0,0), (-5,4), (5,4), (0,8)]]
           for x, y, _ in SQUADS]
 
@@ -15,7 +16,8 @@ def layout():
     starts = array(array(array(p) for p in group) for group in STARTS)
     return (f'static const point checkpoint_starts[4][4] = {starts};\n'
             f'static const int checkpoint_yaw[] = {array(yaw for _, _, yaw in SQUADS)};\n'
-            f'static const point checkpoint_exit = {array(EXIT)};\n')
+            f'static const point checkpoint_exits[] = {array(array(p) for p in EXITS)};\n'
+            f'static const point walkthrough_starts[] = {array(array(p) for p in WALKS)};\n')
 
 
 # Cell materials. The indices in the geometry match the emitted map config.
@@ -27,8 +29,10 @@ TEXTURES = [
     'noctua/metal/metbgr02.jpg', 'makke/rock.jpg',
     'outbreak/paint.png', 'outbreak/hazard.png', 'outbreak/white.png',
     'outbreak/exit.png', 'outbreak/cab.png', 'outbreak/hood.png', 'outbreak/canvas.png',
+    'outbreak/exit_b.png', 'outbreak/exit_c.png', 'outbreak/red.png', 'outbreak/medical.png',
+    'outbreak/freight.png', 'outbreak/steelblue.png', 'outbreak/coach.png',
 ]
-SKY, GRASS, ROAD, DIRT, CONCRETE, TIN, BLOCK, CRATE, BLACK, OLIVE, ROCK, YELLOW, STRIPE, WHITE, SIGN, CAB, HOOD, CANVAS = range(len(TEXTURES))
+SKY, GRASS, ROAD, DIRT, CONCRETE, TIN, BLOCK, CRATE, BLACK, OLIVE, ROCK, YELLOW, STRIPE, WHITE, SIGN, CAB, HOOD, CANVAS, SIGN_B, SIGN_C, RED, MEDICAL, FREIGHT, STEELBLUE, COACH = range(len(TEXTURES))
 SIZE = 1024
 BORDER = bytes((0, SKY, 0))
 ENTITY = struct.Struct('<hhhhBBBBhbB')
@@ -67,6 +71,41 @@ def markings(folder):
             return white
         return (25, 69, 63)
     tile('exit', 512, 128, panel)
+    glyphs[-1] = '110101110101110'
+    tile('exit_b', 512, 128, panel)
+    glyphs[-1] = '111100100100111'
+    tile('exit_c', 512, 128, panel)
+    tile('red', 64, 64, lambda x, y: (181, 47, 37))
+    def medical(x, y):
+        # One six-point rescue emblem per wall, including on the taller shelters.
+        dx, dy = abs(x-128), abs(y-368)
+        if dx < 13 and dy < 64:
+            return white
+        if dx < 24 and dy < 83 or dx < 73 and abs(dy - dx*.58) < 24:
+            return (24, 99, 135)
+        return (180, 184, 169) if y < 470 else (32, 97, 120)
+    tile('medical', 256, 512, medical)
+
+    def ribbed(color):
+        def paint(x, y):
+            shade = -46 if y < 7 or y >= 248 or x % 32 < 7 else 21 if x % 32 < 10 else 0
+            if 20 < x < 66 and 24 < y < 46:
+                return white if y % 7 else dark
+            return tuple(v + shade for v in color)
+        return paint
+    tile('freight', 256, 256, ribbed((156, 62, 40)))
+    tile('steelblue', 256, 256, ribbed((50, 87, 104)))
+
+    def coach(x, y):
+        if y > 196:
+            return (34, 37, 38) if (x-128)**2 + (y-218)**2 > 1000 else (87, 85, 78)
+        if 38 <= y < 122 and 18 < x < 238:
+            return (33, 49, 57) if x < 121 or x > 135 else dark
+        if 135 < y < 161:
+            return (206, 88, 32)
+        return (176, 174, 153)
+    tile('coach', 256, 256, coach)
+
 
     def cab(x, y):
         if 80 < y < 142 and 14 < x < 242 and abs(x-128) > 5:
@@ -143,6 +182,121 @@ class Site:
         self.rect(x, y, width, 3, CONCRETE, 3, STRIPE)
         self.model(x+width+1, y+3, 173)
 
+    def district(self, left, width, surface):
+        self.rect(left, 432, width, 144, surface)
+        for i in range(8):
+            height = 11-i
+            for x in (left+i, left+width-1-i):
+                self.rect(x, 432, 1, 144, GRASS, height, ROCK)
+            for y in (432+i, 575-i):
+                self.rect(left, y, width, 1, GRASS, height, ROCK)
+
+    def sign(self, x, y, material):
+        # A sixteen-unit panel spans a passable lane. The sky lip prevents tiling.
+        self.rect(x-9, y-1, 18, 4, ROAD, ceiling=16, upper=SKY)
+        self.rect(x-8, y, 16, 2, ROAD, 0, TIN, 12, TIN, material)
+        for dx in (-10, 8):
+            self.rect(x+dx, y, 2, 2, TIN, 15, STRIPE, 16, SKY, SKY)
+
+    def helipad(self):
+        self.district(248, 144, GRASS)
+        x, y, _ = EXITS[1]
+        self.rect(310, 440, 20, 128, ROAD)
+        self.rect(276, 498, 100, 12, DIRT)
+        for cx in (272, 344):
+            self.cabin(cx, 468, WHITE)
+            self.rect(cx, 490, 8, 2, TIN, 12, MEDICAL, 14, SKY, SKY)
+            self.rect(cx+16, 490, 8, 2, TIN, 12, MEDICAL, 14, SKY, SKY)
+            self.light(cx+12, 494, 7, 13, (105, 97, 89))
+        # Painted landing circle and a central H. Only the four-unit center extracts.
+        self.rect(x-20, y-20, 40, 40, CONCRETE)
+        for dx in range(-20, 20):
+            for dy in range(-20, 20):
+                r2 = (dx+.5)**2 + (dy+.5)**2
+                if 14**2 <= r2 < 16**2:
+                    self.rect(x+dx, y+dy, 1, 1, WHITE)
+        for dx in (-6, 3):
+            self.rect(x+dx, y-9, 3, 18, WHITE)
+        self.rect(x-3, y-2, 6, 4, WHITE)
+        for dx in (-18, 17):
+            for dy in (-18, 17):
+                self.rect(x+dx, y+dy, 2, 2, RED, 1)
+                self.light(x+dx, y+dy, 2, 8, (193, 42, 24))
+        self.sign(x, 478, SIGN_B)
+        for tx, ty in [(288, 524), (344, 512)]:
+            self.truck(tx, ty)
+            self.rect(tx, ty, 8, 12, WHITE, 8, MEDICAL)
+            self.rect(tx, ty+17, 8, 1, RED, 6, CAB)
+            self.rect(tx, ty+18, 8, 2, WHITE, 4, HOOD)
+        for cx, cy in [(268, 516), (354, 536), (360, 462), (280, 550)]:
+            self.rect(cx, cy, 6, 5, CRATE, 4)
+            self.rect(cx+6, cy, 4, 4, CRATE, 2)
+        for tx, ty in [(261, 470), (264, 536), (288, 446), (373, 498), (378, 526), (339, 557)]:
+            self.model(tx, ty, 117)
+            self.model(tx+3, ty+3, 170)
+        for lx in (306, 334):
+            self.model(lx, 532, 7, 90 if lx < x else 270)
+            self.light(lx, 532, 10, 22, (102, 123, 145))
+        self.model(340, 459, 153)
+        self.light(x, y, 5, 13, (76, 122, 113))
+
+    def railway(self):
+        self.district(624, 160, DIRT)
+        x, y, _ = EXITS[2]
+        # Flush rails and sleepers leave the center crossing open to pedestrians.
+        for track in (480, 520):
+            self.rect(632, track-6, 144, 12, ROAD)
+            for sx in range(632, 776, 4):
+                self.rect(sx, track-5, 2, 10, OLIVE)
+            for dy in (-4, 3):
+                self.rect(632, track+dy, 144, 1, TIN)
+            for sx in (640, 672, 720, 752):
+                self.rect(sx, track-4, 24, 8, TIN, 8, COACH)
+                self.rect(sx+1, track-3, 22, 6, TIN, 9)
+                self.rect(sx-2, track-1, 2, 2, BLACK, 2)
+        self.rect(656, 492, 104, 20, CONCRETE)
+        for sy in (492, 511):
+            self.rect(656, sy, 104, 1, YELLOW)
+        self.rect(x-5, y-5, 10, 10, STRIPE)
+        self.rect(x-4, y-4, 8, 8, CONCRETE)
+        self.sign(x, 492, SIGN_C)
+        self.light(x, y, 6, 16, (85, 153, 119))
+        # The freight shed has a drive-through loading bay and two side aisles.
+        self.rect(677, 441, 54, 30, ROAD, ceiling=16, upper=SKY)
+        self.rect(678, 442, 52, 28, TIN, 14, STEELBLUE, 16, SKY, SKY)
+        self.rect(680, 444, 48, 24, CONCRETE, 0, BLOCK, 12, TIN, TIN)
+        for sy in (442, 468):
+            self.rect(696, sy, 16, 2, CONCRETE, 0, STRIPE, 10, TIN, STRIPE)
+        for sx in (688, 720):
+            self.rect(sx-3, 454, 6, 6, CRATE, 5, CRATE, 12, TIN)
+            self.light(sx, 450, 10, 22, (160, 125, 80))
+            self.entity(sx, 464, 1, 4, 0)
+        self.cabin(742, 444, BLOCK)
+        for cx, cy, finish in [(640, 496, FREIGHT), (668, 500, STEELBLUE), (728, 496, FREIGHT),
+                               (640, 536, STEELBLUE), (672, 548, FREIGHT), (718, 540, STEELBLUE),
+                               (748, 532, FREIGHT), (660, 458, FREIGHT)]:
+            self.rect(cx, cy, 20, 8, finish, 8)
+            self.rect(cx, cy, 1, 8, TIN, 8)
+            self.rect(cx+19, cy, 1, 8, TIN, 8)
+        for sx in (664, 716, 754):
+            self.model(sx, 510, 7, 180)
+            self.light(sx, 510, 11, 18, (184, 113, 48))
+
+    def links(self):
+        # Cut two passes through each embankment after placing the three sites.
+        for left, right in [(384, 440), (584, 632)]:
+            for center in (468, 540):
+                self.rect(left, center-12, right-left, 24, GRASS)
+                self.rect(left-6, center-8, right-left+12, 16, ROAD if center == 540 else DIRT)
+                if center == 540:
+                    for x in range(left, right, 12):
+                        self.rect(x, center, 6, 1, YELLOW)
+                for x in (left+10, right-10):
+                    self.model(x, center-10, 170)
+                    self.model(x, center+10, 170)
+                for edge in (center-12, center+12):
+                    self.rect(left, edge, right-left, 1, GRASS, 6, ROCK)
+
     def build(self):
         self.rect(432, 424, 160, 176, GRASS)
         # Embankments catch the edge of the play area, with recessed flank trails.
@@ -178,11 +332,8 @@ class Site:
             self.model(x, 456, 129)
             self.light(x, 456, 17, 26, (82, 64, 39))
         # Extraction center and overhead gantry. The road remains passable below.
-        x, y, _ = EXIT
-        self.rect(503, 467, 18, 4, ROAD, ceiling=16, upper=SKY)
-        self.rect(504, 468, 16, 2, ROAD, 0, TIN, 12, TIN, SIGN)
-        for dx in (-10, 8):
-            self.rect(x+dx, y+12, 2, 2, TIN, 15, STRIPE, 16, SKY, SKY)
+        x, y, _ = EXITS[0]
+        self.sign(x, y+12, SIGN)
         self.rect(x-5, y-5, 10, 10, YELLOW)
         self.rect(x-4, y-4, 8, 8, CONCRETE)
         self.light(x, y, 6, 16, (91, 216, 149))
@@ -210,6 +361,9 @@ class Site:
             self.model(x, 474, 47, 180, 3)
         for x, y in [(474, 509), (550, 509), (474, 474), (550, 474)]:
             self.model(x+6, y, 34, radius=1)
+        self.helipad()
+        self.railway()
+        self.links()
         for group, (_, _, yaw) in zip(STARTS, SQUADS):
             for sx, sy, _ in group:
                 self.entity(sx, sy, 5, 2, yaw*10, 100)
@@ -217,10 +371,10 @@ class Site:
     def encode(self):
         header = bytearray(980)
         struct.pack_into('<4s4i', header, 0, b'ACMP', 10, 980, 10, len(self.entities))
-        title = b'Blackwood | Military checkpoint A'
+        title = b'Blackwood | Gate, helipad and railway yard'
         header[20:20+len(title)] = title
         header[148:916] = bytes(range(256))*3
-        struct.pack_into('<i4B4i', header, 916, -10000, 40, 80, 100, 255, 1, 0x777d81, 0, 0)
+        struct.pack_into('<i4B4i', header, 916, -10000, 40, 80, 100, 255, 2, 0x777d81, 0, 0)
         data = header + b''.join(self.entities)
         last, repeat = None, 0
         for y in range(SIZE):
@@ -244,7 +398,7 @@ class Site:
             return all((i, j) not in self.blocked and self.cells.get((i, j), BORDER)[1] == 0
                        for i in range(x-2, x+2) for j in range(y-2, y+2))
         step = 6
-        points = [EXIT[:2]]
+        points = [EXITS[0][:2]]
         ids = {points[0]: 0}
         graph = []
         for x, y in points:
@@ -257,7 +411,10 @@ class Site:
                         points.append(p)
                     edges.append(ids[p])
             graph.append(edges)
-        for x, y, _ in [EXIT, *(p for group in STARTS for p in group)]:
+        for anchor in EXITS:
+            if anchor[:2] not in ids:
+                raise ValueError(f'Exit off the navigation graph at {anchor}')
+        for x, y, _ in [*EXITS, *WALKS, *(p for group in STARTS for p in group)]:
             if not safe(x, y) or min((x-i)**2+(y-j)**2 for i, j in points) > step**2:
                 raise ValueError(f'Unreachable checkpoint anchor at {x}, {y}')
         return [(x, y, 2) for x, y in points], graph

@@ -31,14 +31,15 @@ namespace outbreak_layout
     inline const point &start(int area, int slot)
     {
 #ifdef OUTBREAK_BROWSER_SOLO
-        if(ob_browser_map::checkpoint) return checkpoint_starts[area][slot];
+        if(ob_browser_map::checkpoint)
+            return ob_browser_map::walkthrough ? walkthrough_starts[ob_browser_map::walksite] : checkpoint_starts[area][slot];
 #endif
         return starts[area][slot];
     }
     inline int facing(int area)
     {
 #ifdef OUTBREAK_BROWSER_SOLO
-        if(ob_browser_map::checkpoint) return checkpoint_yaw[area];
+        if(ob_browser_map::checkpoint) return ob_browser_map::walkthrough ? 0 : checkpoint_yaw[area];
 #endif
         return yaw[area];
     }

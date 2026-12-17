@@ -2642,7 +2642,8 @@ void resetserver(const char *newname, int newmode, int newtime)
             for(int i = 3; i > 0; --i) swap(sg->areas[i], sg->areas[rnd(i+1)]);
         const outbreak_layout::point &exit =
 #ifdef OUTBREAK_BROWSER_SOLO
-            ob_browser_map::checkpoint ? outbreak_layout::checkpoint_exit :
+            ob_browser_map::checkpoint ? outbreak_layout::checkpoint_exits[
+                ob_browser_map::walkthrough ? ob_browser_map::walksite : rnd(3)] :
 #endif
             outbreak_layout::exits[rnd(3)];
         sg->outbreakexit = vec(exit.x, exit.y, exit.z);

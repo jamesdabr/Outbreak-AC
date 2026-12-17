@@ -51,7 +51,7 @@ def routes(dest):
 
 def write_routes(dest, points, graph):
     count = len(points)
-    if not 0 < count <= 1024:
+    if not 0 < count <= 2048:
         raise ValueError('Route count outside browser limits')
     with dest.open('wb') as out:
         out.write(struct.pack('<I', count))

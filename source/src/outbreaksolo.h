@@ -3,10 +3,10 @@
 // their own server weapons, team membership, life timers and extraction state.
 namespace solo
 {
-    enum { MAX_NODES = 1024, SLOTS = OUTBREAK_TEAM_COUNT * OUTBREAK_TEAM_CAPACITY };
+    enum { MAX_NODES = 2048, SLOTS = OUTBREAK_TEAM_COUNT * OUTBREAK_TEAM_CAPACITY };
     static int nodecount;
     static vec nodes[MAX_NODES];
-    static short hop[MAX_NODES * MAX_NODES];
+    static vector<short> hop;
     static bool ready = false;
 
     struct brain
@@ -23,7 +23,7 @@ namespace solo
         if(!file || file->read(&nodecount, sizeof(nodecount)) != sizeof(nodecount) ||
            nodecount <= 0 || nodecount > MAX_NODES) fatal("Invalid solo route count");
         int points = nodecount * sizeof(vec), edges = nodecount * nodecount * sizeof(short);
-        if(file->read(nodes, points) != points || file->read(hop, edges) != edges)
+        if(file->read(nodes, points) != points || file->read(hop.pad(nodecount * nodecount), edges) != edges)
             fatal("Incomplete solo routes");
         delete file;
         ready = true;

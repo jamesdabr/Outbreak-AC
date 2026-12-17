@@ -1646,7 +1646,7 @@ EM_JS(void, browserfoundationmetrics, (int frames, int rendered, int actor, doub
 #endif
 
 #ifdef OUTBREAK_BROWSER_SOLO
-namespace ob_browser_map { bool checkpoint, walkthrough; }
+namespace ob_browser_map { bool checkpoint, walkthrough; int walksite; }
 EM_JS(void, publishsolo, (const char *round, const char *action, int count, int down, int out, const char *a, const char *b, const char *c, const char *d), {
     if (Module.onSolo) Module.onSolo(UTF8ToString(round), action ? UTF8ToString(action) : "", count, down, out, [a,b,c,d].map(ptr => UTF8ToString(ptr)));
 });
@@ -1898,6 +1898,7 @@ static int browsermain()
 #ifdef OUTBREAK_BROWSER_SOLO
     ob_browser_map::checkpoint = EM_ASM_INT({ return Module.checkpoint ? 1 : 0; });
     ob_browser_map::walkthrough = EM_ASM_INT({ return Module.walkthrough ? 1 : 0; });
+    ob_browser_map::walksite = clamp(EM_ASM_INT({ return Module.walksite | 0; }), 0, 2);
 #endif
     const char *required[] = {
         "config/browser.cfg", "config/font.cfg", "config/default_map_settings.cfg",
