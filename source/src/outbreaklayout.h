@@ -1,6 +1,10 @@
 #ifndef OUTBREAKLAYOUT_H
 #define OUTBREAKLAYOUT_H
 
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "browser_map_profile.h"
+#endif
+
 namespace outbreak_layout
 {
     // Coordinates refer to the floor of the official ac_desert map.
@@ -13,6 +17,30 @@ namespace outbreak_layout
     };
     static const int yaw[] = { 135, 225, 45, 315 };
     static const point exits[] = { {85,117,0}, {120,122,-2}, {160,147,0} };
-    inline bool configured(const char *name) { return !strcmp(behindpath(name), "ac_desert"); }
+#ifdef OUTBREAK_BROWSER_SOLO
+    #include "checkpoint_layout.h" // generated alongside the solo map by checkpoint.py
+#endif
+    inline bool configured(const char *name)
+    {
+#ifdef OUTBREAK_BROWSER_SOLO
+        return ob_browser_map::name_matches(behindpath(name));
+#else
+        return !strcmp(behindpath(name), "ac_desert");
+#endif
+    }
+    inline const point &start(int area, int slot)
+    {
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(ob_browser_map::checkpoint) return checkpoint_starts[area][slot];
+#endif
+        return starts[area][slot];
+    }
+    inline int facing(int area)
+    {
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(ob_browser_map::checkpoint) return checkpoint_yaw[area];
+#endif
+        return yaw[area];
+    }
 }
 #endif

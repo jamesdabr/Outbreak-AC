@@ -3,9 +3,10 @@
 // their own server weapons, team membership, life timers and extraction state.
 namespace solo
 {
-    enum { NODES = 632, SLOTS = OUTBREAK_TEAM_COUNT * OUTBREAK_TEAM_CAPACITY };
-    static vec nodes[NODES];
-    static short hop[NODES][NODES];
+    enum { MAX_NODES = 1024, SLOTS = OUTBREAK_TEAM_COUNT * OUTBREAK_TEAM_CAPACITY };
+    static int nodecount;
+    static vec nodes[MAX_NODES];
+    static short hop[MAX_NODES * MAX_NODES];
     static bool ready = false;
 
     struct brain
@@ -18,9 +19,12 @@ namespace solo
 
     static void load()
     {
-        stream *file = openfile("desert.routes", "rb");
-        if(!file || file->read(nodes, sizeof(nodes)) != sizeof(nodes) ||
-           file->read(hop, sizeof(hop)) != sizeof(hop)) fatal("Cannot read Desert routes");
+        stream *file = openfile(ob_browser_map::checkpoint ? "checkpoint.routes" : "desert.routes", "rb");
+        if(!file || file->read(&nodecount, sizeof(nodecount)) != sizeof(nodecount) ||
+           nodecount <= 0 || nodecount > MAX_NODES) fatal("Invalid solo route count");
+        int points = nodecount * sizeof(vec), edges = nodecount * nodecount * sizeof(short);
+        if(file->read(nodes, points) != points || file->read(hop, edges) != edges)
+            fatal("Incomplete solo routes");
         delete file;
         ready = true;
     }
@@ -31,7 +35,7 @@ namespace solo
         center.z += 2;
         float best = 1e10f;
         int choice = 0;
-        loopi(NODES)
+        loopi(nodecount)
         {
             float distance = center.squareddist(nodes[i]);
             if(distance < best) { best = distance; choice = i; }
@@ -131,12 +135,12 @@ namespace solo
         {
             if(now >= b.retarget || b.goal == here)
             {
-                b.goal = rnd(NODES);
+                b.goal = rnd(nodecount);
                 b.retarget = now + 12000;
             }
             goal = nodes[b.goal]; goal.z -= 2;
         }
-        b.next = hop[here][b.goal];
+        b.next = hop[here * nodecount + b.goal];
         vec direct = vec(goal); direct.z += d.eyeheight;
         bool close = d.o.dist(direct) < 11 && visible(d.o, direct);
         vec aim = close || b.next < 0 || here == b.goal ? direct : nodes[b.next];
@@ -159,7 +163,7 @@ namespace solo
 
     static void update()
     {
-        if(!clients.length() || !clients[0]->isauthed || !clients[0]->isonrightmap ||
+        if(ob_browser_map::walkthrough || !clients.length() || !clients[0]->isauthed || !clients[0]->isonrightmap ||
            !team_isactive(clients[0]->team)) return;
         if(!ready) load();
         const int now = sg->gamemillis;

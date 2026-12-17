@@ -795,7 +795,7 @@ static int outbreakstart(client *c)
         if(other->state.state != CS_ALIVE) continue;
         loopj(4)
         {
-            const outbreak_layout::point &p = outbreak_layout::starts[area][j];
+            const outbreak_layout::point &p = outbreak_layout::start(area, j);
             if(other->state.o.dist(vec(p.x,p.y,p.z)) < 3) occupied[j] = true;
         }
     }
@@ -2636,8 +2636,15 @@ void resetserver(const char *newname, int newmode, int newtime)
     if(m_fourteam && outbreak_layout::configured(sg->smapname))
     {
         loopi(4) sg->areas[i] = i;
-        for(int i = 3; i > 0; --i) swap(sg->areas[i], sg->areas[rnd(i+1)]);
-        const outbreak_layout::point &exit = outbreak_layout::exits[rnd(3)];
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(!ob_browser_map::walkthrough)
+#endif
+            for(int i = 3; i > 0; --i) swap(sg->areas[i], sg->areas[rnd(i+1)]);
+        const outbreak_layout::point &exit =
+#ifdef OUTBREAK_BROWSER_SOLO
+            ob_browser_map::checkpoint ? outbreak_layout::checkpoint_exit :
+#endif
+            outbreak_layout::exits[rnd(3)];
         sg->outbreakexit = vec(exit.x, exit.y, exit.z);
         sg->outbreakexitset = true;
     }

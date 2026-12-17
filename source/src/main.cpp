@@ -1646,6 +1646,7 @@ EM_JS(void, browserfoundationmetrics, (int frames, int rendered, int actor, doub
 #endif
 
 #ifdef OUTBREAK_BROWSER_SOLO
+namespace ob_browser_map { bool checkpoint, walkthrough; }
 EM_JS(void, publishsolo, (const char *round, const char *action, int count, int down, int out, const char *a, const char *b, const char *c, const char *d), {
     if (Module.onSolo) Module.onSolo(UTF8ToString(round), action ? UTF8ToString(action) : "", count, down, out, [a,b,c,d].map(ptr => UTF8ToString(ptr)));
 });
@@ -1894,6 +1895,10 @@ static int browsermain()
     browserphase = "loading";
     browserpublish();
     if(chdir("/outbreak") != 0) fatal("Cannot enter required browser virtual directory /outbreak");
+#ifdef OUTBREAK_BROWSER_SOLO
+    ob_browser_map::checkpoint = EM_ASM_INT({ return Module.checkpoint ? 1 : 0; });
+    ob_browser_map::walkthrough = EM_ASM_INT({ return Module.walkthrough ? 1 : 0; });
+#endif
     const char *required[] = {
         "config/browser.cfg", "config/font.cfg", "config/default_map_settings.cfg",
         "packages/outbreak/fallback.png", "packages/outbreak/font.png",
@@ -1963,7 +1968,7 @@ static int browsermain()
     conoutf("NETWORK_BROWSER selected map %s revision %d; actual load and remote receipt/spawn required.", ob_browser_map::name(), ob_browser_map::revision());
 #else
 #ifdef OUTBREAK_BROWSER_SOLO
-    conoutf("Outbreak | Solo | ac_desert | 4 teams of 4");
+    conoutf("Outbreak | Solo | %s", ob_browser_map::name());
 #else
     conoutf("OFFLINE_MAP omissions: no bots, HUD weapon/local character model preload, or gameplay sound mapping. Original audio proof waits for canvas gesture; not P1/MVP acceptance.");
 #endif

@@ -12,11 +12,14 @@
 #endif
 
 // Private fixed identity shared by real browser load/parser/receipt/spawn gates.
-// No engine state is stored here and no runtime selector or fallback is exposed.
+// Only local solo can select between the two bundled profiles.
 namespace ob_browser_map {
+#ifdef OUTBREAK_BROWSER_SOLO
+extern bool checkpoint, walkthrough;
+#endif
 inline const char *name() {
 #if defined(OUTBREAK_BROWSER_SOLO)
-    return "ac_desert";
+    return checkpoint ? "blackwood_checkpoint" : "ac_desert";
 #elif defined(OUTBREAK_SWAMP_CLIENT)
     return "ac_swamp";
 #elif defined(OUTBREAK_BLACKWOOD_CLIENT)
@@ -27,7 +30,7 @@ inline const char *name() {
 }
 inline int revision() {
 #if defined(OUTBREAK_BROWSER_SOLO)
-    return 19;
+    return checkpoint ? 1 : 19;
 #elif defined(OUTBREAK_SWAMP_CLIENT)
     return 179;
 #elif defined(OUTBREAK_BLACKWOOD_CLIENT)
@@ -38,7 +41,7 @@ inline int revision() {
 }
 inline const char *cgz_path() {
 #if defined(OUTBREAK_BROWSER_SOLO)
-    return "packages/maps/official/ac_desert.cgz";
+    return checkpoint ? "packages/maps/blackwood_checkpoint.cgz" : "packages/maps/official/ac_desert.cgz";
 #elif defined(OUTBREAK_SWAMP_CLIENT)
     return "packages/maps/official/ac_swamp.cgz";
 #elif defined(OUTBREAK_BLACKWOOD_CLIENT)
@@ -49,7 +52,7 @@ inline const char *cgz_path() {
 }
 inline const char *cfg_path() {
 #if defined(OUTBREAK_BROWSER_SOLO)
-    return 0;
+    return checkpoint ? "packages/maps/blackwood_checkpoint.cfg" : 0;
 #elif defined(OUTBREAK_SWAMP_CLIENT)
     return 0; // Swamp executes its automatic embedded config, not an external CFG.
 #elif defined(OUTBREAK_BLACKWOOD_CLIENT)

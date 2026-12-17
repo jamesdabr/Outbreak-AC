@@ -1150,9 +1150,9 @@ void findplayerstart(playerent *d, bool mapcenter, int arenaspawn)
     if(m_fourteam && !mapcenter && arenaspawn >= 0 && arenaspawn < 16)
     {
         const int area = arenaspawn / 4;
-        const outbreak_layout::point &p = outbreak_layout::starts[area][arenaspawn % 4];
+        const outbreak_layout::point &p = outbreak_layout::start(area, arenaspawn % 4);
         d->o = vec(p.x, p.y, p.z + d->eyeheight);
-        d->yaw = outbreak_layout::yaw[area];
+        d->yaw = outbreak_layout::facing(area);
         d->pitch = d->roll = d->movroll = d->effroll = 0;
         entinmap(d);
         exechook(HOOK_SP, "onSpawn", "%d", d->clientnum);

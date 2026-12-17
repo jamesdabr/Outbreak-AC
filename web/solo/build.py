@@ -1,4 +1,5 @@
 """Compile the solo profile of the existing browser client into a local cache."""
+import checkpoint
 import concurrent.futures
 from collections import deque
 import struct
@@ -45,7 +46,15 @@ def routes(dest):
             offset += 12
     if offset != len(data):
         raise ValueError('Unexpected waypoint data')
+    write_routes(dest, points, graph)
+
+
+def write_routes(dest, points, graph):
+    count = len(points)
+    if not 0 < count <= 1024:
+        raise ValueError('Route count outside browser limits')
     with dest.open('wb') as out:
+        out.write(struct.pack('<I', count))
         for pos in points:
             out.write(struct.pack('<3f', *pos))
         for start in range(count):
@@ -71,6 +80,7 @@ def assets(pack):
         (pack / file).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / file, pack / file)
     routes(pack / 'desert.routes')
+    write_routes(pack / 'checkpoint.routes', *checkpoint.generate(pack / 'packages/maps'))
     cfg = pack / 'config/browser.cfg'
     controls = (HERE / 'controls.cfg').read_text()
     cfg.write_text(cfg.read_text().replace('isolatecontext MAPCFG', controls + '\nisolatecontext MAPCFG'))
@@ -82,7 +92,7 @@ def current(out):
         return False
     stamp = min(p.stat().st_mtime_ns for p in outputs)
     inputs = [*sources(), *SRC.rglob('*.h'), *(ROOT / 'source/enet/include').rglob('*.h'),
-              SRC / 'Makefile', HERE / 'controls.cfg', HERE / 'build.py', ROOT / 'web/build/client-config.json',
+              SRC / 'Makefile', HERE / 'controls.cfg', HERE / 'checkpoint.py', HERE / 'build.py', ROOT / 'web/build/client-config.json',
               ROOT / 'config/default_map_settings.cfg', ROOT / 'bot/waypoints/ac_desert.wpt',
               ROOT / 'packages/maps/official/ac_desert.cgz']
     for folder in ['textures', 'models', 'misc', 'crosshairs']:
@@ -93,8 +103,12 @@ def current(out):
 
 def build(out):
     out.mkdir(parents=True, exist_ok=True)
+    layout = out / 'checkpoint_layout.h'
+    data = checkpoint.layout()
+    if not layout.exists() or layout.read_text() != data:
+        layout.write_text(data)
     cfg = HERE / 'build.py'
-    headers = [*SRC.rglob('*.h'), *(ROOT / 'source/enet/include').rglob('*.h'), cfg]
+    headers = [*SRC.rglob('*.h'), *(ROOT / 'source/enet/include').rglob('*.h'), cfg, layout]
     stamp = max(p.stat().st_mtime_ns for p in headers)
 
     def compile_one(src):
@@ -104,7 +118,7 @@ def build(out):
             return obj
         flags = CFG['common_cxx'] + PORTS if cpp else CFG['common_c']
         cmd = ['em++' if cpp else 'emcc', *flags, '-DOUTBREAK_BROWSER_SOLO',
-               '-Isource/src', '-Isource/src/bot', '-Isource/enet/include',
+               '-I' + str(out), '-Isource/src', '-Isource/src/bot', '-Isource/enet/include',
                '-c', str(src), '-o', str(obj)]
         subprocess.run(cmd, cwd=ROOT, check=True)
         return obj

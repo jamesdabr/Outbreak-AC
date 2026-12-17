@@ -9,6 +9,7 @@ HERE = Path(__file__).resolve().parent
 bundle = Path(sys.argv[1])
 routes = {
     '/': (HERE / 'index.html', 'text/html; charset=utf-8'),
+    '/checkpoint.svg': (HERE / 'checkpoint.svg', 'image/svg+xml'),
     '/desert.jpg': (HERE.parents[1] / 'packages/maps/official/preview/ac_desert.jpg', 'image/jpeg'),
     '/game.js': (bundle / 'game.js', 'application/javascript'),
     '/game.wasm': (bundle / 'game.wasm', 'application/wasm'),

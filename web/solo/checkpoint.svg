@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="420 400 184 216" width="920" height="1080" role="img" aria-labelledby="title desc">
+<title id="title">Blackwood • Checkpoint A</title>
+<desc id="desc">Site plan facing north. The central highway passes between two trucks, a field shelter and a guard post. Dirt trails flank the checkpoint on both sides. The extraction area sits between two guard towers beyond the gate.</desc>
+<defs>
+  <pattern id="grid" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M8 0H0V8" fill="none" stroke="#9cc7b2" stroke-opacity=".2" stroke-width=".3"/></pattern>
+  <pattern id="stripes" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="1" height="2" fill="#ffbe62"/></pattern>
+  <g id="tower" stroke="#dbe5d7" fill="#364e50" stroke-width=".55"><rect x="-4" y="-4" width="8" height="8"/><path d="M-4-4 4 4M-4 4 4-4"/></g>
+  <g id="tree" fill="#3e664d" stroke="#729678" stroke-width=".4"><circle r="4"/><circle cx="3" cy="2" r="2"/><circle cx="-2" cy="4" r="1.6"/></g>
+  <g id="truck" fill="#78846a" stroke="#c3cdad" stroke-width=".5"><rect width="8" height="20"/><path d="M0 13H8M0 17H8M1 2L7 11M1 11 7 2"/></g>
+  <g id="cabin" stroke="#dbe5d7" fill="#46595a" stroke-width=".6"><rect width="24" height="24"/><path d="M8 0H0V24H8M16 0H24V24H16" stroke-width="1.7" fill="none"/></g>
+  <g id="spawn" fill="#81ddff"><circle r="1"/><circle cx="-5" cy="4" r="1"/><circle cx="5" cy="4" r="1"/><circle cy="8" r="1"/></g>
+  <path id="cover" d="M0 0H6V2H10V6H0Z" fill="#89785e" stroke="#c0ac8a" stroke-width=".4"/>
+</defs>
+<rect x="420" y="400" width="184" height="216" fill="#0c1a20"/>
+<rect x="432" y="424" width="160" height="176" fill="#354541" stroke="#8caa9a" stroke-width=".5"/>
+<rect x="440" y="432" width="144" height="160" fill="#1d3832" stroke="#677f71" stroke-width=".4"/>
+<path d="M460 576V456H564V576M460 544H564" stroke="#645f50" stroke-width="8" fill="none"/>
+<path d="M512 432V592" stroke="#676553" stroke-width="40"/>
+<path d="M512 432V592" stroke="#29353b" stroke-width="32"/>
+<path d="M497 432V592M527 432V592" stroke="#9faba4" stroke-width=".5"/>
+<path d="M512 470V592" stroke="#d0aa59" stroke-dasharray="6 6" stroke-width=".6"/>
+<rect x="432" y="424" width="160" height="176" fill="url(#grid)"/>
+<use href="#tree" x="445" y="470"/><use href="#tree" x="579" y="465"/><use href="#tree" x="446" y="510"/><use href="#tree" x="580" y="512"/>
+<use href="#tree" x="461" y="573"/><use href="#tree" x="562" y="577"/><use href="#tree" x="474" y="537"/><use href="#tree" x="543" y="537"/>
+<use href="#tower" x="488" y="456"/><use href="#tower" x="536" y="456"/>
+<use href="#cabin" x="462" y="480"/><use href="#cabin" x="538" y="480"/>
+<use href="#truck" x="496" y="518"/><use href="#truck" x="528" y="506"/>
+<use href="#cover" x="468" y="516"/><use href="#cover" x="548" y="520"/><use href="#cover" x="454" y="474"/><use href="#cover" x="565" y="498"/>
+<use href="#cover" x="476" y="560"/><use href="#cover" x="542" y="558"/><use href="#cover" x="480" y="442"/><use href="#cover" x="548" y="442"/>
+<use href="#cover" x="450" y="524"/><use href="#cover" x="570" y="524"/>
+<path d="M499 543h8M516 519h9M492 493h13M519 493h13M472 463h13M539 463h13M505 439h14" stroke="url(#stripes)" stroke-width="3"/>
+<use href="#spawn" x="512" y="572"/><use href="#spawn" x="450" y="550"/><use href="#spawn" x="574" y="550"/><use href="#spawn" x="448" y="442"/>
+<path d="M502 469H522" stroke="#ffbe62" stroke-width="1.5"/>
+<circle cx="512" cy="456" r="4" fill="#d5fa6b" fill-opacity=".3" stroke="#d5fa6b" stroke-width=".75"/>
+<g font-family="monospace" font-size="3.35" font-weight="bold" text-anchor="middle" fill="#edf0e6">
+  <text x="432" y="411" font-size="6.4" text-anchor="start">BLACKWOOD / A</text>
+  <text x="432" y="418" fill="#adc5bd" text-anchor="start">MILITARY CHECKPOINT    •    160 × 176</text>
+  <text x="588" y="417">N</text><path d="M588 405l-3 7 3-2 3 2Z" fill="#d5fa6b"/>
+  <text x="512" y="448" fill="#d5fa6b">EXTRACTION</text><text x="512" y="466">GATE</text>
+  <text x="474" y="491">FIELD</text><text x="474" y="496">SHELTER</text>
+  <text x="550" y="491">GUARD</text><text x="550" y="496">POST</text>
+  <text x="512" y="589">HIGHWAY</text><text x="460" y="586">WEST TRAIL</text><text x="564" y="586">EAST TRAIL</text>
+  <text x="432" y="609" fill="#81ddff" text-anchor="start">● TEAM STARTS</text><text x="495" y="609" fill="#ffbe62">▨ BARRIERS</text><text x="539" y="609">⊠ TOWERS</text>
+  <path d="M572 605v2h20v-2" stroke="#dbe5d7" fill="none" stroke-width=".5"/><text x="582" y="612">20 units</text>
+</g>
+</svg>

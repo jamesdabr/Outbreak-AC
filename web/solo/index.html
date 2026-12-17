@@ -9,13 +9,15 @@
 :root{color-scheme:dark;--lime:#d5fa6b;--muted:#b6bcb6;--line:#ffffff32;--ink:#101513}
 body{margin:0;background:#0b100f;color:#f1f3e9;font:16px/1.5 system-ui,sans-serif}
 [hidden]{display:none!important}
-button,input{font:inherit;cursor:pointer;accent-color:var(--lime)}
+button,input,select{font:inherit;cursor:pointer;accent-color:var(--lime)}
 button{background:none;color:inherit;border:none;padding:0}
 button:hover{color:var(--lime)}
 :focus-visible{outline:3px solid white;outline-offset:5px}
 #menu{min-height:100svh;display:flex;flex-direction:column;isolation:isolate;position:relative}
 #menu:before,#menu:after{content:"";position:absolute;inset:0;z-index:-1}
 #menu:before{background:url(desert.jpg) center 55%/cover;filter:grayscale(.55) sepia(.22) contrast(1.15)}
+#menu.checkpoint:before{background:#101f22 url(checkpoint.svg) 82% 45%/max(74vw,760px) auto no-repeat;filter:none}
+#plan{display:inline-block;color:var(--lime);font-size:14px;margin-bottom:12px}
 #menu:after{background:linear-gradient(90deg,#080e0efc 3%,#0b1314e8 32%,#0c161683 59%,#19201e22),linear-gradient(0deg,#090f10 0%,transparent 50%,#0c181a90)}
 header,footer,main{width:min(88%,1440px);margin:auto}
 header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:20px}
@@ -34,6 +36,8 @@ p{color:#d4d9d5;max-width:32em;font-size:clamp(16px,1.35vw,20px)}
 #start{display:flex;align-items:center;justify-content:space-between;background:var(--lime);color:var(--ink);width:min(100%,345px);padding:17px 24px;font-weight:850;font-size:18px;text-transform:uppercase;letter-spacing:.045em;margin-top:32px;clip-path:polygon(0 0,100% 0,100% 78%,96% 100%,0 100%)}
 #start:hover{background:white}
 #start span{font-size:26px;line-height:1}
+#walk{margin-top:16px;font-weight:650;border-bottom:1px solid var(--lime)}
+select{display:block;width:100%;padding:9px;background:#192325;color:white;border:1px solid var(--line);font-weight:600;margin:8px 0 14px}
 aside{align-self:flex-end;min-width:300px;background:#0c1315df;border-top:3px solid var(--lime);padding:22px 25px;backdrop-filter:blur(14px)}
 h2{font-size:30px;letter-spacing:-.03em;margin:4px 0 14px}
 aside .row{border-top:1px solid var(--line);padding:11px 0;font-size:14px}
@@ -57,7 +61,7 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #quit{position:absolute;right:2%;top:2%;background:#101819e8;padding:9px 14px}
 #roster{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#0a1012ed;display:grid;grid-template-columns:1fr 1fr;gap:1.6em 3em;padding:2em;font-size:clamp(10px,1.3vw,20px);pointer-events:none}
 #roster pre{margin:.35em 0 0;line-height:1.6;color:white}
-@media(max-width:1000px){main{flex-direction:column;align-items:start;padding:40px 0}aside{width:100%;min-width:0}footer{font-size:10px;gap:10px}#menu:after{background:#0a1214cc}h1{font-size:clamp(40px,12vw,75px)}}
+@media(max-width:1180px){main{flex-direction:column;align-items:start;padding:40px 0}aside{width:100%;min-width:0}footer{font-size:10px;gap:10px}#menu:after{background:#0a1214cc}h1{font-size:clamp(40px,12vw,75px)}}
 </style>
 <section id="menu">
 <header><div class="brand"><i></i>OUTBREAK</div><button id="settings">Settings &nbsp; ⚙</button></header>
@@ -65,15 +69,18 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 <div>
 <div class="tag">Solo play &nbsp; / &nbsp; 15 min</div>
 <h1>Solo<br>extraction</h1>
-<p>Join three CPU teammates in Desert Village. Gather supplies and reach the exit before time runs out.</p>
+<p>Join three CPU teammates. Gather supplies and reach the exit before time runs out.</p>
 <button id="start">Play solo <span>⟶</span></button>
+<button id="walk">Walk through the map without CPUs</button>
 </div>
 <aside>
 <small>01 &nbsp; / &nbsp; Match briefing</small>
-<h2>Desert Village</h2>
+<h2><label for="map">Choose map</label></h2>
+<select id="map"><option value="checkpoint">Blackwood · Checkpoint A</option><option value="desert">Desert Village</option></select>
+<a id="plan" href="checkpoint.svg" target="_blank" rel="noopener">View site plan ↗</a>
 <div class="row"><span>Teams</span><b>4 × 4</b></div>
 <div class="row"><span>Roster</span><b>You + 15 CPUs</b></div>
-<div class="row"><span>Exit revealed</span><b>10:00 left</b></div>
+<div class="row"><span>Extraction site</span><b id="destination">Highway gate</b></div>
 <div class="row"><span>Extraction opens</span><b>05:00 left</b></div>
 </aside>
 </main>
@@ -94,7 +101,7 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 <div style="color:#ff8b81">Red<pre></pre></div><div style="color:#84bfff">Blue<pre></pre></div>
 <div style="color:#a1ea90">Green<pre></pre></div><div style="color:#ffce65">Gold<pre></pre></div>
 </div>
-<div id="hint" role="status">Loading Desert Village…</div>
+<div id="hint" role="status">Loading map…</div>
 </div>
 <button id="quit">Back to menu</button>
 </section>
@@ -133,15 +140,27 @@ var Module = {
   canvas, onAbort: fail,
   onSolo(round, action, cpus, down, out, rows) {
     if(failed) return;
-    if(!ready && cpus === 15) { ready = true; capture(); }
+    if(!ready && (Module.walkthrough ? rows.some(row => row.includes("You")) : cpus === 15)) { ready = true; capture(); }
     squads.forEach((el,i) => { if(el.textContent !== rows[i]) el.textContent = rows[i]; });
     byId('clock').textContent = round;
     byId('action').textContent = action;
-    byId('bar').textContent = 'Red team  •  ' + cpus + ' CPUs  /  ' + down + ' down  /  ' + out + ' out';
+    byId('bar').textContent = Module.walkthrough ? 'Walkthrough  •  No CPUs' : 'Red team  •  ' + cpus + ' CPUs  /  ' + down + ' down  /  ' + out + ' out';
     byId('hud').hidden = byId('bar').hidden = !ready;
   }
 };
-byId('start').onclick = () => {
+const map = byId('map');
+map.onchange = () => {
+  byId('menu').classList.toggle('checkpoint', map.value === 'checkpoint');
+  byId('plan').hidden = map.value !== 'checkpoint';
+  byId('destination').textContent = map.value === 'checkpoint' ? 'Highway gate' : 'Revealed at 10:00';
+};
+map.onchange();
+byId('start').onclick = () => launch(false);
+byId('walk').onclick = () => launch(true);
+function launch(walkthrough) {
+  Module.checkpoint = map.value === 'checkpoint';
+  Module.walkthrough = walkthrough;
+  hint.textContent = 'Loading ' + map.selectedOptions[0].text + '…';
   byId('menu').hidden = true;
   byId('game').hidden = false;
   Module.sensitivity = +byId('sense').value;
