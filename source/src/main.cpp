@@ -1003,7 +1003,9 @@ static bool browserplaygesture(int, const EmscriptenMouseEvent *event, void *)
     if(!browserlockpending)
     {
         browserreleaseinput();
+#ifndef OUTBREAK_BROWSER_SOLO
         audiomgr.browserproofgesture(); // real backend/cue inside this valid user gesture
+#endif
         browserlockpending = true;
         // Never defer: a future unrelated input must not silently capture the pointer.
         browserpointerrequest(1, NULL, 0);
@@ -1643,6 +1645,12 @@ EM_JS(void, browserfoundationmetrics, (int frames, int rendered, int actor, doub
 });
 #endif
 
+#ifdef OUTBREAK_BROWSER_SOLO
+EM_JS(void, publishsolo, (const char *round, const char *action, int count, int down, int out, const char *a, const char *b, const char *c, const char *d), {
+    if (Module.onSolo) Module.onSolo(UTF8ToString(round), action ? UTF8ToString(action) : "", count, down, out, [a,b,c,d].map(ptr => UTF8ToString(ptr)));
+});
+#endif
+
 static void browserpublish(const char *error)
 {
     const vec position = player1 ? player1->o : vec(0, 0, 0);
@@ -1661,6 +1669,17 @@ static void browserpublish(const char *error)
 static void browserrendered()
 {
     ++browserrenderedframes; // called only after the actual game draw returns
+#ifdef OUTBREAK_BROWSER_SOLO
+    if((browserrenderedframes % 5) == 0 && player1 && m_fourteam)
+    {
+        extern int soloroster(string *, int &, int &);
+        string rows[OUTBREAK_TEAM_COUNT] = {};
+        int down = 0, out = 0;
+        int count = soloroster(rows, down, out);
+        publishsolo(outbreakroundhud(), outbreaklifehud(), count, down, out,
+                    rows[0], rows[1], rows[2], rows[3]);
+    }
+#endif
     if(!strcmp(browserphase, "loading") &&
        ob_browser_map::loaded_matches(getclientmap(),hdr.maprevision,maploaded)) browserphase = "running";
     browserpublish();
@@ -1899,9 +1918,12 @@ static int browsermain()
     if(SDL_Init(SDL_INIT_TIMER|SDL_INIT_VIDEO) < 0) fatal("Unable to initialize browser SDL");
     if(enet_initialize() < 0) fatal("Unable to initialize local protocol module");
     initclient();
-    gamemode = GMODE_DEATHMATCH; // no bot mode; retain local server spawn/protocol
     extern int nextmode;
-    nextmode = GMODE_DEATHMATCH;
+#ifdef OUTBREAK_BROWSER_SOLO
+    gamemode = nextmode = GMODE_OUTBREAKTEAMS;
+#else
+    gamemode = nextmode = GMODE_DEATHMATCH;
+#endif
 #if defined(__EMSCRIPTEN__) && defined(OUTBREAK_NETWORK_CLIENT) && !defined(STANDALONE)
     player1->clientnum = -1;
     player1->state = CS_SPECTATE;
@@ -1916,21 +1938,35 @@ static int browsermain()
     crosshairnames[CROSSHAIR_NUM] = gunnames[NUMGUNS] = "";
     // No host home, argument scripts, private auth, native configs or URI flow.
     if(!execfile("config/browser.cfg")) fatal("Cannot load original browser configuration");
+#ifdef OUTBREAK_BROWSER_SOLO
+    setfvar("sensitivity", clamp(EM_ASM_DOUBLE({ return Number(Module.sensitivity) || 3; }), 0.5, 10.0));
+    copystring(player1->name, "Player", MAXNAMELEN+1);
+#else
     setvar("audio", 1);
     setvar("soundvol", 96);
     setvar("musicvol", 0);
     audiomgr.browserproofpoll(); // uninitialized snapshot; no backend before gesture
+#endif
     setvar("hudgun", 0);
     setvar("autodownload", 0);
     setvar("autogetmap", 0);
     fullscreen = 0;
+#ifdef OUTBREAK_BROWSER_SOLO
+    scr_w = EM_ASM_INT({ return Module.highResolution ? 1280 : 960; });
+    scr_h = scr_w * 9 / 16;
+#else
     if(scr_w < 0) scr_w = 960;
     if(scr_h < 0) scr_h = 540;
+#endif
 #if defined(__EMSCRIPTEN__) && defined(OUTBREAK_NETWORK_CLIENT) && !defined(STANDALONE)
     conoutf("NETWORK_BROWSER original MD2 player/default CLA/RVSF skins and pistol/assault world-model profile; other weapon visuals and HUD gun omitted. Stock weapon audio is not bundled; proof audio waits for canvas gesture. Native join/spawn requires remote protocol; not MVP acceptance.");
     conoutf("NETWORK_BROWSER selected map %s revision %d; actual load and remote receipt/spawn required.", ob_browser_map::name(), ob_browser_map::revision());
 #else
+#ifdef OUTBREAK_BROWSER_SOLO
+    conoutf("Outbreak | Solo | ac_desert | 4 teams of 4");
+#else
     conoutf("OFFLINE_MAP omissions: no bots, HUD weapon/local character model preload, or gameplay sound mapping. Original audio proof waits for canvas gesture; not P1/MVP acceptance.");
+#endif
     initserver(false);
 #endif
     // startmap unconditionally resets this container. It is an inert lifecycle
@@ -1961,6 +1997,10 @@ static int browsermain()
     extern string clientmap;
     copystring(clientmap, ob_browser_map::name());
     int mapresult = load_world(clientmap);
+#ifdef OUTBREAK_BROWSER_SOLO
+    // Map ambience is optional in the keyboard-and-mouse solo profile.
+    if(mapresult == 8 * LWW_MISSINGMEDIA) mapresult = 0;
+#endif
     if(!ob_browser_map::startup_loaded(mapresult,getclientmap(),hdr.maprevision,maploaded))
         fatal("Original browser map failed validation/load (%d)", mapresult);
 #if defined(__EMSCRIPTEN__) && defined(OUTBREAK_NETWORK_CLIENT) && !defined(STANDALONE)

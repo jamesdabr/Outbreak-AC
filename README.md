@@ -1,3 +1,7 @@
+## Play Outbreak solo
+
+Run `./play-browser.sh` from the repository root and choose **Play solo** for a browser match with 15 CPUs. See the [macOS and Linux setup and controls](web/solo/README.md).
+
 ## What is AssaultCube?
 AssaultCube is a **FREE**, multiplayer, first-person shooter game, based on the
 [CUBE engine](http://cubeengine.com/cube.php).

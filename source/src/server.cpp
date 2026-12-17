@@ -472,6 +472,9 @@ void sendpacket(int n, int chan, ENetPacket *packet, int exclude, bool demopacke
         }
 
         case ST_LOCAL:
+#ifdef OUTBREAK_BROWSER_SOLO
+            if(n != 0) break; // CPU slots have no client packet consumer.
+#endif
             localservertoclient(chan, packet->data, (int)packet->dataLength, demopacket);
             break;
     }
@@ -815,6 +818,24 @@ void sendspawn(client *c)
     gs.respawn();
     gs.spawnstate(sg->smode);
     gs.lifesequence++;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(c->clientnum > 0 && m_fourteam)
+    {
+        playerent *d = newclient(c->clientnum);
+        copystring(d->name, c->name, MAXNAMELEN+1);
+        d->team = c->team;
+        d->respawn();
+        d->nextprimary = gs.primary;
+        d->spawnstate(sg->smode);
+        d->lifesequence = gs.lifesequence;
+        d->state = gs.state = CS_ALIVE;
+        findplayerstart(d, false, outbreakstart(c));
+        gs.o = d->o;
+        gs.o.z -= d->eyeheight;
+        gs.spawn = c->outbreakpositionmillis = sg->gamemillis;
+        return;
+    }
+#endif
     sendf(c->clientnum, 1, "ri7vv", SV_SPAWNSTATE, gs.lifesequence,
         gs.health, gs.armour,
         gs.primary, gs.gunselect, m_fourteam ? outbreakstart(c) : m_arena ? c->spawnindex : -1,
@@ -4774,6 +4795,30 @@ client &addclient()
     return *c;
 }
 
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "outbreaksolo.h"
+
+int soloroster(string *rows, int &down, int &out)
+{
+    int count = 0;
+    loopv(clients)
+    {
+        client &c = *clients[i];
+        if(!team_isactive(c.team)) continue;
+        if(i)
+        {
+            ++count;
+            if(c.life.bleedend) ++down;
+            if(c.life.eliminated) ++out;
+        }
+        const char *status = c.outbreakextracted ? "Extracted" : c.life.eliminated ? "Out" :
+                             c.life.bleedend ? "Down" : "Active";
+        concatformatstring(rows[team_base(c.team)], "%-9s %s\n", i ? c.name : "You", status);
+    }
+    return count;
+}
+#endif
+
 void checkintermission()
 {
     if(m_fourteam && sg->gamemillis < outbreak_round::DURATION_MS) { sg->forceintermission = false; return; }
@@ -4960,6 +5005,9 @@ void serverslice(uint timeout)   // main server update, called from cube main lo
     if(m_fourteam && sg->gamemillis >= outbreak_round::DURATION_MS) updateoutbreakround();
     if(sg->minremain > 0 && !sg->sispaused)
     {
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(m_fourteam && sg->gamemillis < outbreak_round::DURATION_MS) solo::update();
+#endif
         processevents();
         checkitemspawns(diff);
         bool ktfflagingame = false;

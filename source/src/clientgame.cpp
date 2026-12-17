@@ -958,6 +958,9 @@ void predictplayer(playerent *d, bool move)
 
 void moveotherplayers()
 {
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(m_fourteam) return; // CPU movement runs once in the embedded server slice.
+#endif
     loopv(players) if(players[i] && players[i]->type==ENT_PLAYER)
     {
         playerent *d = players[i];

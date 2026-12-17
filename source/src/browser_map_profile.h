@@ -15,7 +15,9 @@
 // No engine state is stored here and no runtime selector or fallback is exposed.
 namespace ob_browser_map {
 inline const char *name() {
-#if defined(OUTBREAK_SWAMP_CLIENT)
+#if defined(OUTBREAK_BROWSER_SOLO)
+    return "ac_desert";
+#elif defined(OUTBREAK_SWAMP_CLIENT)
     return "ac_swamp";
 #elif defined(OUTBREAK_BLACKWOOD_CLIENT)
     return "blackwood_greybox_v1";
@@ -24,7 +26,9 @@ inline const char *name() {
 #endif
 }
 inline int revision() {
-#if defined(OUTBREAK_SWAMP_CLIENT)
+#if defined(OUTBREAK_BROWSER_SOLO)
+    return 19;
+#elif defined(OUTBREAK_SWAMP_CLIENT)
     return 179;
 #elif defined(OUTBREAK_BLACKWOOD_CLIENT)
     return 1;
@@ -33,7 +37,9 @@ inline int revision() {
 #endif
 }
 inline const char *cgz_path() {
-#if defined(OUTBREAK_SWAMP_CLIENT)
+#if defined(OUTBREAK_BROWSER_SOLO)
+    return "packages/maps/official/ac_desert.cgz";
+#elif defined(OUTBREAK_SWAMP_CLIENT)
     return "packages/maps/official/ac_swamp.cgz";
 #elif defined(OUTBREAK_BLACKWOOD_CLIENT)
     return "packages/maps/blackwood_greybox_v1.cgz";
@@ -42,7 +48,9 @@ inline const char *cgz_path() {
 #endif
 }
 inline const char *cfg_path() {
-#if defined(OUTBREAK_SWAMP_CLIENT)
+#if defined(OUTBREAK_BROWSER_SOLO)
+    return 0;
+#elif defined(OUTBREAK_SWAMP_CLIENT)
     return 0; // Swamp executes its automatic embedded config, not an external CFG.
 #elif defined(OUTBREAK_BLACKWOOD_CLIENT)
     return "packages/maps/blackwood_greybox_v1.cfg";

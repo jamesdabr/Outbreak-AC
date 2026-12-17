@@ -1,0 +1,214 @@
+// Included only by the browser solo build's embedded mode 22 server.
+// Slot zero is the local browser. CPU slots share its map and physics, but have
+// their own server weapons, team membership, life timers and extraction state.
+namespace solo
+{
+    enum { NODES = 632, SLOTS = OUTBREAK_TEAM_COUNT * OUTBREAK_TEAM_CAPACITY };
+    static vec nodes[NODES];
+    static short hop[NODES][NODES];
+    static bool ready = false;
+
+    struct brain
+    {
+        int think, shot, goal, next, retarget, check, sequence;
+        vec previous;
+        brain() : think(0), shot(0), goal(-1), next(-1), retarget(0), check(0), sequence(-1), previous(0,0,0) {}
+    };
+    static brain minds[SLOTS];
+
+    static void load()
+    {
+        stream *file = openfile("desert.routes", "rb");
+        if(!file || file->read(nodes, sizeof(nodes)) != sizeof(nodes) ||
+           file->read(hop, sizeof(hop)) != sizeof(hop)) fatal("Cannot read Desert routes");
+        delete file;
+        ready = true;
+    }
+
+    static int nearest(const vec &foot)
+    {
+        vec center(foot);
+        center.z += 2;
+        float best = 1e10f;
+        int choice = 0;
+        loopi(NODES)
+        {
+            float distance = center.squareddist(nodes[i]);
+            if(distance < best) { best = distance; choice = i; }
+        }
+        return choice;
+    }
+
+    static bool visible(const vec &from, const vec &to)
+    {
+        vec end(to);
+        intersectgeometry(from, end);
+        return end.dist(to) < .15f;
+    }
+
+    static void fire(client &c, playerent &d, client &enemy, int now)
+    {
+        brain &b = minds[c.clientnum];
+        if(now < b.shot) return;
+        if(!c.state.mag[GUN_ASSAULT])
+        {
+            if(c.state.ammo[GUN_ASSAULT] > 0)
+            {
+                reloadevent &r = c.addevent().reload;
+                r.type = GE_RELOAD; r.gun = GUN_ASSAULT; r.millis = now;
+                b.shot = now + reloadtime(GUN_ASSAULT);
+            }
+            return;
+        }
+        playerent *target = getclient(enemy.clientnum);
+        vec end(target->o);
+        end.z -= 0.6f;
+        float distance = d.o.dist(end);
+        bool hit = rnd(100) < clamp(53 - int(distance), 12, 45);
+        if(!hit) { end.x += rnd(2) ? 2 : -2; end.z += 1; }
+        shotevent &e = c.addevent().shot;
+        e.type = GE_SHOT; e.millis = e.id = now; e.gun = GUN_ASSAULT;
+        loopi(3) { e.from[i] = d.o[i]; e.to[i] = end[i]; }
+        if(hit)
+        {
+            hitevent &h = c.addevent().hit;
+            h.type = GE_HIT; h.target = enemy.clientnum;
+            h.lifesequence = enemy.state.lifesequence; h.info = 0;
+            vec dir = vec(end).sub(d.o).div(max(distance, .01f));
+            loopi(3) h.dir[i] = dir[i];
+        }
+        b.shot = now + 320 + rnd(360);
+    }
+
+    static void think(client &c, playerent &d, brain &b, int now)
+    {
+        b.think = now + 130 + rnd(65);
+        client *frienddown = NULL, *enemy = NULL;
+        float rescue = 36, danger = 49;
+        loopv(clients)
+        {
+            client *other = clients[i];
+            if(&c == other || !outbreakfreshposition(other)) continue;
+            float distance = c.state.o.dist(other->state.o);
+            if(other->team == c.team)
+            {
+                if(other->life.bleedend && distance < rescue && (other->life.helper < 0 || other->life.helper == c.clientnum))
+                { frienddown = other; rescue = distance; }
+            }
+            else if(!other->life.locked() && distance < danger && visible(d.o, getclient(i)->o))
+            { enemy = other; danger = distance; }
+        }
+        d.move = d.strafe = 0;
+        if(frienddown && canassist(c, *frienddown) && visible(d.o, getclient(frienddown->clientnum)->o))
+        {
+            c.life.intent = frienddown->clientnum;
+            return;
+        }
+        stopassisting(c);
+        const bool run = now >= outbreak_round::PHASE_MS;
+        const bool exit = outbreak_round::exit_open(now);
+        if(enemy && !frienddown && (!run || danger < 18) && (!exit || danger < 8))
+        {
+            vec delta = vec(getclient(enemy->clientnum)->o).sub(d.o);
+            d.yaw = atan2f(delta.y, delta.x)/RAD + 90;
+            d.pitch = atan2f(delta.z, sqrtf(delta.sqrxy()))/RAD;
+            fire(c, d, *enemy, now);
+            if(danger > 15) d.move = 1;
+            else d.strafe = (now/1300 + c.clientnum)%2 ? 1 : -1;
+            return;
+        }
+        // Patrol during Gather. Prefer a nearby rescue, then converge on the
+        // revealed exit. Do not route toward the secret site before reveal.
+        int here = nearest(c.state.o);
+        vec goal;
+        if(frienddown || run)
+        {
+            goal = frienddown ? frienddown->state.o : sg->outbreakexit;
+            b.goal = nearest(goal);
+            b.retarget = 0;
+        }
+        else
+        {
+            if(now >= b.retarget || b.goal == here)
+            {
+                b.goal = rnd(NODES);
+                b.retarget = now + 12000;
+            }
+            goal = nodes[b.goal]; goal.z -= 2;
+        }
+        b.next = hop[here][b.goal];
+        vec direct = vec(goal); direct.z += d.eyeheight;
+        bool close = d.o.dist(direct) < 11 && visible(d.o, direct);
+        vec aim = close || b.next < 0 || here == b.goal ? direct : nodes[b.next];
+        vec delta = vec(aim).sub(d.o);
+        d.yaw = atan2f(delta.y, delta.x)/RAD + 90;
+        d.pitch = 0;
+        d.move = delta.sqrxy() > 1 ? 1 : 0;
+        if(now >= b.check)
+        {
+            if(d.move && d.o.dist(b.previous) < 1.5f)
+            {
+                d.jumpnext = true;
+                d.strafe = rnd(2) ? -1 : 1;
+                b.retarget = 0;
+            }
+            b.check = now + 750;
+            b.previous = d.o;
+        }
+    }
+
+    static void update()
+    {
+        if(!clients.length() || !clients[0]->isauthed || !clients[0]->isonrightmap ||
+           !team_isactive(clients[0]->team)) return;
+        if(!ready) load();
+        const int now = sg->gamemillis;
+        while(clients.length() < SLOTS)
+        {
+            client &cpu = addclient();
+            cpu.type = ST_LOCAL;
+            cpu.isauthed = cpu.haswelcome = true;
+            formatstring(cpu.name)("CPU %02d", cpu.clientnum);
+            copystring(cpu.hostname, "browser-cpu");
+            if(!updateclientteam(cpu.clientnum, TEAM_ANYACTIVE, FTR_INFO)) fatal("CPU team allocation failed");
+        }
+        for(int i = 1; i < SLOTS; ++i)
+        {
+            client &c = *clients[i];
+            brain &b = minds[i];
+            if(!c.isonrightmap)
+            {
+                c.isonrightmap = true;
+                b = brain();
+                sendspawn(&c);
+            }
+            if(c.state.state != CS_ALIVE || c.life.eliminated || c.outbreakextracted) continue;
+            playerent &d = *getclient(i);
+            if(b.sequence != d.lifesequence)
+            {
+                b = brain(); b.sequence = d.lifesequence;
+                b.shot = now + 2500; b.think = now + rnd(500);
+            }
+            d.lastupdate = totalmillis;
+            d.combat.downed = c.life.bleedend != 0;
+            updatecrouch(&d, d.combat.downed);
+            const bool decision = now >= b.think;
+            if(d.combat.downed) { d.move = d.strafe = 0; d.jumpnext = false; }
+            else if(decision) think(c, d, b, now);
+            moveplayer(&d, 4, true);
+            c.state.o = d.o;
+            c.state.o.z -= d.eyeheight;
+            c.outbreakpositionmillis = now;
+            if(!d.combat.downed && decision)
+            {
+                loopvj(sg->sents)
+                {
+                    server_entity &item = sg->sents[j];
+                    if(!item.spawned || !ents.inrange(j) || !c.state.canpickup(item.type)) continue;
+                    vec location(item.x, item.y, ents[j].z);
+                    if(c.state.o.dist(location) < 3) serverpickup(j, i);
+                }
+            }
+        }
+    }
+}

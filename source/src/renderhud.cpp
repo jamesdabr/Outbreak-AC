@@ -951,6 +951,7 @@ void gl_drawhud(int w, int h, int curfps, int nquads, int curvert, bool underwat
         if(dimeditinfopanel > 255) dimeditinfopanel = 255;
     }
 
+#ifndef OUTBREAK_BROWSER_SOLO
     if(m_fourteam)
     {
         int counts[OUTBREAK_TEAM_COUNT] = {0};
@@ -962,6 +963,7 @@ void gl_drawhud(int w, int h, int curfps, int nquads, int curvert, bool underwat
 
     if(const char *roundhud = outbreakroundhud()) draw_text(roundhud, 40, 100 + 2*FONTH);
     if(const char *lifehud = outbreaklifehud()) draw_text(lifehud, 40, 100 + 3*FONTH);
+#endif
 
     if(const char *testhud = extractiontesthud())
         draw_text(testhud, VIRTW - text_width(testhud)/2, 100);

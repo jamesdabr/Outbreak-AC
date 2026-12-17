@@ -555,11 +555,13 @@ struct vertmodel : model
                 return;
             }
 
-#if defined(__EMSCRIPTEN__) && defined(OUTBREAK_NETWORK_CLIENT) && !defined(STANDALONE)
+#if defined(__EMSCRIPTEN__) && (defined(OUTBREAK_NETWORK_CLIENT) || defined(OUTBREAK_BROWSER_SOLO)) && !defined(STANDALONE)
             // Legacy GL's indexed path restrides planar attributes by index count,
             // not the vertex range. Submit the original triangles without that path.
+#ifndef OUTBREAK_BROWSER_SOLO
             GLfloat color[4];
             glGetFloatv(GL_CURRENT_COLOR, color);
+#endif
             glDisableClientState(GL_VERTEX_ARRAY);
             glDisableClientState(GL_TEXTURE_COORD_ARRAY);
             glDisableClientState(GL_COLOR_ARRAY);
@@ -578,7 +580,12 @@ struct vertmodel : model
                 glVertex3fv(buf[index].v);
             }
             glEnd();
+#ifdef OUTBREAK_BROWSER_SOLO
+            // WebGL cannot query GL_CURRENT_COLOR. Only lit meshes change it.
+            if(vlight) glColor4f(1, 1, 1, 1);
+#else
             glColor4f(color[0], color[1], color[2], color[3]);
+#endif
             xtraverts += 3*numtris;
             return;
 #endif

@@ -1,0 +1,47 @@
+"""Serve only the local solo page, its game bundle and the Desert preview."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import shutil
+import sys
+import webbrowser
+
+HERE = Path(__file__).resolve().parent
+bundle = Path(sys.argv[1])
+routes = {
+    '/': (HERE / 'index.html', 'text/html; charset=utf-8'),
+    '/desert.jpg': (HERE.parents[1] / 'packages/maps/official/preview/ac_desert.jpg', 'image/jpeg'),
+    '/game.js': (bundle / 'game.js', 'application/javascript'),
+    '/game.wasm': (bundle / 'game.wasm', 'application/wasm'),
+    '/game.data': (bundle / 'game.data', 'application/octet-stream'),
+}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.headers.get('Host') != address or self.path not in routes:
+            return self.send_error(404)
+        file, mime = routes[self.path]
+        with file.open('rb') as src:
+            self.send_response(200)
+            self.send_header('Content-Type', mime)
+            self.send_header('Content-Length', str(file.stat().st_size))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.end_headers()
+            try:
+                shutil.copyfileobj(src, self.wfile)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+
+with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+    address = '127.0.0.1:' + str(server.server_port)
+    url = 'http://' + address + '/'
+    print('Outbreak Solo  ' + url + '   (Ctrl+C to stop)', flush=True)
+    if '--no-open' not in sys.argv:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass

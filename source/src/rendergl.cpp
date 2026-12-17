@@ -521,11 +521,22 @@ void recomputecamera()
         chasecam.radius = chasecam.eyeheight = chasecam.maxeyeheight = chasecam.aboveeye = 0.2f;
         chasecam.maxspeed = 16.0f;
         const float yaw = RAD*(player1->yaw-90), pitch = RAD*player1->pitch;
+#ifdef OUTBREAK_BROWSER_SOLO
+        // A camera isn't a falling player. Sweep a shoulder boom against the map
+        // instead of applying half a second of gravity on every browser frame.
+        const vec boom(-7*cosf(yaw)*cosf(pitch) - 1.6f*sinf(yaw),
+                       -7*sinf(yaw)*cosf(pitch) + 1.6f*cosf(yaw), 1.1f - 7*sinf(pitch));
+        vec end = vec(player1->o).add(boom);
+        intersectgeometry(player1->o, end);
+        float fraction = max(0.0f, (end.dist(player1->o) - .35f)/boom.magnitude());
+        chasecam.o = vec(boom).mul(fraction).add(player1->o);
+#else
         chasecam.vel.x = -cosf(yaw)*cosf(pitch)*player1->radius;
         chasecam.vel.y = -sinf(yaw)*cosf(pitch)*player1->radius;
         chasecam.vel.z = -sinf(pitch)*player1->radius + 0.25f;
         // Existing chase-camera physics stops at geometry; only the camera moves backward.
         loopi(10) moveplayer(&chasecam, 20, true, 50);
+#endif
         chasecam.vel = vec(0, 0, 0);
         camera1 = &chasecam; // ENT_CAMERA also suppresses drawhudgun's first-person model.
         return;
