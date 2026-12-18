@@ -1,6 +1,7 @@
 """Serve only the local solo page, its game bundle and the Desert preview."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import errno
 import shutil
 import sys
 import webbrowser
@@ -12,6 +13,7 @@ routes = {
     '/blackwood.svg': (bundle / 'blackwood.svg', 'image/svg+xml'),
     '/checkpoint.svg': (HERE / 'checkpoint.svg', 'image/svg+xml'),
     '/desert.jpg': (HERE.parents[1] / 'packages/maps/official/preview/ac_desert.jpg', 'image/jpeg'),
+    '/field.js': (HERE / 'field.js', 'application/javascript'),
     '/director.js': (HERE / 'director.js', 'application/javascript'),
     '/game.js': (bundle / 'game.js', 'application/javascript'),
     '/game.wasm': (bundle / 'game.wasm', 'application/wasm'),
@@ -38,7 +40,15 @@ class Handler(BaseHTTPRequestHandler):
                 pass
 
 
-with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+# Browser history is scoped to the origin, including its port.
+try:
+    server = ThreadingHTTPServer(('127.0.0.1', 54614), Handler)
+except OSError as error:
+    if error.errno != errno.EADDRINUSE:
+        raise
+    print('Port 54614 is busy. This session has separate Director history.')
+    server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+with server:
     address = '127.0.0.1:' + str(server.server_port)
     url = 'http://' + address + '/'
     print('Outbreak Solo  ' + url + '   (Ctrl+C to stop)', flush=True)

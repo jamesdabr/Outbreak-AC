@@ -1058,6 +1058,17 @@ void updateoutbreakround()
             c->events.setsize(0);
             c->position.setsize(0);
             forcedeath(c); // Leaves active play, while the round/roster and extracted outcome remain.
+#ifdef OUTBREAK_BROWSER_SOLO
+            if(solo_director::enabled())
+            {
+                // Resolve a single winner in server processing order. Enter the
+                // normal results path immediately, retaining the true log time.
+                EM_ASM({ Module.extractionTime = $0; }, sg->gamemillis);
+                sg->gamemillis = outbreak_round::DURATION_MS;
+                updateoutbreakround();
+                return;
+            }
+#endif
             sendservmsg("Extracted. Wait for the round results.", i);
             changed = true;
         }
@@ -4892,24 +4903,29 @@ client &addclient()
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "outbreaksolo.h"
 
-int soloroster(string *rows)
+int soloroster(int &ours, int &alive)
 {
     int count = 0, squad = 0;
+    ours = alive = 0;
     loopv(clients)
     {
         client &c = *clients[i];
         if(!team_isactive(c.team)) continue;
         if(i) ++count;
+        // Bleeding survivors still count. An enemy down must not change Tab.
+        if(!c.life.eliminated && !c.outbreakextracted && c.state.state == CS_ALIVE)
+        {
+            ++alive;
+            if(c.team == clients[0]->team) ++ours;
+        }
+        if(!i || c.team != clients[0]->team) continue;
         const char *status = c.outbreakextracted ? "Extracted" : c.life.eliminated ? "Out" :
                              c.life.bleedend ? "Down" : "Active";
-        if(i && c.team == clients[0]->team)
-        {
-            EM_ASM({
-                if(Module.onSquad) Module.onSquad($0, UTF8ToString($1), $2, UTF8ToString($3));
-            }, squad, c.name, c.state.health, status);
-            ++squad;
-        }
-        concatformatstring(rows[team_base(c.team)], "%-9s %s\n", i ? c.name : "You", status);
+        bool located = outbreakfreshposition(&c) && !c.life.eliminated && !c.outbreakextracted;
+        EM_ASM({
+            if(Module.onSquad) Module.onSquad($0, UTF8ToString($1), $2, UTF8ToString($3), $4 ? [$5,$6] : null);
+        }, squad, c.name, c.state.health, status, int(located), c.state.o.x, c.state.o.y);
+        ++squad;
     }
     return count;
 }
@@ -5085,6 +5101,10 @@ void serverslice(uint timeout)   // main server update, called from cube main lo
     int nextmillis = isdedicated ? (int)enet_time_get() : lastmillis;
 #endif
     int diff = nextmillis - servmillis;
+#ifdef OUTBREAK_BROWSER_SOLO
+    // Stay on the result screen until the player returns to the menu.
+    if(solo_director::enabled() && sg->outbreaklastphase == outbreak_round::RESULTS) return;
+#endif
     if(m_fourteam || !sg->sispaused) sg->gamemillis += diff;
     servmillis = nextmillis;
     entropy_add_byte(diff);

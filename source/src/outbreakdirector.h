@@ -4,6 +4,7 @@
 // Only the embedded Blackwood server owns the infected pool.
 namespace solo
 {
+    void hearshot(const client &shooter);
     void resetinfected();
     void directinfected();
     bool hitinfected(client &c, shotevent &shot);
@@ -20,9 +21,11 @@ namespace solo_director
     static void activity(const client &c, bool down)
     {
         if(!enabled() || !outbreakfreshposition(&c)) return;
+        if(!down) solo::hearshot(c);
         EM_ASM({
             if(Module.director) Module.director.activity($0, $1, $2, $3);
-        }, sg->gamemillis, c.state.o.x, c.state.o.y, int(down));
+            if(!$3 && $4 && Module.onGunfire) Module.onGunfire($0, $1, $2, $5);
+        }, sg->gamemillis, c.state.o.x, c.state.o.y, int(down), int(c.team != clients[0]->team), c.clientnum);
     }
 
     static void publish(int phase)
@@ -31,7 +34,7 @@ namespace solo_director
         const bool revealed = phase != outbreak_round::GATHER && sg->outbreakexitset;
         const vec exit = revealed ? sg->outbreakexit : vec(0,0,0);
         EM_ASM({
-            if(Module.director) Module.director.begin($0, $1, $2 ? [$3,$4,$5] : null);
+            if(Module.director) Module.director.begin(Module.extractionTime ?? $0, $1, $2 ? [$3,$4,$5] : null);
         }, outbreak_round::elapsed(sg->gamemillis), phase, int(revealed), exit.x, exit.y, exit.z);
         loopv(clients)
         {

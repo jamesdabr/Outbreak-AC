@@ -1,5 +1,5 @@
 // Included in namespace solo after the Blackwood navigation helpers.
-enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, WALKER_CAP = 12, POOL = WALKER_CAP+1 };
+enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, WALKER_CAP = 32, POOL = WALKER_CAP+1 };
 struct infected : farmhand_actor
 {
     int hp = 0, kind = WALKER, variant = 0, focus = -1;
@@ -20,6 +20,7 @@ static int laststep, nextscan;
 
 void resetinfected()
 {
+    loopi(SLOTS) minds[i].hearduntil = 0;
     loopi(POOL) zombie(i).hp = zombie(i).removeAt = 0;
     apexused = false;
     nextscan = laststep = 0;
@@ -111,22 +112,24 @@ void directinfected()
     {
         nextscan = now + 3000;
         int offered[9] = {};
+        // Rotate the first anchor instead of always using the human.
         loopv(clients)
         {
-            if(!available(clients[i])) continue;
-            const vec &foot = clients[i]->state.o;
+            int owner = (i + now/3000) % clients.length();
+            if(!available(clients[owner])) continue;
+            const vec &foot = clients[owner]->state.o;
             int sector = int(foot.x*3/1024) + 3*int(foot.y*3/1024);
-            if(sector < 0 || sector >= 9 || offered[sector] >= 6) continue;
+            if(sector < 0 || sector >= 9 || offered[sector] >= 12) continue;
             int start = (now/1000*137 + i*739) % nodecount;
             int tested = 0;
-            for(int j = 0; j < nodecount && tested < 40 && offered[sector] < 6; ++j)
+            for(int j = 0; j < nodecount && tested < 64 && offered[sector] < 12; ++j)
             {
                 int node = (start + j*97) % nodecount;
                 const vec &p = nodes[node];
                 if(p.squareddist(foot) > 90*90 || int(p.x*3/1024)+3*int(p.y*3/1024) != sector) continue;
                 ++tested;
-                if(!safesite(node, i, 6)) continue;
-                EM_ASM({ Module.director.site($0,$1,$2,$3); }, node, p.x, p.y, i);
+                if(!safesite(node, owner, 6)) continue;
+                EM_ASM({ Module.director.site($0,$1,$2,$3); }, node, p.x, p.y, owner);
                 ++offered[sector];
             }
         }

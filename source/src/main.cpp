@@ -1650,10 +1650,10 @@ EM_JS(void, browserfoundationmetrics, (int frames, int rendered, int actor, doub
 
 #ifdef OUTBREAK_BROWSER_SOLO
 namespace ob_browser_map { bool checkpoint, walkthrough; int walksite; }
-EM_JS(void, publishsolo, (const char *round, const char *action, int count, const char *a, const char *b, const char *c, const char *d,
+EM_JS(void, publishsolo, (const char *round, const char *action, int count, int ours, int total, float x, float y, float yaw, int time,
                           int health, int armour, const char *weapon, int magazine, int reserve, int alive, int slots, int equipped, int first, int second), {
     if (Module.onSolo) Module.onSolo(UTF8ToString(round), action ? UTF8ToString(action) : "", count,
-        [a,b,c,d].map(ptr => UTF8ToString(ptr)), health, armour, UTF8ToString(weapon), magazine, reserve, alive, slots, equipped, first, second);
+        ours, total, x, y, yaw, time, health, armour, UTF8ToString(weapon), magazine, reserve, alive, slots, equipped, first, second);
 });
 #endif
 
@@ -1682,9 +1682,9 @@ static void browserrendered()
         solowaypoint();
         if(sololoot::enabled() || (browserrenderedframes % 5) == 0)
         {
-            extern int soloroster(string *);
-            string rows[OUTBREAK_TEAM_COUNT] = {};
-            int count = soloroster(rows);
+            extern int soloroster(int &, int &);
+            int ours, total;
+            int count = soloroster(ours, total);
             int gun = player1->weaponsel ? player1->weaponsel->type : GUN_KNIFE;
             int mag = player1->mag[gun], reserve = player1->ammo[gun];
             int slots = 0, equipped = 0;
@@ -1703,7 +1703,7 @@ static void browserrendered()
                 }
                 if(!action) action = sololoot::prompt();
             }
-            publishsolo(outbreakroundhud(), action, count, rows[0], rows[1], rows[2], rows[3],
+            publishsolo(outbreakroundhud(), action, count, ours, total, player1->o.x, player1->o.y, player1->yaw, sololoot::now(),
                         player1->health, player1->armour, guns[gun].title,
                         gun == GUN_KNIFE ? -1 : mag, reserve, player1->state == CS_ALIVE, slots, equipped,
                         sololoot::kits[0].type(0) == GUN_ASSAULT, sololoot::kits[0].type(1) == GUN_ASSAULT);

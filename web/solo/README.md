@@ -6,12 +6,20 @@ The first launch needs internet access and can take several minutes. The script 
 
 1. Select **Blackwood · Three exits** or **Desert Village**. Use **Settings** to adjust sensitivity or lower the resolution.
 2. Choose **Play solo**. The round starts when the map loads. Click inside the game to capture your mouse.
-3. Hold **Tab** to see all four squads. You play on Red with three CPU teammates against twelve CPU opponents.
+3. Hold **Tab** to see squad alive | total alive (initially **4 | 16**). Downed players still count until they bleed out. You play on Red with three CPU teammates against twelve CPU opponents.
 4. Press **Esc** to release the mouse. **Back to menu** discards the match. Press **Ctrl+C** in Terminal to stop the launcher.
 
 Move with **WASD**, aim with the mouse, fire with left click, reload with **R**, jump with **Space**, and crouch with **C**. Hold **F** near a downed teammate for five seconds to revive them.
 
-Each phase lasts five minutes. Gather supplies, follow the exit direction when the clock reaches 10:00, then enter the extraction area after it opens at 05:00. Only players who extract win. If nobody extracts, everyone loses.
+Each phase lasts five minutes. Gather supplies, follow the exit direction when the clock reaches 10:00, then enter the extraction area after it opens at 05:00. In Blackwood Solo, the first survivor to extract wins immediately. If nobody extracts, everyone loses.
+
+## Blackwood map and match review
+
+The north-up minimap shows your current district and heading. Green dots mark nearby teammates. A white dot with an orange rim means a teammate is down. The squad list shows compass directions and distances in map units. Hold **M** for the full map. Orange rings show the last place an opponent fired for four seconds. A silent opponent leaves no marker. Armed CPUs within 120 units can investigate a rival shot during Gather when free to patrol. They remember the firing position for four seconds and still need line of sight to shoot.
+
+Open **Settings → Director logs** from the menu, choose a round and press **Copy log**. Each entry records the population before orders, activity by district, decisions, reasons, proposed actions and accepted counts. The browser keeps up to five rounds locally, including interrupted matches. A crash can lose the last few seconds. Use the same browser profile and launcher address. The launcher prefers port 54614. If it is busy, the temporary address has separate history.
+
+The Director aims for four roaming Walkers in each occupied district. Six shots in 15 seconds can bring more. A horde can gather after 45 seconds and again 75 seconds after a successful wave. Hordes aim for 12 nearby Walkers and share the global population limit. Safe spawn sites, recovery time, downs and revives can delay or reduce a wave. During Gather, CPU followers seek supplies and patrol near a standing squad leader. Combat and rescues take priority.
 
 ## Blackwood survival round
 
@@ -106,7 +114,7 @@ Start a normal **Blackwood** solo round with `./play-browser.sh`. In the browser
 
 - `state` includes time in milliseconds, phase, revealed exit or null, team and life records, and a 3 × 3 regional summary. Positions are server foot coordinates. Missing or stale positions are null. Shots and downs cover the previous 15 seconds. Reloads do not count.
 - `world` describes the population used for this evaluation. Its actor list is captured before each decision. The embedded server checks distance, visibility, collision, route and population before committing a spawn.
-- `decisions` records recommendations and reasons by region. Check `accepted` for orders the engine actually executed. The 12 Walker and one Predator caps apply across all regions, including pending allocations. The Apex uses the Predator slot and can appear at most once per round. These are provisional policy limits, not measured browser capacity.
+- `decisions` records recommendations and reasons by region. Check `accepted` for orders the engine actually executed. The 32 Walker and one Predator caps apply across all regions, including pending allocations. The Apex uses the Predator slot and can appear at most once per round. These are provisional policy limits, not measured browser capacity.
 
 Run the generated scenarios from the repository root with Node.js. No package installation is needed.
 

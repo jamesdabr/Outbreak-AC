@@ -60,12 +60,12 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
   letter-spacing:.035em;text-shadow:0 1px 2px #090d08,0 0 3px #090d08;--signal:#d9e9ae}
 #hud>div{position:absolute}
 #squad{top:3%;left:2.4%;color:var(--signal)}
-#squad>div{display:grid;grid-template-columns:8ch 7.5em;align-items:center;gap:.6em}
+#squad>div{display:grid;grid-template-columns:8ch 7.5em auto;align-items:center;gap:.6em}
 #squad span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #hud i{display:block;width:10em;height:2px;background:#eeeedc50;box-shadow:0 1px 2px #000a}
 #hud i:before{content:"";display:block;width:var(--fill,0%);height:100%;background:currentColor}
 #squad i{width:100%;height:.48em;mask:repeating-linear-gradient(90deg,#000 0 2px,transparent 2px 10%)}
-#squad small{font:inherit;text-transform:uppercase}
+#squad small{grid-column:3;font:inherit;text-transform:uppercase}
 #squad small:empty{display:none}
 #clock{right:2.4%;top:3%;text-align:right;text-transform:uppercase;color:var(--signal)}
 #action,#bar{left:50%;transform:translateX(-50%);text-align:center;width:90%}
@@ -97,8 +97,20 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #quit{position:absolute;left:50%;transform:translateX(-50%);top:2%;background:#101819e8;padding:9px 14px}
 #world{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:94%;aspect-ratio:1;background:center/contain no-repeat url(blackwood.svg);box-shadow:0 5px 40px #000a;pointer-events:none}
 #marker{position:absolute;transform:translate(-50%,-50%);width:2.6%;aspect-ratio:1;border-radius:50%;background:#ff694f;border:2px solid white;box-shadow:0 0 0 3px #25140f}
-#roster{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#0a1012ed;display:grid;grid-template-columns:1fr 1fr;gap:1.6em 3em;padding:2em;font-size:clamp(10px,1.3vw,20px);pointer-events:none}
-#roster pre{margin:.35em 0 0;line-height:1.6;color:white}
+#roster{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);background:#0a1012e0;text-align:center;padding:1em 2em;pointer-events:none;font:1.2cqw monospace;text-transform:uppercase}
+#counts{display:block;font-size:3em;color:var(--lime)}
+#field{right:2.4%;top:10%;width:15cqw;text-align:right;font-size:.85em;text-transform:uppercase}
+#radar{position:relative;overflow:hidden;aspect-ratio:1;background:#111b19dc;border:1px solid #bcc89b88}
+#terrain{position:absolute;width:426.6667%;top:50%;left:50%;opacity:.76}
+#radar #heading{position:absolute;left:calc(50% - .45em);top:calc(50% - .55em);width:.9em;height:1.1em;background:white;clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%);z-index:1}
+#radar:after{content:'N';position:absolute;left:48%;top:0}
+.pip{position:absolute;transform:translate(-50%,-50%);width:.65em;aspect-ratio:1;border-radius:50%;background:#c9ff81;box-shadow:0 0 0 1px #101a13}
+.pip.down{background:white;outline:2px solid #da643b}
+.pip.shot{background:#ff683d;outline:1px solid #ff744e;outline-offset:3px}
+#history{width:min(760px,90vw)}
+#history select,#log{display:block;background:#0b1213;color:#e0e8d6;width:100%;margin:1em 0;padding:.7em;border:1px solid var(--line)}
+#log{height:46vh;font:13px/1.5 monospace}
+dialog button+button{margin-left:2em}
 @media(max-width:1180px){main{flex-direction:column;align-items:start;padding:40px 0}aside{width:100%;min-width:0}footer{font-size:10px;gap:10px}#menu:after{background:#0a1214cc}h1{font-size:clamp(40px,12vw,75px)}}
 </style>
 <section id="menu">
@@ -153,20 +165,27 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 <div class="row"><span>Extraction opens</span><b>05:00 left</b></div>
 </aside>
 </main>
-<footer><span><kbd>WASD</kbd>Move</span><span><kbd>Mouse 1</kbd>Fire</span><span><kbd>E</kbd>Take / hold to swap</span><span><kbd>G</kbd>Drop</span><span><kbd>1 / 2</kbd>Firearms</span><span><kbd>3</kbd>Knife</span><span><kbd>Wheel</kbd>Switch</span><span><kbd>R</kbd>Reload</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>M</kbd>Map</span><span><kbd>Tab</kbd>Roster</span><span><kbd>Esc</kbd>Release mouse</span></footer>
+<footer><span><kbd>WASD</kbd>Move</span><span><kbd>Mouse 1</kbd>Fire</span><span><kbd>E</kbd>Take / hold to swap</span><span><kbd>G</kbd>Drop</span><span><kbd>1 / 2</kbd>Firearms</span><span><kbd>3</kbd>Knife</span><span><kbd>Wheel</kbd>Switch</span><span><kbd>R</kbd>Reload</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>M</kbd>Map</span><span><kbd>Tab</kbd>Alive</span><span><kbd>Esc</kbd>Release mouse</span></footer>
 </section>
 <dialog id="options">
 <form method="dialog"><div class="tag">Solo play</div><h2>Settings</h2>
 <label>Mouse sensitivity <output id="value">3</output><input type="range" id="sense" min="0.5" max="10" value="3" step="0.5"></label>
 <label><input type="checkbox" id="high" checked> High resolution (1280 × 720)</label>
 <label><input type="checkbox" id="cues" checked> Predator encounter sounds</label>
-<button>Done</button></form>
+<button type="button" id="logs">Director logs</button><button>Done</button></form>
+</dialog>
+<dialog id="history"><form method="dialog"><div class="tag">Director logs · last five local rounds</div>
+<select id="rounds" aria-label="Round"></select><textarea id="log" aria-label="Director decisions" readonly></textarea>
+<button type="button" id="copyLog">Copy log</button><button>Done</button></form>
+</dialog>
+<dialog id="results" closedby="none"><div class="tag">Round over</div><h2 id="result"></h2><p id="outcome"></p><button id="return">Back to menu</button>
 </dialog>
 <section id="game" hidden>
 <div id="stage">
 <canvas id="canvas" width="960" height="540" tabindex="0" aria-label="Outbreak solo match"></canvas>
 <div id="hud" hidden>
   <div id="squad"></div>
+  <div id="field" hidden><div id="radar"><img id="terrain" src="blackwood.svg" alt=""><i id="heading"></i></div><span id="zone"></span></div>
   <div id="clock"></div><div id="action"></div>
   <div id="aim"></div><div id="exitMarker" hidden></div>
   <div id="vitals">
@@ -182,30 +201,30 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
   <div id="bar" hidden></div>
 </div>
 <div id="world" role="img" aria-label="Blackwood map. Your position is marked in red." hidden><i id="marker"></i></div>
-<div id="roster" hidden>
-<div style="color:#ff8b81">Red<pre></pre></div><div style="color:#84bfff">Blue<pre></pre></div>
-<div style="color:#a1ea90">Green<pre></pre></div><div style="color:#ffce65">Gold<pre></pre></div>
-</div>
+<div id="roster" hidden><b id="counts"></b>Squad alive | Total alive</div>
 <div id="hint" role="status">Loading map…</div>
 <a id="crashReport" hidden download="blackwood-crash.txt">Save crash report</a>
 </div>
 <button id="quit">Back to menu</button>
 </section>
 <script src="director.js"></script>
+<script src="field.js"></script>
 <script>
 const byId = id => document.getElementById(id);
 const canvas = byId('canvas'), hint = byId('hint'), quit = byId('quit');
 let ready = false, failed = false;
 byId('settings').onclick = () => byId('options').showModal();
 byId('sense').oninput = e => byId('value').value = e.target.value;
-quit.onclick = () => location.reload();
+byId('logs').onclick = Field.history;
+byId('results').oncancel = e => e.preventDefault();
+byId('return').onclick = quit.onclick = () => location.reload();
 canvas.oncontextmenu = e => e.preventDefault();
 const site = byId('site'), walker = byId('walker');
 site.onchange = () => {
   byId('character').hidden = !['12','13'].includes(site.value);
 };
 site.onchange();
-const roster = byId('roster'), squads = roster.querySelectorAll('pre');
+const roster = byId('roster');
 const world = byId('world'), marker = byId('marker');
 function showPosition() {
   const pos = window.OUTBREAK_DIAGNOSTICS?.player_position;
@@ -240,6 +259,7 @@ function toggleOverlay(e) {
     return;
   }
   if(e.key !== 'Tab') return;
+  e.stopImmediatePropagation();
   if(e.type === 'keydown') world.hidden = true;
   e.preventDefault();
   roster.hidden = e.type !== 'keydown';
@@ -342,7 +362,8 @@ var Module = {
     byId('action').textContent = messages[state];
     byId('clock').textContent = 'Stalker   ' + (3-hits) + ' / 3 HP';
   },
-  onSquad(index, name, health, state) {
+  onGunfire: Field.shot,
+  onSquad(index, name, health, state, position) {
     const list = byId('squad');
     let row = list.children[index];
     if(!row) {
@@ -354,7 +375,8 @@ var Module = {
     row.firstChild.textContent = name;
     row.children[1].hidden = state !== 'Active';
     row.children[1].style.setProperty('--fill', Math.max(0, Math.min(100, health)) + '%');
-    row.lastChild.textContent = state === 'Active' ? '' : state;
+    if(Module.director) Field.mate(row,position,state);
+    else row.lastChild.textContent = state === 'Active' ? '' : state;
   },
   onExitMarker(x, y, distance) {
     const el = byId('exitMarker');
@@ -369,11 +391,13 @@ var Module = {
     const label = distance + ' u';
     if(el.textContent !== label) el.textContent = label;
   },
-  onSolo(round, action, cpus, rows, health, armour, weapon, magazine, reserve, alive, slots = 0, equipped = 0, first = 0, second = 1) {
+  onSolo(round, action, cpus, ours, total, x, y, yaw, time, health, armour, weapon, magazine, reserve, alive, slots = 0, equipped = 0, first = 0, second = 1) {
     if(failed) return;
     if(!world.hidden) showPosition();
-    if(!ready && (Module.walkthrough ? rows.some(row => row.includes("You")) : cpus === 15)) { ready = true; capture(); }
-    squads.forEach((el,i) => { if(el.textContent !== rows[i]) el.textContent = rows[i]; });
+    if(!ready && (Module.walkthrough ? total > 0 : cpus === 15)) { ready = true; capture(); }
+    const counts = ours+' | '+total;
+    if(byId('counts').textContent !== counts) byId('counts').textContent = counts;
+    if(Module.director) Field.update(x,y,yaw,time);
     if(Module.predator) {
       if(!Module.predatorLabel) {
         byId('clock').textContent = Module.predator;
@@ -427,7 +451,7 @@ function launch(walkthrough) {
   Module.checkpoint = map.value === 'checkpoint';
   Module.walkthrough = walkthrough;
   if(Module.checkpoint && !walkthrough && window.BlackwoodDirector)
-    Module.director = BlackwoodDirector.observe(result => { window.OUTBREAK_DIRECTOR = result; });
+    Module.director = BlackwoodDirector.observe(result => { window.OUTBREAK_DIRECTOR = result; if(result) Field.report(result); });
   Module.walksite = walkthrough && Module.checkpoint ? +site.value : 0;
   Module.predator = ({17:'Screamer', 19:'Brute', 21:'Apex'})[Module.walksite];
   Module.previewWalker = [12, 13].includes(Module.walksite);

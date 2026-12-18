@@ -48,10 +48,24 @@ namespace solo
     struct brain
     {
         int think, shot, goal, next, retarget, check, sequence, loot = -1;
-        vec previous;
+        int hearduntil = 0;
+        vec heard, previous;
         brain() : think(0), shot(0), goal(-1), next(-1), retarget(0), check(0), sequence(-1), previous(0,0,0) {}
     };
     static brain minds[SLOTS];
+
+    void hearshot(const client &shooter)
+    {
+        // Store a point in time, never a reference to a moving opponent.
+        for(int i = 1; i < clients.length() && i < SLOTS; ++i)
+        {
+            const client &listener = *clients[i];
+            if(listener.team == shooter.team || listener.life.locked() ||
+               listener.state.o.dist(shooter.state.o) > 120) continue;
+            minds[i].heard = shooter.state.o;
+            minds[i].hearduntil = sg->gamemillis + 4000;
+        }
+    }
 
     static void load()
     {
@@ -232,7 +246,20 @@ namespace solo
             else if(gun != GUN_KNIFE) d.strafe = (now/1300 + c.clientnum)%2 ? 1 : -1;
             return;
         }
-        if(solo_director::enabled() && !frienddown && !run) b.loot = supply(c,gun,now);
+        // During Gather, regroup around the first standing squadmate.
+        // Combat and rescues take priority over formation.
+        client *leader = NULL;
+        if(solo_director::enabled() && !frienddown && !run)
+        {
+            for(int i = 0; i < c.clientnum; ++i)
+                if(clients[i]->team == c.team && available(clients[i])) { leader = clients[i]; break; }
+            b.loot = supply(c,gun,now);
+            if(leader && b.loot >= 0)
+            {
+                const server_entity &item = sg->sents[b.loot];
+                if(vec(item.x,item.y,0).dist(leader->state.o) > 72) b.loot = -1;
+            }
+        }
         // Patrol during Gather. Prefer a nearby rescue, then converge on the
         // revealed exit. Do not route toward the secret site before reveal.
         int here = nearest(c.state.o);
@@ -250,11 +277,35 @@ namespace solo
             b.goal = nearest(goal);
             b.retarget = 0;
         }
+        else if(now < b.hearduntil && gun != GUN_KNIFE &&
+                (!leader || leader->state.o.dist(b.heard) <= 72))
+        {
+            goal = b.heard;
+            b.goal = nearest(goal);
+            b.retarget = 0;
+        }
+        else if(leader)
+        {
+            // Spread out around the leader rather than stacking on one point.
+            if(now >= b.retarget || b.goal < 0 || nodes[b.goal].dist(leader->state.o) > 52)
+            {
+                float angle = (c.clientnum*137 + rnd(60))*RAD;
+                vec anchor = vec(leader->state.o).add(vec(cosf(angle)*22, sinf(angle)*22, 0));
+                b.goal = nearest(anchor);
+                b.retarget = now + 5000;
+            }
+            goal = nodes[b.goal]; goal.z -= 2;
+        }
         else
         {
             if(now >= b.retarget || b.goal == here)
             {
-                b.goal = rnd(nodecount);
+                if(solo_director::enabled())
+                {
+                    float angle = rnd(360)*RAD;
+                    b.goal = nearest(vec(c.state.o).add(vec(cosf(angle)*64, sinf(angle)*64, 0)));
+                }
+                else b.goal = rnd(nodecount);
                 b.retarget = now + 12000;
             }
             goal = nodes[b.goal]; goal.z -= 2;

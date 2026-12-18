@@ -54,15 +54,15 @@ function check(name,options,patch,expected) {
 }
 const hold=['HOLD',0,0,0];
 check('Quiet Gather',{time:120000,shots:0},{},hold);
-check('Gunfire in Gather',{time:120000,seed:1973},{},['INVESTIGATE',2,0,0]);
-check('Standard firefight',{},{},['INVESTIGATE',4,0,0]);
-check('Overrun',{seed:1973},{},['OVERRUN',4,4,0]);
-check('Surge spent',{seed:1973},{overrunUsed:true},['INVESTIGATE',4,0,0]);
+check('Gunfire in Gather',{time:120000,seed:1973},{},['INVESTIGATE',4,2,0]);
+check('Standard firefight',{},{},['INVESTIGATE',4,4,0]);
+check('Overrun',{seed:1973},{},['OVERRUN',4,10,0]);
+check('Surge spent',{seed:1973},{overrunUsed:true},['INVESTIGATE',4,4,0]);
 check('Revive under fire',{revive:true},{},hold);
 check('Cooldown',{},{recoveryUntil:{NW:550000}},hold);
-check('Full but mobile',{seed:1973},{walkers:12},['INVESTIGATE',4,0,0]);
-check('All slots reserved',{},{walkers:10,pendingWalkers:2,available:[]},hold);
-check('One free slot',{},{walkers:11,available:[]},['INVESTIGATE',0,1,0]);
+check('Full but mobile',{seed:1973},{walkers:caps.walkers},['INVESTIGATE',4,0,0]);
+check('All slots reserved',{},{walkers:caps.walkers-2,pendingWalkers:2,available:[]},hold);
+check('One free slot',{},{walkers:caps.walkers-1,available:[]},['INVESTIGATE',0,1,0]);
 check('Unsafe sites',{},{available:[],sites:population().sites.map((s,i)=>({
   ...s,[['hidden','safeDistance','reachable'][i%3]]:false
 }))},hold);
@@ -70,13 +70,13 @@ check('No engine checks',{},{available:[],sites:null},hold);
 const hunt=check('Isolated survivor',{alone:true,shots:0},{},['HUNT',0,0,1]);
 assert.equal(hunt.commands[1].initialTarget,7);
 assert.deepEqual(hunt.commands[1].lastKnownPosition,[480,480,0]);
-check('Two hotspots',{second:true},{},['INVESTIGATE',4,4,0]);
+check('Two hotspots',{second:true},{},['INVESTIGATE',4,14,0]);
 const late={crowd:true,time:660000,seed:8,shots:0};
-check('Exit approach',late,{},['CONVERGE',4,2,1]);
-check('Apex previously killed',late,{apexUsed:true},['CONVERGE',4,2,0]);
-check('Predator already active',late,{predators:1},['CONVERGE',4,2,0]);
-check('Predator pending',late,{pendingPredators:1},['CONVERGE',4,2,0]);
-check('Both rolls eligible',{...late,seed:1972,shots:24},{},['OVERRUN',4,4,1]);
+check('Exit approach',late,{},['CONVERGE',4,8,1]);
+check('Apex previously killed',late,{apexUsed:true},['CONVERGE',4,8,0]);
+check('Predator already active',late,{predators:1},['CONVERGE',4,8,0]);
+check('Predator pending',late,{pendingPredators:1},['CONVERGE',4,8,0]);
+check('Both rolls eligible',{...late,seed:1972,shots:24},{},['OVERRUN',4,11,1]);
 check('Results',{time:900000},{},hold);
 
 assert.equal(generate({time:299999}).exit,null);
@@ -105,7 +105,7 @@ const next=population({walkers:12,available:[],local:{NW:10},overrunUsed:true,
   recoveryUntil:{NW:during.timeMs+first.recoveryMs}});
 assert.equal(run(generate({time:550000,seed:1973}),next).decisions[0].reason,'Regional recovery');
 assert.equal(run(generate({time:630000,seed:1973}),next).decisions[0].reason,'Local group sufficient');
-assert.equal(run(during,population({walkers:13})).decisions[0].event,'HOLD');
+assert.equal(run(during,population({walkers:caps.walkers+1})).decisions[0].event,'HOLD');
 assert.deepEqual(evaluate(during,population({pendingPredators:undefined})),
   [{event:'HOLD',reason:'Missing population or event history',commands:[]}]);
 assert.equal(run(during,population({available:[1,1]})).decisions[0].event,'HOLD');
@@ -114,15 +114,44 @@ assert.equal(run(during,population({available:[1,1]})).decisions[0].event,'HOLD'
 const live = population({live:true, walkers:0, available:[], local:{}});
 const opening = time => run(generate({time,shots:0}), live);
 assert.equal(opening(5999).walkers,0);
-assert.equal(opening(6000).walkers,4); // Two occupied sectors have valid sites.
+assert.equal(opening(6000).walkers,8); // Two occupied sectors have valid sites.
 assert.equal(opening(6000).specials,0);
 assert.equal(run(generate({time:420000}),live).decisions[0].commands[0].kind,'Screamer');
 assert.equal(run(generate({...late,seed:1}),live).decisions[0].commands[0].kind,'Brute');
 assert.equal(run(generate(late),live).decisions[0].commands[0].kind,'Apex');
 assert.equal(run(generate(late),{...live,predators:1}).specials,0);
 
+const scheduled = {...live,nextHorde:45000};
+const wave = run(generate({time:45000,shots:0}),scheduled);
+assert.equal(wave.decisions.filter(d=>d.event==='HORDE').length,1);
+assert.equal(wave.decisions[0].commands[0].sites.length,12);
+assert.equal(run(generate({time:44999,shots:0}),scheduled).decisions[0].event,'PATROL');
+assert.equal(run(generate({time:45000,shots:0,revive:true}),scheduled).decisions[0].event,'HOLD');
+assert.equal(run(generate({time:44000,shots:6}),scheduled).decisions[0].event,'INVESTIGATE');
+// Only a committed wave starts the global timer. Rejected orders can retry.
+globalThis.crypto ??= require("node:crypto").webcrypto;
+let report;
+const director = require('./director.js').observe(r=>report=r);
+director.reset();
+function tick(time,accept=false) {
+  director.begin(time,0,null);
+  director.player(0,0,0,100,-1,[144,144,0]);
+  director.player(1,0,0,100,-1,[148,144,0]);
+  for(let i=0;i<12;i++) director.site(i,180+i,144,0);
+  const orders=director.plan();
+  if(accept) for(let i=0;i<orders;i++) director.accept(i);
+  director.finish();
+  return report.decisions[0].event;
+}
+assert.equal(tick(45000),'HORDE');
+assert.equal(tick(46000,true),'HORDE');
+assert.equal(report.accepted.length,12);
+assert.equal(tick(47000),'HOLD');
+assert.equal(tick(120999),'PATROL');
+assert.equal(tick(121000),'HORDE');
+
 let trials=0;
-for(let walkers=0;walkers<=12;walkers++) for(let pending=0;pending<=12-walkers;pending++)
+for(let walkers=0;walkers<=caps.walkers;walkers++) for(let pending=0;pending<=caps.walkers-walkers;pending++)
   for(const seed of [1,1973,8,1972]) for(const predators of [0,1]) for(const safe of [true,false]) {
     const state=generate({time:660000,seed,crowd:true,second:true});
     const world=population({walkers,predators,pendingWalkers:pending,local:{},
