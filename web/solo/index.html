@@ -173,6 +173,8 @@ dialog button+button{margin-left:2em}
 <label>Mouse sensitivity <output id="value">3</output><input type="range" id="sense" min="0.5" max="10" value="3" step="0.5"></label>
 <label><input type="checkbox" id="high" checked> High resolution (1280 × 720)</label>
 <label><input type="checkbox" id="cues" checked> Predator encounter sounds</label>
+<label>Music volume <output id="musicLevel"></output><input type="range" id="volume" min="0" max="100" value="45"></label>
+<label>Preview soundtrack<select id="tracks"></select></label>
 <button type="button" id="logs">Director logs</button><button>Done</button></form>
 </dialog>
 <dialog id="history"><form method="dialog"><div class="tag">Director logs · last five local rounds</div>
@@ -210,10 +212,35 @@ dialog button+button{margin-left:2em}
 </section>
 <script src="director.js"></script>
 <script src="field.js"></script>
+<script src="music.js"></script>
 <script>
 const byId = id => document.getElementById(id);
 const canvas = byId('canvas'), hint = byId('hint'), quit = byId('quit');
 let ready = false, failed = false;
+const volume=byId('volume'), tracks=byId('tracks');
+try { volume.value=localStorage.getItem('blackwood.music') ?? volume.value; } catch {}
+const music=BlackwoodMusic.create(volume);
+byId('musicLevel').value=volume.value+'%';
+volume.oninput=()=>{
+  byId('musicLevel').value=volume.value+'%';
+  music.level();
+  try { localStorage.setItem('blackwood.music',volume.value); } catch {}
+};
+for(const [id,title] of Object.entries(BlackwoodMusic.titles))
+  tracks.add(new Option(title+' · '+id[0].toUpperCase()+id.slice(1),id));
+tracks.onchange=()=>music.play(tracks.value);
+byId('options').onclose=()=>{
+  tracks.value='menu';
+  if(!byId('menu').hidden) music.play('menu');
+};
+function startMusic() {
+  music.unlock();
+  if(!byId('menu').hidden) music.play(tracks.value);
+  window.removeEventListener('pointerdown',startMusic);
+  window.removeEventListener('keydown',startMusic);
+}
+window.addEventListener('pointerdown',startMusic);
+window.addEventListener('keydown',startMusic);
 byId('settings').onclick = () => byId('options').showModal();
 byId('sense').oninput = e => byId('value').value = e.target.value;
 byId('logs').onclick = Field.history;
@@ -279,6 +306,7 @@ document.addEventListener('pointerlockchange', capture);
 function fail(message) {
   if(failed) return;
   failed = true;
+  music.play(null);
   const state = window.OUTBREAK_DIRECTOR?.state;
   const report = {
     error: String(message), stack: message?.stack,
@@ -449,12 +477,21 @@ map.onchange();
 byId('start').onclick = () => launch(false);
 byId('walk').onclick = () => launch(true);
 function launch(walkthrough) {
+  music.unlock();
   Module.checkpoint = map.value === 'checkpoint';
   Module.walkthrough = walkthrough;
   if(Module.checkpoint && !walkthrough && window.BlackwoodDirector)
-    Module.director = BlackwoodDirector.observe(result => { window.OUTBREAK_DIRECTOR = result; if(result) Field.report(result); });
+    Module.director = BlackwoodDirector.observe(result => {
+      window.OUTBREAK_DIRECTOR = result;
+      if(result) {
+        Field.report(result);
+        if(!failed) music.update(result);
+      }
+    });
   Module.walksite = walkthrough && Module.checkpoint ? +site.value : 0;
   Module.predator = ({17:'Screamer', 19:'Brute', 21:'Apex'})[Module.walksite];
+  const preview=Module.predator?.toLowerCase() || (Module.walksite===15?'stalker':null);
+  music.play(Module.director?'gather':preview);
   Module.previewWalker = [12, 13].includes(Module.walksite);
   Module.walker = walker.selectedIndex;
   hint.textContent = 'Loading ' + map.selectedOptions[0].text + '…';

@@ -13,6 +13,14 @@ Move with **WASD**, aim with the mouse, fire with left click, reload with **R**,
 
 Each phase lasts five minutes. Gather supplies, follow the exit direction when the clock reaches 10:00, then defend the extraction area in the final five minutes.
 
+## Music
+
+[Listen to the 79-second sampler](score/Blackwood-preview.mp3) or open **Settings → Preview soundtrack** and choose any of the eleven tracks. The menu theme begins on your first click or key press. Set **Music volume** to zero for silence. The browser saves that setting separately from Predator encounter sounds.
+
+The score follows your survivor in Blackwood Solo. Nearby active Walkers bring in a heartbeat. Six or more within 46 units trigger the horde rhythm. A Predator within 55 units takes priority, with a brief silence before the Apex. The extraction area has its own theme. Elimination plays a final heartbeat once, while successful extraction fades the score out.
+
+The tracks are original stereo recordings synthesized from the arrangements in [render.cjs](score/render.cjs). The launcher serves the included Ogg files directly. Regeneration is optional and uses Node and FFmpeg with libvorbis via `node web/solo/score/render.cjs`.
+
 ## Blackwood Solo extraction
 
 At 05:00 remaining the Director counts survivors and represented squads, including downed players who can still be revived. The seat count stays fixed until the round ends. These are the starting playtest values.
@@ -93,7 +101,7 @@ Stay within four units of the center. The visual markings are guides. At B the p
 
 The launcher runs [checkpoint.py](checkpoint.py) during the local build. It produces the native map, materials, anchor definitions, terrain overview and a connected waypoint graph. The browser uses reverse edges to compute routes to each target. CPUs share a route to the selected extraction zone once revealed. Desert keeps its original waypoints. The blueprint is an illustration and does not drive gameplay.
 
-This local build runs mode 22 with an embedded server in the tab. CPUs can get stuck and their aim is approximate. Standard gameplay audio is disabled. The new Predator previews have their own optional warning sounds. Each tab runs an independent match. The existing Blackwood multiplayer prototype remains separate. Keep the generated bundle local under the original asset terms.
+This local build runs mode 22 with an embedded server in the tab. CPUs can get stuck and their aim is approximate. The engine’s standard sound effects are disabled. Blackwood music plays through Web Audio. The new Predator previews have their own optional warning sounds. Each tab runs an independent match. The existing Blackwood multiplayer prototype remains separate. Keep the generated bundle local under the original asset terms.
 
 ## Preview the Walkers
 

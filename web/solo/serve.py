@@ -13,12 +13,16 @@ routes = {
     '/blackwood.svg': (bundle / 'blackwood.svg', 'image/svg+xml'),
     '/checkpoint.svg': (HERE / 'checkpoint.svg', 'image/svg+xml'),
     '/desert.jpg': (HERE.parents[1] / 'packages/maps/official/preview/ac_desert.jpg', 'image/jpeg'),
+    '/music.js': (HERE / 'music.js', 'application/javascript'),
     '/field.js': (HERE / 'field.js', 'application/javascript'),
     '/director.js': (HERE / 'director.js', 'application/javascript'),
     '/game.js': (bundle / 'game.js', 'application/javascript'),
     '/game.wasm': (bundle / 'game.wasm', 'application/wasm'),
     '/game.data': (bundle / 'game.data', 'application/octet-stream'),
 }
+
+for track in (HERE / 'score').glob('*.ogg'):
+    routes['/score/' + track.name] = (track, 'audio/ogg')
 
 
 class Handler(BaseHTTPRequestHandler):
