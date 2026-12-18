@@ -21,7 +21,9 @@ VARIANTS = {
 # AC's slow locomotion channel is called "crouch walk" even for custom models.
 CLIPS = [('idle', 'idle', 8, 0), ('shamble', 'crouch walk', 15, 3.6), ('pursue', 'run', 24, 5.2),
          ('pivot', 'mapmodel', 24, 0), ('swipe', 'attack', 30, 0),
-         ('collapse', 'death', 24, 0)]
+         ('collapse', 'death', 24, 0),
+         # Same planted stride, 1.6x and 2x cadence. See solo::gait.
+         ('wounded', 'pain', 38.4, 5.2), ('critical', 'jump', 48, 5.2)]
 FRAMES = 24
 
 
@@ -44,7 +46,7 @@ def leg_pose(side, phase, stride, hip, pivot):
     return ankle, lift, ankle*.5+height*bend, hip-height*.5+ankle*bend
 
 
-def pose(vertices, phase, stride, pivot=False, swipe=False):
+def pose(vertices, phase, stride, pivot=False, swipe=False, injury=0):
     a = phase*2*pi
     strike = sin(pi*phase)**2 if swipe else 0
     walking = stride > 0 or pivot
@@ -71,8 +73,8 @@ def pose(vertices, phase, stride, pivot=False, swipe=False):
             if part == 'arm':
                 # Oppose each planted leg with a shoulder swing. The bent
                 # forearm trails the shoulder and reaches higher in pursuit.
-                reach = .26 if fast else .08
-                swing = side*cos(a-.2)*(.37 if fast else .24 if walking else .045)
+                reach = .26 + .06*injury if fast else .08
+                swing = side*cos(a-.2)*(.37 + .09*injury if fast else .24 if walking else .045)
                 elbow = max(0, min(1, (4.1-z)/.26))*(reach+.05*sin(a-.45))
                 f, z = rotate(f, z, .14, 4.01, elbow)
                 f, z = rotate(f, z, .17, 4.72, reach-swing + strike*(1.1 if side > 0 else .55))
@@ -83,6 +85,11 @@ def pose(vertices, phase, stride, pivot=False, swipe=False):
             f += lean*weight + twist*x*weight
             x += sway*(1+weight*.75)
             z += hip-3.02 + breath*weight
+            if injury:
+                # Pitch from the hips, keeping the feet planted and gaze ahead.
+                if part == 'head':
+                    f, z = rotate(f, z, .4, 5.1, .08*injury)
+                f, z = rotate(f, z, 0, hip, -.12*injury)
         yield (16*f, 16*x, 16*z)
 
 
@@ -289,10 +296,11 @@ def mesh(variant='farmhand'):
     clips = custom.CLIPS if custom else CLIPS
     count = FRAMES*len(clips)
     for name, _, _, stride in clips:
+        injury = {"wounded": 1, "critical": 2}.get(name, 0)
         for i in range(FRAMES):
             posed = (custom.pose(xyz, i/FRAMES, stride, name) if custom
                      else collapse(xyz, i/(FRAMES-1)) if name == "collapse"
-                     else pose(xyz, i/FRAMES, stride, name == "pivot", name == "swipe"))
+                     else pose(xyz, i/FRAMES, stride, name == "pivot", name == "swipe", injury))
             points = [(f, x, z*height) for f, x, z in posed]
             axes = list(zip(*points))
             frames.extend(pack('<10f16s', *map(min, axes), *map(max, axes), 0, 0, 48, 64,

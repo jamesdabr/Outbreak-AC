@@ -1,5 +1,5 @@
 // Included in namespace solo after the Blackwood navigation helpers.
-enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, WALKER_CAP = 32, POOL = WALKER_CAP+1 };
+enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, WALKER_HP = 54, WALKER_CAP = 32, POOL = WALKER_CAP+1 };
 struct infected : farmhand_actor
 {
     int hp = 0, kind = WALKER, variant = 0, focus = -1;
@@ -82,7 +82,7 @@ static bool deploy(int kind, int id, int owner, int now)
     w.o = nodes[id]; w.o.z = w.eyeheight;
     w.vel = vec(0,0,0);
     if(collide(&w, true) || w.path.step(id, nearest(clients[owner]->state.o)) < 0) return false;
-    static const int health[] = {54, 66, 110, 176, 352};
+    static const int health[] = {WALKER_HP, 66, 110, 176, 352};
     w.kind = kind;
     w.hp = health[kind];
     w.removeAt = 0;
@@ -235,6 +235,22 @@ static void track(infected &w, int now)
     }
 }
 
+// The Walker rig uses the pain and jump channels for two faster run cycles.
+// Derive the gait from remaining health so losing a target cannot reset it.
+struct pursuit
+{
+    float speed;
+    int clip;
+};
+
+static pursuit gait(const infected &w)
+{
+    if(w.kind != WALKER) return {w.kind == STALKER ? 12.f : 7.f, ANIM_RUN};
+    if(w.hp <= WALKER_HP/3) return {10.4f, ANIM_JUMP};
+    if(w.hp < WALKER_HP) return {8.32f, ANIM_PAIN};
+    return {5.2f, ANIM_RUN};
+}
+
 static void moveinfected(int now)
 {
     const int elapsed = clamp(now-laststep,0,250);
@@ -283,16 +299,23 @@ static void moveinfected(int now)
         }
         if(dist < .4f) { w.animate(ANIM_IDLE); continue; }
         delta.div(dist);
-        const float speed = w.kind == WALKER ? 5.2f : w.kind == STALKER ? 12.f : 7.f;
-        w.animate(ANIM_RUN);
+        const pursuit pace = gait(w);
+        w.animate(pace.clip);
         for(int left = elapsed; left > 0; left -= 25)
         {
-            float step = min(left,25)*speed*.001f;
+            float step = min(left,25)*pace.speed*.001f;
+            // A sprint can cross a waypoint in one slow browser frame.
+            if(w.kind == WALKER && w.hp < WALKER_HP) step = min(step, dist);
             if(!advance(w,delta,step))
             {
                 if(w.waypoint < 0) w.waypoint = nearest(vec(w.o.x,w.o.y,0));
                 w.think = 0;
                 break;
+            }
+            if(w.kind == WALKER && w.hp < WALKER_HP)
+            {
+                dist -= step;
+                if(dist < .01f) { w.think = 0; break; }
             }
         }
     }
