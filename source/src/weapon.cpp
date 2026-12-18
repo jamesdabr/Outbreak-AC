@@ -3,6 +3,7 @@
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "sololoot.h"
+#include <emscripten/emscripten.h>
 #endif
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "stalker.h"
@@ -1020,6 +1021,27 @@ void weapon::attacksound()
 {
     if(info.sound == S_NULL) return;
     bool local = (owner == player1);
+#ifdef OUTBREAK_BROWSER_SOLO
+    // Local attackfx fires immediately. Other shooters arrive once via SV_SHOTFX.
+    const char *sample = NULL;
+    switch(info.sound)
+    {
+        case S_PISTOL: sample = "usp"; break;
+        case S_ASSAULT: sample = "auto"; break;
+        case S_CARBINE: sample = "carbine"; break;
+        case S_SHOTGUN: sample = "shotgun"; break;
+        case S_SUBGUN: sample = "sub"; break;
+        case S_SNIPER: sample = "sniper"; break;
+    }
+    if(sample && player1)
+    {
+        vec offset = vec(owner->o).sub(player1->o);
+        EM_ASM({
+            if(Module.onShotSound) Module.onShotSound(UTF8ToString($0), $1, $2, $3, $4);
+        }, sample, int(local), offset.x, offset.y, player1->yaw);
+        return;
+    }
+#endif
     audiomgr.playsound(info.sound, owner, local ? SP_HIGH : SP_NORMAL);
 }
 

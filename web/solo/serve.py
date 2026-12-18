@@ -13,6 +13,7 @@ routes = {
     '/blackwood.svg': (bundle / 'blackwood.svg', 'image/svg+xml'),
     '/checkpoint.svg': (HERE / 'checkpoint.svg', 'image/svg+xml'),
     '/desert.jpg': (HERE.parents[1] / 'packages/maps/official/preview/ac_desert.jpg', 'image/jpeg'),
+    '/gunfire.js': (HERE / 'gunfire.js', 'application/javascript'),
     '/music.js': (HERE / 'music.js', 'application/javascript'),
     '/field.js': (HERE / 'field.js', 'application/javascript'),
     '/director.js': (HERE / 'director.js', 'application/javascript'),
@@ -20,6 +21,9 @@ routes = {
     '/game.wasm': (bundle / 'game.wasm', 'application/wasm'),
     '/game.data': (bundle / 'game.data', 'application/octet-stream'),
 }
+
+for sample in ('usp', 'auto', 'carbine', 'shotgun', 'sub', 'sniper'):
+    routes[f'/weapon/{sample}.ogg'] = (HERE.parents[1] / 'packages/audio/weapon' / f'{sample}.ogg', 'audio/ogg')
 
 for track in (HERE / 'score').glob('*.ogg'):
     routes['/score/' + track.name] = (track, 'audio/ogg')

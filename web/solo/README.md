@@ -13,7 +13,9 @@ Move with **WASD**, aim with the mouse, fire with left click, reload with **R**,
 
 Each phase lasts five minutes. Gather supplies, follow the exit direction when the clock reaches 10:00, then defend the extraction area in the final five minutes.
 
-## Music
+## Gunfire and music
+
+**Settings → Gunfire volume** controls shots independently of music. Your shots play in the center. Nearby CPU shots pan with your facing direction and fade with distance, reaching silence at 120 map units. The browser remembers both volume settings.
 
 [Listen to the 79-second sampler](score/Blackwood-preview.mp3) or open **Settings → Preview soundtrack** and choose any of the eleven tracks. The menu theme begins on your first click or key press. Set **Music volume** to zero for silence. The browser saves that setting separately from Predator encounter sounds.
 
@@ -101,7 +103,7 @@ Stay within four units of the center. The visual markings are guides. At B the p
 
 The launcher runs [checkpoint.py](checkpoint.py) during the local build. It produces the native map, materials, anchor definitions, terrain overview and a connected waypoint graph. The browser uses reverse edges to compute routes to each target. CPUs share a route to the selected extraction zone once revealed. Desert keeps its original waypoints. The blueprint is an illustration and does not drive gameplay.
 
-This local build runs mode 22 with an embedded server in the tab. CPUs can get stuck and their aim is approximate. The engine’s standard sound effects are disabled. Blackwood music plays through Web Audio. The new Predator previews have their own optional warning sounds. Each tab runs an independent match. The existing Blackwood multiplayer prototype remains separate. Keep the generated bundle local under the original asset terms.
+This local build runs mode 22 with an embedded server in the tab. CPUs can get stuck and their aim is approximate. Gunfire and music play through Web Audio. Other standard engine effects remain disabled. The new Predator previews have their own optional warning sounds. Each tab runs an independent match. The existing Blackwood multiplayer prototype remains separate. Keep the generated bundle local under the original asset terms.
 
 ## Preview the Walkers
 

@@ -38,6 +38,7 @@ const BlackwoodMusic = (() => {
           master.connect(ctx.destination);
         }
         if(ctx.state==='suspended') ctx.resume().catch(()=>{});
+        return ctx;
       } catch { /* Gameplay is independent of audio availability. */ }
     }
     async function play(id) {
