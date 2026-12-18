@@ -70,6 +70,8 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #clock{right:2.4%;top:3%;text-align:right;text-transform:uppercase;color:var(--signal)}
 #action,#bar{left:50%;transform:translateX(-50%);text-align:center;width:90%}
 #action{bottom:17%}
+#action.working:after{content:"";display:block;width:12em;height:2px;margin:.25em auto;
+  background:linear-gradient(90deg,var(--signal) var(--progress),#16181290 var(--progress));box-shadow:0 1px 2px #0009}
 #hud.danger #action,#squad [data-state=Down]{color:#ff987a}
 #bar{bottom:3%;font-size:.82em}
 #vitals{left:2.4%;bottom:3%}
@@ -105,7 +107,7 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 <div>
 <div class="tag">Solo play &nbsp; / &nbsp; 15 min</div>
 <h1>Solo<br>extraction</h1>
-<p id="briefing">Start with a knife. Walk over weapons, medicine and armour to scavenge. Survive the infected and reach the exit.</p>
+<p id="briefing">Start with a knife. Press E to collect a firearm, then select its slot. Walk over medicine and armour. Survive and extract.</p>
 <button id="start">Play solo <span>⟶</span></button>
 <div id="tour"><label for="site">Walkthrough start</label>
 <select id="site"><option value="0">A · Highway gate</option><option value="1">B · Emergency helipad</option><option value="2">C · Railway yard</option>
@@ -151,7 +153,7 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 <div class="row"><span>Extraction opens</span><b>05:00 left</b></div>
 </aside>
 </main>
-<footer><span><kbd>WASD</kbd>Move</span><span><kbd>Mouse 1</kbd>Fire</span><span><kbd>1</kbd>Pistol</span><span><kbd>2</kbd>Rifle</span><span><kbd>3</kbd>Knife</span><span><kbd>Wheel</kbd>Switch</span><span><kbd>R</kbd>Reload</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>M</kbd>Map</span><span><kbd>Tab</kbd>Roster</span><span><kbd>Esc</kbd>Release mouse</span></footer>
+<footer><span><kbd>WASD</kbd>Move</span><span><kbd>Mouse 1</kbd>Fire</span><span><kbd>E</kbd>Take / hold to swap</span><span><kbd>G</kbd>Drop</span><span><kbd>1 / 2</kbd>Firearms</span><span><kbd>3</kbd>Knife</span><span><kbd>Wheel</kbd>Switch</span><span><kbd>R</kbd>Reload</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>M</kbd>Map</span><span><kbd>Tab</kbd>Roster</span><span><kbd>Esc</kbd>Release mouse</span></footer>
 </section>
 <dialog id="options">
 <form method="dialog"><div class="tag">Solo play</div><h2>Settings</h2>
@@ -367,7 +369,7 @@ var Module = {
     const label = distance + ' u';
     if(el.textContent !== label) el.textContent = label;
   },
-  onSolo(round, action, cpus, rows, health, armour, weapon, magazine, reserve, alive, slots = 0, equipped = 0) {
+  onSolo(round, action, cpus, rows, health, armour, weapon, magazine, reserve, alive, slots = 0, equipped = 0, first = 0, second = 1) {
     if(failed) return;
     if(!world.hidden) showPosition();
     if(!ready && (Module.walkthrough ? rows.some(row => row.includes("You")) : cpus === 15)) { ready = true; capture(); }
@@ -382,7 +384,11 @@ var Module = {
       byId('action').textContent = 'Dodge with A or D when it crouches';
     } else if(Module.walksite !== 15) {
       byId('clock').textContent = round;
-      byId('action').textContent = action;
+      const cue = byId('action');
+      cue.textContent = action;
+      const progress = action.match(/(\d+)%$/);
+      cue.classList.toggle('working', !!progress);
+      if(progress) cue.style.setProperty('--progress', progress[0]);
     }
     for(const [id, value] of [['hp',health], ['armour',armour]]) {
       const el = byId(id);
@@ -395,6 +401,7 @@ var Module = {
     strip.hidden = !slots;
     byId('wheelHint').hidden = !(slots & (slots - 1));
     strip.querySelectorAll('span').forEach((el, i) => {
+      if(i < 2) el.lastChild.nodeValue = (i ? second : first) ? 'Rifle' : 'Pistol';
       el.hidden = !(slots & (1 << i));
       el.classList.toggle('active', equipped === (1 << i));
     });
@@ -408,7 +415,7 @@ const map = byId('map');
 map.onchange = () => {
   byId('menu').classList.toggle('checkpoint', map.value === 'checkpoint');
   byId('briefing').textContent = map.value === 'checkpoint'
-    ? 'Start with a knife. Walk over weapons, medicine and armour to scavenge. Survive the infected and reach the exit.'
+    ? 'Start with a knife. Press E to collect a firearm, then select its slot. Walk over medicine and armour. Survive and extract.'
     : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';
   byId('mapKey').hidden = byId('tour').hidden = byId('plan').hidden = map.value !== 'checkpoint';
   byId('destination').textContent = map.value === 'checkpoint' ? '1 of 3 at 10:00' : 'Revealed at 10:00';

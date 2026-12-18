@@ -221,6 +221,10 @@ struct md2 : vertmodel
             vertmodel *m = (vertmodel *)a[i].m;
             if(!m) continue;
             m->parts[0]->index = parts.length()+i;
+#ifdef OUTBREAK_BROWSER_SOLO
+            // Keep team colouring on the body without tinting metal and wood.
+            if(sololoot::enabled() && !stenciling) glColor3f(1, 1, 1);
+#endif
             m->setskin();
             m->render(anim, varseed, speed, basetime, o, roll, yaw, pitch, d, NULL, scale);
         }

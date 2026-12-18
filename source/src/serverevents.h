@@ -38,6 +38,8 @@ void processevent(client *c, shotevent &e)
     clientstate &gs = c->state;
 #ifdef OUTBREAK_BROWSER_SOLO
     if(solorecovery(c->clientnum)) return;
+    if(solo_director::enabled() && (sololoot::kits[c->clientnum].doing != sololoot::READY ||
+       e.gun != gs.gunselect || c->life.intent >= 0)) return;
 #endif
     int wait = e.millis - gs.lastshot;
     if(!gs.isalive(sg->gamemillis) ||

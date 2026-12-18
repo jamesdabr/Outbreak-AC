@@ -9,7 +9,7 @@ git pull --ff-only origin main
 
 The first launch downloads the build tools and can take several minutes. Leave Terminal open. In Chrome, select **Blackwood · Three exits** and click **Play solo**. Click inside the game to take control. If Chrome is not your default browser, use `./play-browser.sh --no-open` and paste the printed local address into Chrome.
 
-You start with a knife alongside three CPU teammates. Walk over a weapon to equip it and watch for infected. Hold **M** for the map and **Tab** for the roster. See the [full controls and extraction rules](web/solo/README.md).
+You start with a knife alongside three CPU teammates. Press **E** near a firearm to collect it, then use **1**, **2** or the mouse wheel to equip it. **3** always selects the knife. Hold **E** to swap when full, press **G** to drop a firearm and **R** to reload. Hold **M** for the map and **Tab** for the roster. See the [full controls and extraction rules](web/solo/README.md).
 
 ## What is AssaultCube?
 AssaultCube is a **FREE**, multiplayer, first-person shooter game, based on the

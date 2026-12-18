@@ -95,6 +95,24 @@ namespace solo
     static bool advance(farmhand_actor &, const vec &, float);
     #include "soloinfected.h"
 
+    static int choosegun(client &c)
+    {
+        sololoot::kit &k = sololoot::kits[c.clientnum];
+        int best = sololoot::KNIFE_SLOT;
+        loopi(2)
+        {
+            sololoot::firearm w = i == k.active ? sololoot::current(c) : k.slots[i];
+            if(w.type < 0 || !(w.mag + w.reserve)) continue;
+            if(best == sololoot::KNIFE_SLOT || w.type > k.type(best)) best = i;
+        }
+        if(k.doing == sololoot::READY)
+        {
+            if(best != k.active) sololoot::draw(c.clientnum, best);
+            else if(best != sololoot::KNIFE_SLOT && !c.state.mag[k.type(best)]) sololoot::reload(c.clientnum);
+        }
+        return k.type(k.active);
+    }
+
     static int firearm(const clientstate &s)
     {
         if(s.mag[GUN_ASSAULT] || s.ammo[GUN_ASSAULT]) return GUN_ASSAULT;
@@ -106,6 +124,7 @@ namespace solo
     {
         brain &b = minds[c.clientnum];
         if(now < b.shot || solorecovery(c.clientnum)) return;
+        if(sololoot::enabled() && sololoot::kits[c.clientnum].doing != sololoot::READY) return;
         if(d.gunselect != gun) d.selectweapon(gun);
         if(!c.state.mag[gun])
         {
@@ -190,7 +209,7 @@ namespace solo
         stopassisting(c);
         const bool run = now >= outbreak_round::PHASE_MS;
         const bool exit = outbreak_round::exit_open(now);
-        const int gun = firearm(c.state);
+        const int gun = sololoot::enabled() ? choosegun(c) : firearm(c.state);
         infected *threat = NULL;
         if(solo_director::enabled()) loopi(POOL)
         {
@@ -665,9 +684,17 @@ namespace solo
             c.outbreakpositionmillis = now;
             if(!d.combat.downed && decision)
             {
+                if(sololoot::enabled() && c.life.intent < 0)
+                {
+                    sololoot::kit &k = sololoot::kits[i];
+                    if(k.type(0) < 0 || k.type(1) < 0 || (k.active != sololoot::KNIFE_SLOT &&
+                       c.state.mag[c.state.gunselect]+c.state.ammo[c.state.gunselect] < 4))
+                        sololoot::interact(c);
+                }
                 loopvj(sg->sents)
                 {
                     server_entity &item = sg->sents[j];
+                    if(sololoot::enabled() && sololoot::gun(item.type) >= 0) continue;
                     if(!item.spawned || !ents.inrange(j) || !c.state.canpickup(item.type)) continue;
                     vec location(item.x, item.y, ents[j].z);
                     if(c.state.o.dist(location) < 3 && visible(d.o, vec(item.x,item.y,2))) serverpickup(j, i);

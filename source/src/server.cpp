@@ -822,7 +822,11 @@ void sendspawn(client *c)
     gs.spawnstate(sg->smode);
     gs.lifesequence++;
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(m_fourteam && sololoot::enabled()) sololoot::start(gs);
+    if(m_fourteam && sololoot::enabled())
+    {
+        sololoot::start(gs);
+        sololoot::kits[c->clientnum] = sololoot::kit();
+    }
     if(c->clientnum > 0 && m_fourteam)
     {
         playerent *d = newclient(c->clientnum);
@@ -1006,6 +1010,7 @@ static bool updatelives()
 #ifdef OUTBREAK_BROWSER_SOLO
         // Evaluate before the target stands up and ends the emergency.
         const bool emergency = sololaststanding(helper);
+        if(sololoot::enabled()) sololoot::kits[i].begin(sololoot::RISE, sg->gamemillis, sololoot::RISE_MS);
         t.life.recoveruntil = emergency ? sg->gamemillis + 3000 : 0;
         t.state.health = emergency ? 30 : outbreak_round::REVIVE_HEALTH;
 #else
@@ -2141,6 +2146,10 @@ int spawntime(int type)
     return sec*1000;
 }
 
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "solohandling.h"
+#endif
+
 bool serverpickup(int i, int sender)         // server side item pickup, acknowledge first client that gets it
 {
     const char *hn = sender >= 0 && clients[sender]->type == ST_TCPIP ? clients[sender]->hostname : NULL;
@@ -2173,14 +2182,11 @@ bool serverpickup(int i, int sender)         // server side item pickup, acknowl
             }
         }
 #ifdef OUTBREAK_BROWSER_SOLO
-        if(m_fourteam && sololoot::enabled() && (cl->life.locked() || cl->outbreakextracted ||
+        if(m_fourteam && sololoot::enabled() && (sololoot::gun(e.type) >= 0 || cl->life.locked() || cl->outbreakextracted ||
            cl->state.state != CS_ALIVE || !cl->state.canpickup(e.type))) return false;
 #endif
         sendf(-1, 1, "ri3", SV_ITEMACC, i, sender);
         cl->state.pickup(sg->sents[i].type);
-#ifdef OUTBREAK_BROWSER_SOLO
-        if(m_fourteam && sololoot::enabled()) sololoot::load(cl->state, e.type);
-#endif
         if (m_lss && sg->sents[i].type == I_GRENADE) cl->state.pickup(sg->sents[i].type); // get two nades at lss
     }
     e.spawned = false;
@@ -2708,6 +2714,8 @@ void resetserver(const char *newname, int newmode, int newtime)
     sg->outbreaklastphase = -1;
 #ifdef OUTBREAK_BROWSER_SOLO
     solo::resetinfected();
+    sololoot::loose.setsize(0);
+    sololoot::serial = 0;
     EM_ASM({ if(Module.director) Module.director.reset(); });
 #endif
     sg->outbreaknextupdate = 0;
@@ -5094,7 +5102,11 @@ void serverslice(uint timeout)   // main server update, called from cube main lo
     if(sg->minremain > 0 && !sg->sispaused)
     {
 #ifdef OUTBREAK_BROWSER_SOLO
-        if(m_fourteam && sg->gamemillis < outbreak_round::DURATION_MS) solo::update();
+        if(m_fourteam && sg->gamemillis < outbreak_round::DURATION_MS)
+        {
+            if(sololoot::enabled()) loopv(clients) sololoot::tick(*clients[i]);
+            solo::update();
+        }
 #endif
         processevents();
         checkitemspawns(diff);

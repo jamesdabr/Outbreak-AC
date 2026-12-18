@@ -52,7 +52,11 @@ void renderent(entity &e)
     const char *mdlname = entmdlnames[isitem(e.type) && !(m_lss && e.type == I_GRENADE) ? e.type - I_CLIPS + 1 : 0];  // render double nades in lss
 #ifdef OUTBREAK_BROWSER_SOLO
     if(sololoot::enabled() && sololoot::gun(e.type) >= 0)
-        mdlname = e.type == I_AMMO ? "weapons/assault/world" : "weapons/pistol/world";
+    {
+        rendermodel(sololoot::groundmodel(sololoot::gun(e.type)), ANIM_MAPMODEL, 0, 0,
+                    vec(e.x, e.y, S(e.x, e.y)->floor + float(e.attr1)/ENTSCALE10), 0, 30, 0);
+        return;
+    }
 #endif
     float z = (float)(1+sinf(lastmillis/100.0f+e.x+e.y)/20), yaw = lastmillis/10.0f;
     rendermodel(mdlname, ANIM_MAPMODEL|ANIM_LOOP|ANIM_DYNALLOC, 0, 0, vec(e.x, e.y, z+S(e.x, e.y)->floor + float(e.attr1) / ENTSCALE10), 0, yaw, 0);
@@ -313,6 +317,9 @@ void rendereditentities()
 void renderentities()
 {
     if(editmode && !cleanedit) return;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(sololoot::enabled()) sololoot::renderdrops();
+#endif
     loopv(ents)
     {
         entity &e = ents[i];
@@ -366,17 +373,6 @@ void pickupeffects(int n, playerent *d)
     e.spawned = false;
     if(!d) return;
     d->pickup(e.type);
-#ifdef OUTBREAK_BROWSER_SOLO
-    if(sololoot::enabled())
-    {
-        int g = sololoot::load(*d, e.type);
-        if(g >= 0 && (d->weaponsel->type == GUN_KNIFE || g == GUN_ASSAULT) && d->weaponsel->type != g)
-        {
-            if(d == player1) d->weaponswitch(d->weapons[g]);
-            else d->selectweapon(g);
-        }
-    }
-#endif
     if (m_lss && e.type == I_GRENADE) d->pickup(e.type); // get 2
     itemstat *is = d->itemstats(e.type);
     if(d!=player1 && d->type!=ENT_BOT) return;
@@ -411,6 +407,9 @@ extern int lastspawn;
 
 void trypickup(int n, playerent *d)
 {
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(sololoot::enabled() && sololoot::gun(ents[n].type) >= 0) return;
+#endif
     entity &e = ents[n];
     switch(e.type)
     {

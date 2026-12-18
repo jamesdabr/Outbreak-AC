@@ -15,9 +15,12 @@ Each phase lasts five minutes. Gather supplies, follow the exit direction when t
 
 ## Blackwood survival round
 
-Choose **Play solo** on Blackwood. All 16 survivors spawn with a knife, 100 health and no armour. Follow the approach road to find a pistol, then check work areas and buildings for rifles and supplies. Walk over an item to take it. CPUs look for supplies too.
+Choose **Play solo** on Blackwood. All 16 survivors spawn with a knife, 100 health and no armour. Follow the approach road to find a pistol, then check work areas and buildings for rifles and supplies. Walk over medicine and armour to collect them. Firearms require a separate action. CPUs look for supplies too.
 
-- **1** selects the pistol, **2** the assault rifle and **3** the knife. Scroll up for the next available weapon or down for the previous one. The strip below the ammo count highlights the equipped weapon. Empty guns disappear from the strip once you switch away. The first firearm equips automatically. Pistol pickups give 20 rounds and rifles give 40, including the loaded magazine. Additional pickups replenish ammo.
+- Press **E** near a firearm to stow it. The HUD shows its loaded and spare rounds. You keep your current weapon in hand. Fresh pistols carry 20 rounds and rifles 40, including the loaded magazine.
+- **1** and **2** select firearm slots. **3** always selects the knife. Scroll to cycle occupied slots. You can carry two of the same firearm with separate ammo counts. A draw takes 0.3 seconds for the knife, 0.5 for a pistol and 0.8 for a rifle.
+- With both slots full, select a firearm and hold **E** for 0.75 seconds to exchange it with the nearby gun. Releasing early or leaving the pickup cancels the swap. **G** drops the equipped firearm and returns you to the knife. Dropped weapons keep their magazine and spare ammo. The oldest drop is removed if there are more than 96 loose guns.
+- Press **R** to reload. A pistol takes 1.8 seconds and a rifle 2.5. You cannot fire while reloading or drawing. Switching before the reload finishes cancels it without transferring rounds. Empty firearms stay in their slot.
 - Health packs immediately restore up to 33 health. Helmets add 25 armour and vests add 50. Both bars cap at 100. There is no stored medical inventory.
 - Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes hit harder and the rare Apex can strike multiple survivors nearby. Live special attacks use simplified timing and damage. The separate showcase encounters below demonstrate their longer ability sequences.
 - Lethal damage downs a survivor. Hold **F** near a downed teammate for five seconds to revive them with 40 health under normal conditions. Bleed-out takes 60, 30 or 15 seconds depending on the phase when downed. Bleeding out during Gather respawns you with a knife. After Gather, bleeding out eliminates you.

@@ -72,11 +72,23 @@ void selectweapon(weapon *w)
     }
 }
 
+#ifdef OUTBREAK_BROWSER_SOLO
+COMMANDF(solotake, "d", (int held) { if(!ispaused || !held) sololoot::take(held != 0); });
+COMMANDF(solodrop, "", () { if(keypressed && !ispaused) sololoot::drop(); });
+#endif
+
 void requestweapon(char *ws)
 {
     int w = getlistindex(ws, gunnames, true, 0);
     if(keypressed && player1->state == CS_ALIVE && w >= 0 && !ispaused)
     {
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(sololoot::enabled())
+        {
+            sololoot::choose(w == GUN_PISTOL ? 0 : w == GUN_ASSAULT ? 1 : 2);
+            return;
+        }
+#endif
         if (player1->akimbo && w == GUN_PISTOL) w = GUN_AKIMBO;
         selectweapon(player1->weapons[w]);
     }
@@ -87,6 +99,9 @@ void shiftweapon(int *s)
 {
     if(keypressed && player1->state == CS_ALIVE && !ispaused)
     {
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(sololoot::enabled()) { sololoot::cycle(*s); return; }
+#endif
         if(!player1->weaponsel->deselectable()) return;
 
         weapon *curweapon = player1->weaponsel;
@@ -1010,6 +1025,9 @@ void weapon::attacksound()
 
 bool weapon::reload(bool autoreloaded)
 {
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(sololoot::enabled()) return !autoreloaded && sololoot::reload(owner->clientnum);
+#endif
     if(mag>=info.magsize || ammo<=0) return false;
     updatelastaction(owner);
     reloading = lastmillis;
@@ -1732,6 +1750,7 @@ void shoot(playerent *p, vec &targ)
     if(p->state!=CS_ALIVE || p->combat.downed || (p == player1 && outbreakactive() && outbreakreviving)) return;
 #ifdef OUTBREAK_BROWSER_SOLO
     if(solorecovery(p->clientnum)) return;
+    if(sololoot::enabled() && p == player1 && sololoot::kits[0].doing != sololoot::READY) return;
 #endif
     weapon *weap = p->weaponsel, *bweap = p->weapons[GUN_GRENADE];
     if(bweap->busy()) bweap->attack(targ); // continue ongoing nade action

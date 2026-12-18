@@ -1,5 +1,6 @@
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
+#include "sololoot.h"
 #include "stalker.h"
 #include "predator.h"
 #include <emscripten/emscripten.h>
@@ -1001,8 +1002,33 @@ void renderclient(playerent *d, const char *mdlname, const char *vwepname, int t
     else if(!d->move && !d->strafe)                 { anim = (d->crouching ? ANIM_CROUCH_IDLE : ANIM_IDLE)|ANIM_LOOP; }
     else                                            { anim = (d->crouching ? ANIM_CROUCH_WALK : ANIM_RUN)|ANIM_LOOP; speed = 1860/d->maxspeed; }
     if(d->move < 0)                                 { anim |= ANIM_REVERSE; }
-    modelattach a[3];
+#ifdef OUTBREAK_BROWSER_SOLO
+    bool carrying = sololoot::enabled() && d->state == CS_ALIVE && d->clientnum >= 0 && d->clientnum < MAXCLIENTS;
+    if(carrying && sololoot::pose(d->clientnum, anim, basetime, speed))
+        anim |= ANIM_NOINTERP;
+#endif
+    modelattach a[5];
     int numattach = 0;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(carrying)
+    {
+        const sololoot::kit &k = sololoot::kits[d->clientnum];
+        int slot = k.shown(sololoot::now());
+        bool handsfree = (anim & ANIM_INDEX) == ANIM_TRIGGER || (anim & ANIM_INDEX) == ANIM_GUN_IDLE || d->combat.downed;
+        vwepname = handsfree ? NULL : k.type(slot) == GUN_ASSAULT ? "weapons/assault/world" :
+                   k.type(slot) == GUN_PISTOL ? "weapons/pistol/world" : "weapons/knife/world";
+        if(vwepname) a[numattach++] = modelattach("tag_weapon", vwepname);
+        loopi(3)
+        {
+            if((i == slot && !handsfree) || k.type(i) < 0) continue;
+            const char *name = i == 2 ? "outbreak/belt" : k.type(i) == GUN_ASSAULT ?
+                (i ? "outbreak/rifle_right" : "outbreak/rifle_left") :
+                (i ? "outbreak/pistol_right" : "outbreak/pistol_left");
+            a[numattach++] = modelattach("tag_weapon", name);
+        }
+    }
+    else
+#endif
     if(vwepname)
     {
         a[numattach].name = vwepname;

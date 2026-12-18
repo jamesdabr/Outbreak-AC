@@ -6,21 +6,51 @@ namespace sololoot
 {
     inline bool enabled() { return ob_browser_map::checkpoint && !ob_browser_map::walkthrough; }
     inline int gun(int item) { return item == I_AMMO ? GUN_ASSAULT : item == I_CLIPS ? GUN_PISTOL : -1; }
+    inline const char *groundmodel(int g)
+    {
+        return g == GUN_ASSAULT ? "outbreak/ground_assault" : "outbreak/ground_pistol";
+    }
     inline void start(playerstate &p)
     {
         p.primary = GUN_ASSAULT;
         p.gunselect = GUN_KNIFE;
         loopi(NUMGUNS) if(i != GUN_KNIFE) p.mag[i] = p.ammo[i] = 0;
     }
-    // Both sides apply this after the stock ammo award. Load from that award,
-    // never create extra ammunition on pickup.
-    inline int load(playerstate &p, int item)
+
+    enum { KNIFE_SLOT = 2, SWAP_MS = 750, RISE_MS = 900 };
+    enum action { READY, DRAW, RELOAD, SWAP, RISE };
+    struct firearm
     {
-        int g = gun(item);
-        if(g < 0 || p.mag[g] || !p.ammo[g]) return -1;
-        p.mag[g] = min(p.ammo[g], int(guns[g].magsize));
-        p.ammo[g] -= p.mag[g];
-        return g;
-    }
+        int type, mag, reserve;
+        firearm(int t = -1, int m = 0, int r = 0) : type(t), mag(m), reserve(r) {}
+    };
+    struct kit
+    {
+        firearm slots[2];
+        int active = KNIFE_SLOT, destination = KNIFE_SLOT;
+        action doing = READY;
+        int started = 0, duration = 0, target = -1;
+        int type(int slot) const { return slot == KNIFE_SLOT ? GUN_KNIFE : slots[slot].type; }
+        void begin(action a, int now, int ms)
+        {
+            doing = a;
+            started = now;
+            duration = ms;
+        }
+        int shown(int now) const
+        {
+            return doing == DRAW && (now-started)*2 >= duration ? destination : active;
+        }
+    };
+    extern kit kits[MAXCLIENTS];
+    int now();
+    void choose(int slot);
+    void cycle(int direction);
+    void take(bool held);
+    void drop();
+    bool reload(int cn);
+    const char *prompt();
+    void renderdrops();
+    bool pose(int cn, int &anim, int &base, float &speed);
 }
 #endif

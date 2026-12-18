@@ -1,0 +1,262 @@
+// Included by the embedded server only. No inventory messages on the network.
+namespace sololoot
+{
+    kit kits[MAXCLIENTS];
+    struct loosegun
+    {
+        vec foot;
+        firearm item;
+        int id;
+    };
+    static vector<loosegun> loose;
+    static int serial;
+    static const int MAX_DROPS = 96;
+    static const float REACH = 4.0f;
+    int now() { return sg->gamemillis; }
+
+    static bool live(int cn)
+    {
+        if(!m_fourteam || !enabled() || !clients.inrange(cn) || now() >= outbreak_round::DURATION_MS) return false;
+        const client &c = *clients[cn];
+        return c.type != ST_EMPTY && c.state.state == CS_ALIVE && !c.life.locked() && !c.outbreakextracted;
+    }
+
+    static bool available(int cn)
+    {
+        return live(cn) && !solorecovery(cn) && clients[cn]->life.intent < 0 && kits[cn].doing != RISE;
+    }
+
+    // Only the equipped slot uses the engine's type-indexed live ammo counters.
+    // Two pistols can therefore keep different magazines.
+    static firearm current(client &c)
+    {
+        const kit &k = kits[c.clientnum];
+        int g = k.type(k.active);
+        return firearm(g, c.state.mag[g], c.state.ammo[g]);
+    }
+
+    static void equip(client &c, int slot)
+    {
+        kit &k = kits[c.clientnum];
+        k.active = k.destination = slot;
+        int g = k.type(slot);
+        playerent &d = *getclient(c.clientnum);
+        c.state.gunselect = g;
+        d.selectweapon(g);
+        d.nextweaponsel = d.weaponsel;
+        d.weaponchanging = 0;
+        if(slot != KNIFE_SLOT)
+        {
+            d.mag[g] = c.state.mag[g] = k.slots[slot].mag;
+            d.ammo[g] = c.state.ammo[g] = k.slots[slot].reserve;
+        }
+    }
+
+    static bool draw(int cn, int slot)
+    {
+        if(!available(cn) || slot < 0 || slot > KNIFE_SLOT) return false;
+        kit &k = kits[cn];
+        int g = k.type(slot);
+        if(g < 0 || slot == k.active || (k.doing != READY && k.doing != RELOAD)) return false;
+        k.destination = slot;
+        k.begin(DRAW, now(), g == GUN_KNIFE ? 300 : g == GUN_PISTOL ? 500 : 800);
+        return true;
+    }
+
+    void choose(int slot) { draw(0, slot); }
+    void cycle(int direction)
+    {
+        for(int n = 1; n <= 2; ++n)
+            if(draw(0, (kits[0].active + (direction > 0 ? n : -n) + 3)%3)) break;
+    }
+
+    bool reload(int cn)
+    {
+        if(!available(cn)) return false;
+        kit &k = kits[cn];
+        if(k.doing != READY || k.active == KNIFE_SLOT) return false;
+        firearm w = current(*clients[cn]);
+        if(w.mag >= magsize(w.type) || w.reserve <= 0) return false;
+        k.begin(RELOAD, now(), w.type == GUN_PISTOL ? 1800 : 2500);
+        return true;
+    }
+
+    static void leave(client &c, firearm item)
+    {
+        if(loose.length() >= MAX_DROPS) loose.remove(0);
+        loosegun &l = loose.add();
+        l.foot = c.state.o;
+        if(!OUTBORD(l.foot.x, l.foot.y)) l.foot.z = S(int(l.foot.x), int(l.foot.y))->floor;
+        l.item = item;
+        l.id = -(++serial + 1); // -1 means none, nonnegative IDs are map entities.
+    }
+
+    void drop()
+    {
+        if(!available(0)) return;
+        kit &k = kits[0];
+        if(k.active == KNIFE_SLOT || (k.doing != READY && k.doing != RELOAD)) return;
+        client &c = *clients[0];
+        leave(c, current(c));
+        k.slots[k.active] = firearm();
+        equip(c, KNIFE_SLOT);
+        k.begin(DRAW, now(), 300);
+    }
+
+    static bool reachable(client &c, const vec &foot, float &best)
+    {
+        float dist = c.state.o.dist(foot);
+        if(dist > best) return false;
+        vec point(foot); point.z += 1;
+        vec end(point);
+        intersectgeometry(getclient(c.clientnum)->o, end);
+        if(end.dist(point) > .15f) return false;
+        best = dist;
+        return true;
+    }
+
+    static int nearby(client &c, firearm &item)
+    {
+        float best = REACH;
+        int id = -1;
+        loopv(sg->sents)
+        {
+            const server_entity &e = sg->sents[i];
+            int g = gun(e.type);
+            if(g < 0 || !e.spawned || !ents.inrange(i) || !reachable(c, vec(e.x,e.y,ents[i].z), best)) continue;
+            int rounds = ammostats[g].add, loaded = min(rounds, magsize(g));
+            item = firearm(g, loaded, rounds-loaded);
+            id = i;
+        }
+        loopv(loose) if(reachable(c, loose[i].foot, best))
+        {
+            id = loose[i].id;
+            item = loose[i].item;
+        }
+        return id;
+    }
+
+    static int freehand(const kit &k, int g)
+    {
+        int preferred = g == GUN_PISTOL ? 0 : 1;
+        if(k.type(preferred) < 0) return preferred;
+        return k.type(1-preferred) < 0 ? 1-preferred : -1;
+    }
+
+    static void acquire(client &c, int id, firearm item, int slot)
+    {
+        kit &k = kits[c.clientnum];
+        if(id >= 0)
+        {
+            server_entity &e = sg->sents[id];
+            e.spawned = ents[id].spawned = false;
+            e.spawntime = spawntime(e.type);
+        }
+        else loopv(loose) if(loose[i].id == id) { loose.remove(i); break; }
+        if(slot == k.active) leave(c, current(c));
+        k.slots[slot] = item;
+        if(slot == k.active)
+        {
+            equip(c, slot);
+            k.begin(DRAW, now(), item.type == GUN_ASSAULT ? 800 : 500);
+        }
+    }
+
+    static void interact(client &c)
+    {
+        kit &k = kits[c.clientnum];
+        if(!available(c.clientnum) || k.doing != READY) return;
+        firearm item;
+        int id = nearby(c, item);
+        if(id == -1) return;
+        int slot = freehand(k, item.type);
+        if(slot >= 0) acquire(c, id, item, slot);
+        else if(k.active != KNIFE_SLOT)
+        {
+            k.target = id;
+            k.begin(SWAP, now(), SWAP_MS);
+        }
+    }
+
+    void take(bool held)
+    {
+        if(!held) { if(kits[0].doing == SWAP) kits[0].doing = READY; }
+        else if(available(0)) interact(*clients[0]);
+    }
+
+    static void tick(client &c)
+    {
+        int cn = c.clientnum;
+        kit &k = kits[cn];
+        if(k.doing == READY) return;
+        if(!live(cn) || (c.life.intent >= 0 && k.doing != RISE)) { k.doing = READY; return; }
+        firearm item;
+        if(k.doing == SWAP && nearby(c, item) != k.target) { k.doing = READY; return; }
+        if(now() - k.started < k.duration) return;
+        action done = k.doing;
+        k.doing = READY;
+        if(done == SWAP) acquire(c, k.target, item, k.active);
+        if(done == DRAW && k.active != k.destination)
+        {
+            if(k.active != KNIFE_SLOT) k.slots[k.active] = current(c);
+            equip(c, k.destination);
+        }
+        if(done == RELOAD)
+        {
+            firearm w = current(c);
+            int n = min(magsize(w.type)-w.mag, w.reserve);
+            k.slots[k.active] = firearm(w.type, w.mag+n, w.reserve-n);
+            equip(c, k.active);
+        }
+    }
+
+    const char *prompt()
+    {
+        if(!available(0)) return NULL;
+        kit &k = kits[0];
+        static string text;
+        if(k.doing != READY)
+        {
+            const char *label = k.doing == RELOAD ? "Reloading" : k.doing == SWAP ? "Swapping" : "Drawing";
+            formatstring(text)("%s %d%%", label, clamp((now()-k.started)*100/k.duration, 0, 100));
+            return text;
+        }
+        firearm item;
+        if(nearby(*clients[0], item) == -1) return NULL;
+        const char *name = guns[item.type].title;
+        if(freehand(k, item.type) >= 0) formatstring(text)("[E] Pick up %s | %d / %d", name, item.mag, item.reserve);
+        else if(k.active == KNIFE_SLOT) return "Select a firearm to swap";
+        else formatstring(text)("[Hold E] Swap %s for %s | %d / %d", guns[k.type(k.active)].title, name, item.mag, item.reserve);
+        return text;
+    }
+
+    void renderdrops()
+    {
+        loopv(loose)
+        {
+            const loosegun &l = loose[i];
+            rendermodel(groundmodel(l.item.type), ANIM_MAPMODEL, 0, 0, l.foot, 0, 30, 0);
+        }
+    }
+}
+
+bool sololoot::pose(int cn, int &anim, int &base, float &speed)
+{
+    if(!live(cn)) return false;
+    const kit &k = kits[cn];
+    int elapsed = now()-k.started, duration = k.duration;
+    int target = clients[cn]->life.intent;
+    if(clients.inrange(target) && clients[target]->life.helper == cn)
+    {
+        anim = ANIM_TRIGGER;
+        elapsed = now() - clients[target]->life.started;
+        duration = outbreak_round::REVIVE_MS;
+    }
+    else if(k.doing == RELOAD) anim = ANIM_GUN_RELOAD;
+    else if(k.doing == DRAW || k.doing == SWAP) anim = ANIM_GUN_THROW;
+    else if(k.doing == RISE) anim = ANIM_GUN_IDLE;
+    else return false;
+    base = lastmillis - clamp(elapsed, 0, duration);
+    speed = duration/24.0f;
+    return true;
+}
