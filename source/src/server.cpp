@@ -2739,6 +2739,7 @@ void resetserver(const char *newname, int newmode, int newtime)
 #ifdef OUTBREAK_BROWSER_SOLO
     solo::resetinfected();
     sololoot::loose.setsize(0);
+    loopi(MAXCLIENTS) sololoot::collected[i].setsize(0);
     sololoot::serial = 0;
     solo_director::reset();
 #endif

@@ -9,7 +9,7 @@ git pull --ff-only origin main
 
 The first launch downloads the build tools and can take several minutes. Leave Terminal open. In Chrome, select **Blackwood · Three exits** and click **Play solo**. Click inside the game to take control. If Chrome is not your default browser, use `./play-browser.sh --no-open` and paste the printed local address into Chrome.
 
-You start with a knife alongside three CPU teammates. Press **E** near a firearm to collect it, then use **1**, **2** or the mouse wheel to equip it. **3** always selects the knife. Hold **E** to swap when full, press **G** to drop a firearm and **R** to reload. Hold **M** for the map and **Tab** for squad and total alive counts. In Blackwood Solo, the Director sets the number of seats. Defend the exit for 30 seconds, then board before the seats fill or time runs out. Open **Settings → Director logs** to copy a previous round. See the [full controls and extraction rules](web/solo/README.md).
+You start with a knife alongside three CPU teammates. Press **E** near a firearm to collect it, then use **1**, **2** or the mouse wheel to equip it. Walk over a matching gun for extra reserve ammo. **3** always selects the knife. Hold **E** to swap when full, press **G** to drop a firearm and **R** to reload. Hold **M** for the map and **Tab** for squad and total alive counts. In Blackwood Solo, the Director sets the number of seats. Defend the exit for 30 seconds, then board before the seats fill or time runs out. Open **Settings → Director logs** to copy a previous round. See the [full controls and extraction rules](web/solo/README.md).
 
 ## What is AssaultCube?
 AssaultCube is a **FREE**, multiplayer, first-person shooter game, based on the

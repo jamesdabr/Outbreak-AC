@@ -58,7 +58,7 @@ check('Gunfire in Gather',{time:120000,seed:1973},{},['INVESTIGATE',4,2,0]);
 check('Standard firefight',{},{},['INVESTIGATE',4,4,0]);
 check('Overrun',{seed:1973},{},['OVERRUN',4,10,0]);
 check('Surge spent',{seed:1973},{overrunUsed:true},['INVESTIGATE',4,4,0]);
-check('Revive under fire',{revive:true},{},hold);
+check('Revive under fire',{revive:true},{},['INVESTIGATE',4,4,0]);
 check('Cooldown',{},{recoveryUntil:{NW:550000}},hold);
 check('Full but mobile',{seed:1973},{walkers:caps.walkers},['INVESTIGATE',4,0,0]);
 check('All slots reserved',{},{walkers:caps.walkers-2,pendingWalkers:2,available:[]},hold);
@@ -96,7 +96,7 @@ const recent=snapshot({time:500000,phase:1,players:roster(),events:[
   {time:485000,region:'NW',down:false},{time:485001,region:'NW',down:true}],seed:1,exit});
 assert.equal(recent.regions.NW.shots15s,0);
 assert.equal(recent.regions.NW.downs15s,1);
-assert.equal(evaluate(recent,population())[0].reason,'Down or revive protection');
+assert.equal(evaluate(recent,population())[0].reason,'Quiet region');
 
 // Replay an accepted event followed by a second decision in the same region.
 const during=generate({time:540000,seed:1973});
@@ -126,7 +126,13 @@ const wave = run(generate({time:45000,shots:0}),scheduled);
 assert.equal(wave.decisions.filter(d=>d.event==='HORDE').length,1);
 assert.equal(wave.decisions[0].commands[0].sites.length,12);
 assert.equal(run(generate({time:44999,shots:0}),scheduled).decisions[0].event,'PATROL');
-assert.equal(run(generate({time:45000,shots:0,revive:true}),scheduled).decisions[0].event,'HOLD');
+assert.equal(run(generate({time:45000,shots:1,revive:true}),scheduled).decisions[0].event,'HORDE');
+const rescue = generate({time:45000,shots:1,revive:true});
+rescue.regions.NW.reviving=0;
+rescue.regions.NW.downs15s=1;
+assert.equal(run(rescue,scheduled).decisions[0].event,'HORDE');
+assert.equal(run(rescue,{...scheduled,recoveryUntil:{NW:50000}}).decisions[0].reason,'Regional recovery');
+assert.equal(run(recent,live).decisions[0].event,'PATROL');
 assert.equal(run(generate({time:44000,shots:6}),scheduled).decisions[0].event,'INVESTIGATE');
 // Only a committed wave starts the global timer. Rejected orders can retry.
 globalThis.crypto ??= require("node:crypto").webcrypto;

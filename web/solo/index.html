@@ -120,7 +120,7 @@ dialog button+button{margin-left:2em}
 <div>
 <div class="tag">Solo play &nbsp; / &nbsp; 15 min</div>
 <h1>Solo<br>extraction</h1>
-<p id="briefing">Start with a knife. Press E to collect a firearm, then select its slot. Walk over medicine and armour. Survive and extract.</p>
+<p id="briefing">Start with a knife. Press E to take a gun, then select its slot. Walk over a matching gun for ammo, or collect medicine and armour.</p>
 <button id="start">Play solo <span>⟶</span></button>
 <div id="tour"><label for="site">Walkthrough start</label>
 <select id="site"><option value="0">A · Highway gate</option><option value="1">B · Emergency helipad</option><option value="2">C · Railway yard</option>
@@ -440,7 +440,7 @@ const map = byId('map');
 map.onchange = () => {
   byId('menu').classList.toggle('checkpoint', map.value === 'checkpoint');
   byId('briefing').textContent = map.value === 'checkpoint'
-    ? 'Start with a knife. Press E to collect a firearm, then select its slot. Walk over medicine and armour. Survive and extract.'
+    ? 'Start with a knife. Press E to take a gun, then select its slot. Walk over a matching gun for ammo, or collect medicine and armour.'
     : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';
   byId('mapKey').hidden = byId('tour').hidden = byId('plan').hidden = map.value !== 'checkpoint';
   byId('destination').textContent = map.value === 'checkpoint' ? '1 of 3 at 10:00' : 'Revealed at 10:00';

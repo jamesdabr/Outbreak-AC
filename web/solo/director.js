@@ -86,7 +86,6 @@
       const commands = [];
       const decision = (event, reason) => ({region:key, event, reason, commands});
       const siege = key === 'Exit';
-      if(!siege && (r.reviving || r.downed || r.downs15s)) return decision('HOLD','Down or revive protection');
       if(recoveryUntil[key] > state.timeMs) return decision('HOLD','Regional recovery');
       const atExit = siege || (!state.extraction && state.phase === 'Attempt to exit' && r.nearExit >= 2);
       const loud = r.shots15s >= 6;
