@@ -19,12 +19,24 @@
     return {overrun: next(), apex: next()};
   }
 
-  function snapshot({time, phase, exit, players, events, seed}) {
-    const regions = Object.fromEntries(sectors.map(key => [key, {
+  // The server fixes this offer at the start of the last phase. Count
+  // recoverable survivors too, so rescuing someone never costs a seat.
+  function capacity(alive, teams) {
+    if(teams <= 1) return alive;
+    return Math.min(alive, Math.max(2, Math.ceil(alive * (teams === 2 ? 2/3 : teams === 3 ? 0.6 : 0.5))));
+  }
+
+  function snapshot({time, phase, exit, players, events, seed, extraction}) {
+    const emptyArea = () => ({
       active: [], squads: [], downed: 0, reviving: 0, shots15s: 0, downs15s: 0, nearExit: 0
-    }]));
+    });
+    const regions = Object.fromEntries(sectors.map(key => [key, emptyArea()]));
     const revealed = phase === 0 ? null : exit;
-    const roster = players.map(p => ({...p, region: p.position ? region(p.position) : null}));
+    // Group the exit approach across district boundaries, including a lone defender.
+    const siege = phase === 2 && extraction && revealed;
+    if(siege) regions.Exit = emptyArea();
+    const areaOf = pos => siege && distance(pos,revealed)<=80 ? 'Exit' : region(pos);
+    const roster = players.map(p => ({...p, region: p.position ? areaOf(p.position) : null}));
     for(const p of roster) {
       if(!p.region) continue;
       const area = regions[p.region];
@@ -35,13 +47,13 @@
       if(p.life !== 'active') continue;
       area.active.push(p.id);
       if(!area.squads.includes(p.team)) area.squads.push(p.team);
-      if(revealed && distance(p.position, revealed) <= 48) area.nearExit++;
+      if(p.region==='Exit' || (revealed && !siege && distance(p.position, revealed) <= 48)) area.nearExit++;
     }
     for(const e of events) {
       if(e.time > time-15000 && e.time <= time)
-        regions[e.region][e.down ? 'downs15s' : 'shots15s']++;
+        regions[e.position ? areaOf(e.position) : e.region][e.down ? 'downs15s' : 'shots15s']++;
     }
-    return {timeMs: time, phase: phases[phase], exit: revealed, players: roster, regions, seed, rolls: rolls(seed)};
+    return {timeMs: time, phase: phases[phase], exit: revealed, players: roster, regions, extraction, seed, rolls: rolls(seed)};
   }
 
   // The caller supplies confirmed population, reservations and spawn checks.
@@ -62,6 +74,9 @@
       return [hold('Inconsistent Walker inventory')];
     // Resolve competing regions in one pass, reserving every actor and site once.
     const idle = [...available], usedSites = new Set();
+    // Leave room for the first exit wave as the run ends. Orders for the
+    // approach consume that reserve first, without evicting visible actors.
+    let reserved = world.live && state.timeMs >= 570000 ? Math.max(0,12-(world.local.Exit || 0)) : 0;
     let hordeDue = world.live && state.timeMs >= world.nextHorde;
     let surge = !overrunUsed && state.rolls.overrun <= 10 && state.phase !== 'Gather';
     const active = Object.entries(state.regions).filter(([,r]) => r.active.length)
@@ -70,9 +85,10 @@
     return active.map(([key,r]) => {
       const commands = [];
       const decision = (event, reason) => ({region:key, event, reason, commands});
-      if(r.reviving || r.downed || r.downs15s) return decision('HOLD','Down or revive protection');
+      const siege = key === 'Exit';
+      if(!siege && (r.reviving || r.downed || r.downs15s)) return decision('HOLD','Down or revive protection');
       if(recoveryUntil[key] > state.timeMs) return decision('HOLD','Regional recovery');
-      const atExit = state.phase === 'Attempt to exit' && r.nearExit >= 2;
+      const atExit = siege || (!state.extraction && state.phase === 'Attempt to exit' && r.nearExit >= 2);
       const loud = r.shots15s >= 6;
       const horde = hordeDue && !atExit && r.active.length >= 2 && (world.local[key] || 0) < 10;
       const apex = atExit && state.rolls.apex <= 20;
@@ -85,9 +101,10 @@
       const blocked = [];
       function spawn(kind, count) {
         if(!count) return;
-        const budget = kind === 'Walker' ? free : special;
+        const budget = kind === 'Walker' ? Math.max(0,free-(siege ? 0 : reserved)) : special;
         const allowed = Math.min(budget, count);
-        if(allowed < count) blocked.push(kind === 'Walker' ? 'Walker cap' : 'Predator cap');
+        if(allowed < count) blocked.push(kind !== 'Walker' ? 'Predator cap' :
+          budget < free ? 'Exit reserve' : 'Walker cap');
         if(!allowed) return;
         if(!sites) { blocked.push('Spawn checks unavailable'); return; }
         const selected = [];
@@ -122,9 +139,9 @@
         return commands.length ? {...decision('HUNT','Isolated survivor'), recoveryMs:45000}
                                : decision('HOLD',blocked.join(', '));
       }
-      const overrun = surge && loud;
-      const standard = atExit || horde ? 12 : state.phase === 'Gather' ? 8 : 10;
-      const goal = overrun ? 16 : standard;
+      const overrun = !siege && surge && loud;
+      const standard = siege ? Math.min(18, 8 + 2*r.active.length + 2*(r.squads.length-1)) : atExit || horde ? 12 : state.phase === 'Gather' ? 8 : 10;
+      const goal = overrun ? Math.max(16,standard) : standard;
       const need = Math.max(0, goal-(world.local[key] ?? 0));
       // A distant idle Walker cannot cross the map before its search expires.
       const redirected = [];
@@ -142,20 +159,22 @@
       const added = redirected.length + commands.reduce((n,c) => n+(c.kind === 'Walker' ? c.sites.length : 0),0);
       const escalated = overrun && added > Math.max(0, standard-(world.local[key] ?? 0));
       if(escalated) surge = false;
+      if(siege) reserved = Math.max(0,reserved-added);
       if(horde && added) hordeDue = false;
-      const event = !commands.length ? 'HOLD' : escalated ? 'OVERRUN' : horde && added ? 'HORDE' : atExit ? 'CONVERGE' : 'INVESTIGATE';
+      const event = !commands.length ? 'HOLD' : siege ? 'EXIT HORDE' : escalated ? 'OVERRUN' : horde && added ? 'HORDE' : atExit ? 'CONVERGE' : 'INVESTIGATE';
       const result = decision(event, blocked.join(', ') || (atExit ? 'Exit approach' : horde ? 'Periodic horde' : need ? 'Gunfire' : 'Local group sufficient'));
-      if(commands.length) result.recoveryMs = event === 'OVERRUN' ? 90000 : event === 'HORDE' ? 45000 : 30000;
+      if(commands.length) result.recoveryMs = siege ? 8000 : event === 'OVERRUN' ? 90000 : event === 'HORDE' ? 45000 : 30000;
       return result;
     });
   }
 
   function observe(publish) {
-    let events, frame, seed, nextHorde, world, recoveryUntil, apexUsed, overrunUsed, orders, report;
+    let events, frame, seed, extraction, nextHorde, world, recoveryUntil, apexUsed, overrunUsed, orders, report;
     const kinds = ['Walker','Stalker','Screamer','Brute','Apex'];
     return {
       reset() {
         recoveryUntil = {};
+        extraction = null;
         nextHorde = 45000;
         apexUsed = overrunUsed = false;
         events = [];
@@ -163,33 +182,54 @@
         seed = crypto.getRandomValues(new Uint32Array(1))[0];
         publish(null);
       },
+      open(alive,teams) {
+        extraction ??= {alive,teams,seats:capacity(alive,teams),boarding:0};
+        return extraction.seats;
+      },
+      defend(time) { extraction.boarding ||= time; },
       activity(time,x,y,down) {
-        events.push({time,region:region([x,y]),down:!!down});
+        events.push({time,position:[x,y],down:!!down});
       },
       begin(time,phase,exit) {
         events = events.filter(e => e.time > time-15000);
-        frame = {time,phase,exit,players:[],events,seed};
+        frame = {time,phase,exit,players:[],events,seed,extraction:extraction && {...extraction}};
         world = {live:true,nextHorde,walkers:0,predators:0,pendingWalkers:0,pendingPredators:0,local:{},
-          available:[],sites:[],recoveryUntil:{...recoveryUntil},apexUsed,overrunUsed,actors:[]};
+          available:[],sites:[],recoveryUntil:{...recoveryUntil},apexUsed,overrunUsed,actors:[],retired:[]};
       },
       player(id,team,life,health,helper,position) {
         frame.players.push({id,team,life:lives[life],health,helper:helper < 0 ? null : helper,position});
       },
+      distant(x,y) {
+        const living = frame.players.filter(p=>p.life==='active' || p.life==='downed');
+        return living.length > 0 && living.every(p=>p.position && distance(p.position,[x,y]) > 130);
+      },
+      retired(id,kind) { world.retired.push({id,kind:kinds[kind]}); },
       actor(id, kind, x, y, hp, idle) {
-        const key = region([x,y]);
-        world.actors.push({id,kind:kinds[kind],x,y,hp});
+        world.actors.push({id,kind:kinds[kind],x,y,hp,idle});
         if(kind) world.predators++;
-        else {
-          world.walkers++;
-          if(idle) world.available.push(id);
-          else world.local[key] = (world.local[key] || 0) + 1;
-        }
+        else world.walkers++;
       },
       site(id, x, y, owner) {
-        world.sites.push({id,region:region([x,y]),owner,hidden:true,safeDistance:true,reachable:true});
+        world.sites.push({id,x,y,owner,hidden:true,safeDistance:true,reachable:true});
       },
       plan() {
-        const state = snapshot(frame), decisions = evaluate(state,world);
+        const state = snapshot(frame);
+        const active = state.players.filter(p=>p.position && p.life==='active');
+        // Charge each Walker to at most one nearby group. A distant pursuit
+        // still consumes a global slot until the engine can safely retire it.
+        for(const a of world.actors) {
+          if(a.kind !== 'Walker') continue;
+          if(a.idle) { world.available.push(a.id); continue; }
+          let closest = null, best = 96;
+          for(const p of active) {
+            const d = distance(p.position,[a.x,a.y]);
+            if(d < best) { closest=p; best=d; }
+          }
+          if(closest) world.local[closest.region] = (world.local[closest.region] || 0)+1;
+        }
+        for(const site of world.sites)
+          site.region = active.find(p=>p.id===site.owner)?.region;
+        const decisions = evaluate(state,world);
         orders = [];
         for(const d of decisions) {
           const hunt = d.commands.find(c => c.type === 'HUNT');
@@ -221,7 +261,7 @@
       finish() { publish(report); }
     };
   }
-  const api = {caps, snapshot, evaluate, observe, region};
+  const api = {caps, capacity, snapshot, evaluate, observe, region};
   if(typeof module === 'object' && module.exports) module.exports = api;
   else window.BlackwoodDirector = api;
 })();

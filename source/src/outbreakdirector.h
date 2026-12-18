@@ -18,6 +18,54 @@ namespace solo_director
         return m_fourteam && ob_browser_map::checkpoint && !ob_browser_map::walkthrough;
     }
 
+    static int seats, boarding;
+    static void reset()
+    {
+        seats = boarding = 0;
+        EM_ASM({
+            Module.extractionTime = undefined;
+            if(Module.director) Module.director.reset();
+        });
+    }
+
+    // Lock the Director's offer once. Rescues and deaths never move the goalposts.
+    static void updateboarding()
+    {
+        int alive = 0, teams = 0;
+        bool represented[OUTBREAK_TEAM_COUNT] = {};
+        bool approaching = false;
+        loopv(clients)
+        {
+            client &c = *clients[i];
+            if(c.type == ST_EMPTY || !c.isauthed || !team_isactive(c.team) ||
+               c.outbreakextracted || c.life.eliminated || c.state.state != CS_ALIVE) continue;
+            ++alive;
+            int team = team_base(c.team);
+            if(!represented[team]) { represented[team] = true; ++teams; }
+            if(!c.life.locked() && outbreakfreshposition(&c) &&
+               vec(c.state.o).sub(sg->outbreakexit).sqrxy() <= 80*80) approaching = true;
+        }
+        if(!seats && alive)
+            seats = clamp(EM_ASM_INT({ return Module.director.open($0,$1); }, alive, teams), 1, alive);
+        if(!boarding && approaching)
+        {
+            boarding = sg->gamemillis + 30000;
+            EM_ASM({ Module.director.defend($0); }, boarding);
+        }
+    }
+
+    static bool finished()
+    {
+        if(seats && sg->outbreakwinners >= seats) return true;
+        loopv(clients)
+        {
+            client &c = *clients[i];
+            if(c.type != ST_EMPTY && c.isauthed && team_isactive(c.team) &&
+               !c.life.locked() && !c.outbreakextracted && c.state.state == CS_ALIVE) return false;
+        }
+        return true;
+    }
+
     static void activity(const client &c, bool down)
     {
         if(!enabled() || !outbreakfreshposition(&c)) return;

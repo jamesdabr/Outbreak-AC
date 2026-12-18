@@ -233,7 +233,9 @@ namespace solo
             if(distance < danger && distance < 32 && visible(d.o,w.o)) { threat = &w; danger = distance; }
         }
         b.loot = -1;
-        if((threat || enemy) && !frienddown && (!run || danger < 18) && (!exit || danger < 8)
+        const bool defending = exit && solo_director::enabled() && solo_director::boarding &&
+            now < solo_director::boarding && c.state.o.dist(sg->outbreakexit) <= 80;
+        if((threat || enemy) && !frienddown && (defending || (!run || danger < 18) && (!exit || danger < 8))
            && (gun != GUN_KNIFE || danger < 3.5f))
         {
             vec aim = threat ? threat->o : getclient(enemy->clientnum)->o;

@@ -11,13 +11,32 @@ The first launch needs internet access and can take several minutes. The script 
 
 Move with **WASD**, aim with the mouse, fire with left click, reload with **R**, jump with **Space**, and crouch with **C**. Hold **F** near a downed teammate for five seconds to revive them.
 
-Each phase lasts five minutes. Gather supplies, follow the exit direction when the clock reaches 10:00, then enter the extraction area after it opens at 05:00. In Blackwood Solo, the first survivor to extract wins immediately. If nobody extracts, everyone loses.
+Each phase lasts five minutes. Gather supplies, follow the exit direction when the clock reaches 10:00, then defend the extraction area in the final five minutes.
+
+## Blackwood Solo extraction
+
+At 05:00 remaining the Director counts survivors and represented squads, including downed players who can still be revived. The seat count stays fixed until the round ends. These are the starting playtest values.
+
+| Squads left | Share of survivors | Example |
+| --- | --- | --- |
+| 4 | Half | 8 seats for 16 |
+| 3 | 60% | 6 seats for 9 |
+| 2 | Two-thirds | 4 seats for 6 |
+| 1 | Everyone | 3 seats for 3 |
+
+Round up to a whole seat, with at least two seats when multiple squads remain. Seats are shared across teams. The first standing survivor within 80 map units of the exit in the final phase starts a single 30-second countdown for everyone. The clock keeps running even if the area empties. Arriving with fewer than 30 seconds remaining can leave everyone stranded.
+
+The HUD shows the defense countdown and remaining seats. When it says **Board now**, move into the marked exit. Each survivor inside takes one seat. Simultaneous arrivals are processed in server slot order. Extracted survivors win individually. The round ends when the seats fill, nobody is left standing, or time expires. If nobody extracts, everyone loses.
+
+The Director groups nearby defenders across district boundaries and aims for 10–18 Walkers depending on the number of players and squads there. It can reinforce every eight seconds, even during a revive at the exit. It starts reserving room for 12 Walkers 30 seconds before the final phase. Existing encounters, safe sites and the 32-Walker cap can limit the wave.
 
 ## Blackwood map and match review
 
 The north-up minimap shows your current district and heading. Green dots mark nearby teammates. A white dot with an orange rim means a teammate is down. The squad list shows compass directions and distances in map units. Hold **M** for the full map. Orange rings show the last place an opponent fired for four seconds. A silent opponent leaves no marker. Armed CPUs within 120 units can investigate a rival shot during Gather when free to patrol. They remember the firing position for four seconds and still need line of sight to shoot.
 
 Open **Settings → Director logs** from the menu, choose a round and press **Copy log**. Each entry records the population before orders, activity by district, decisions, reasons, proposed actions and accepted counts. The browser keeps up to five rounds locally, including interrupted matches. A crash can lose the last few seconds. Use the same browser profile and launcher address. The launcher prefers port 54614. If it is busy, the temporary address has separate history.
+
+The Director counts engaged Walkers within 96 units of their nearest standing survivor. Idle Walkers within 95 units can be redirected. A zombie more than 130 units from every living survivor for ten seconds can be removed when unseen and disengaged. Stale survivor positions block removal. These decisions and the seat count appear in the log.
 
 The Director aims for four roaming Walkers in each occupied district. Six shots in 15 seconds can bring more. A horde can gather after 45 seconds and again 75 seconds after a successful wave. Hordes aim for 12 nearby Walkers and share the global population limit. Safe spawn sites, recovery time, downs and revives can delay or reduce a wave. During Gather, CPU followers seek supplies and patrol near a standing squad leader. Combat and rescues take priority.
 
@@ -60,7 +79,7 @@ The four starting districts have pistol and rifle pickups, medicine, helmets and
 
 **Play solo** randomly assigns the four squads to starting areas and selects one exit for the round. At 10:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final five minutes.
 
-Select a **Walkthrough start** and choose **Walk through the map without CPUs**. Starting at A, B or C faces you north toward that fixed exit. Starting in a district faces you along its inbound road and lets the server choose the exit. The five **Around town** choices face north toward their front doors. Hold **W** to walk inside. The usual clock and extraction rules apply. This setting does not affect Play solo.
+Select a **Walkthrough start** and choose **Walk through the map without CPUs**. Starting at A, B or C faces you north toward that fixed exit. Starting in a district faces you along its inbound road and lets the server choose the exit. The five **Around town** choices face north toward their front doors. Hold **W** to walk inside. Walkthroughs keep the original clock and immediate entry during the final phase. They have no Director or defense countdown. This setting does not affect Play solo.
 
 | Site | Where to stand |
 | --- | --- |

@@ -1036,7 +1036,11 @@ void updateoutbreakround()
     if(changed)
     {
         sg->outbreaklastphase = phase;
-        defformatstring(message)("%s%s", outbreak_round::name(phase), phase == outbreak_round::EXIT ? " - extraction is open" : "");
+        defformatstring(message)("%s%s", outbreak_round::name(phase), phase == outbreak_round::EXIT ?
+#ifdef OUTBREAK_BROWSER_SOLO
+            solo_director::enabled() ? " - defend the exit to open boarding" :
+#endif
+            " - extraction is open" : "");
         sendservmsg(message);
         if(phase == outbreak_round::RESULTS)
         {
@@ -1045,7 +1049,15 @@ void updateoutbreakround()
         }
     }
     if(phase != outbreak_round::RESULTS && updatelives()) changed = true;
-    if(outbreak_round::exit_open(sg->gamemillis) && sg->outbreakexitset)
+    bool board = outbreak_round::exit_open(sg->gamemillis) && sg->outbreakexitset;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(board && solo_director::enabled())
+    {
+        solo_director::updateboarding();
+        board = solo_director::boarding && sg->gamemillis >= solo_director::boarding;
+    }
+#endif
+    if(board)
     {
         loopv(clients)
         {
@@ -1059,20 +1071,21 @@ void updateoutbreakround()
             c->position.setsize(0);
             forcedeath(c); // Leaves active play, while the round/roster and extracted outcome remain.
 #ifdef OUTBREAK_BROWSER_SOLO
-            if(solo_director::enabled())
-            {
-                // Resolve a single winner in server processing order. Enter the
-                // normal results path immediately, retaining the true log time.
-                EM_ASM({ Module.extractionTime = $0; }, sg->gamemillis);
-                sg->gamemillis = outbreak_round::DURATION_MS;
-                updateoutbreakround();
-                return;
-            }
+            if(solo_director::enabled() && sg->outbreakwinners >= solo_director::seats) break;
 #endif
             sendservmsg("Extracted. Wait for the round results.", i);
             changed = true;
         }
     }
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(phase == outbreak_round::EXIT && solo_director::enabled() && solo_director::finished())
+    {
+        EM_ASM({ Module.extractionTime = $0; }, sg->gamemillis);
+        sg->gamemillis = outbreak_round::DURATION_MS;
+        updateoutbreakround();
+        return;
+    }
+#endif
     if(changed || sg->gamemillis >= sg->outbreaknextupdate)
     {
         sendoutbreakround();
@@ -2727,7 +2740,7 @@ void resetserver(const char *newname, int newmode, int newtime)
     solo::resetinfected();
     sololoot::loose.setsize(0);
     sololoot::serial = 0;
-    EM_ASM({ if(Module.director) Module.director.reset(); });
+    solo_director::reset();
 #endif
     sg->outbreaknextupdate = 0;
     if(m_fourteam && outbreak_layout::configured(sg->smapname))

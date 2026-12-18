@@ -150,6 +150,57 @@ assert.equal(tick(47000),'HOLD');
 assert.equal(tick(120999),'PATROL');
 assert.equal(tick(121000),'HORDE');
 
+// Blackwood locks the offer once and treats the exit as one combat area,
+// even with survivors on opposite sides of a district boundary.
+const reserve = {...live,walkers:20,available:[],local:{}};
+assert.ok(run(generate({time:569999,shots:0}),reserve).walkers>0);
+assert.equal(run(generate({time:570000,shots:0}),reserve).walkers,0);
+const {capacity} = require('./director.js');
+assert.deepEqual([capacity(16,4),capacity(9,3),capacity(6,2),capacity(4,1),capacity(1,1)], [8,6,4,4,1]);
+for(let alive=1;alive<=16;alive++) for(let teams=1;teams<=Math.min(alive,4);teams++) {
+  assert.ok(capacity(alive,teams)>=1 && capacity(alive,teams)<=alive);
+}
+director.reset();
+assert.equal(director.open(16,4),8);
+assert.equal(director.open(4,1),8);
+director.defend(630000);
+director.begin(600000,2,[320,504,0]);
+director.player(0,0,0,100,-1,[330,504,0]);
+director.player(1,1,0,100,-1,[350,504,0]);
+director.player(2,2,1,0,-1,[343,504,0]);
+assert.equal(director.distant(475,504),false);
+assert.equal(director.distant(481,504),true);
+director.actor(0,0,355,504,54,false);
+director.actor(1,0,600,504,54,false);
+director.actor(2,0,367,504,54,true);
+director.actor(3,0,880,504,54,true);
+director.retired(4,0);
+for(let i=0;i<20;i++) director.site(i,400+i,504,0);
+const waveSize=director.plan();
+for(let i=0;i<waveSize;i++) director.accept(i);
+director.finish();
+assert.equal(report.state.extraction.boarding,630000);
+assert.equal(report.world.retired[0].id,4);
+assert.equal(report.world.local.Exit,1);
+assert.equal(report.decisions[0].event,'EXIT HORDE');
+assert.equal(report.accepted.filter(a=>a.kind==='Walker').length,12);
+assert.deepEqual(report.accepted.filter(a=>a.kind==='Redirect').map(a=>a.id),[2]);
+director.begin(608000,2,[320,504,0]);
+director.player(0,0,3,100,-1,null);
+director.player(1,1,0,100,-1,[345,504,0]);
+director.player(2,2,1,0,-1,null);
+assert.equal(director.distant(800,800),false);
+for(let i=0;i<12;i++) director.site(i,400+i,504,1);
+director.plan();
+director.finish();
+assert.equal(report.decisions[0].event,'EXIT HORDE');
+assert.equal(report.decisions[0].commands.find(c=>c.kind==='Walker').sites.length,10);
+director.reset();
+director.begin(0,0,null);
+director.plan();
+director.finish();
+assert.equal(report.state.extraction,null);
+
 let trials=0;
 for(let walkers=0;walkers<=caps.walkers;walkers++) for(let pending=0;pending<=caps.walkers-walkers;pending++)
   for(const seed of [1,1973,8,1972]) for(const predators of [0,1]) for(const safe of [true,false]) {

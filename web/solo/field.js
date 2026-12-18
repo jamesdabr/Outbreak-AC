@@ -88,6 +88,23 @@ const Field = (() => {
     if(!match) match={start:Date.now(),seed:state.seed,rolls:state.rolls,caps,outcome:'Interrupted',log:[]};
     if(match.outcome!=='Interrupted') return;
     match.time=state.timeMs;
+    const winners=state.players.filter(p=>p.life==='extracted');
+    const escaped=winners.some(p=>p.id===0);
+    const offer=state.extraction;
+    const details=[];
+    if(offer) {
+      const left=offer.seats-winners.length;
+      const seconds=Math.max(0,Math.ceil((offer.boarding-state.timeMs)/1000));
+      const instruction=escaped?'Extracted':!offer.boarding?'Reach the exit':seconds?'Defend exit · '+seconds+'s':'Board now';
+      el('boarding').hidden=state.phase==='Results';
+      el('boarding').textContent=instruction+'\n'+left+' / '+offer.seats+' seats left';
+      if(!match.offer) {
+        match.offer=offer;
+        details.push('Capacity set for '+offer.alive+' survivors in '+offer.teams+' squads');
+      }
+      details.push(winners.length+'/'+offer.seats+' extracted, '+(offer.boarding?'boarding at '+offer.boarding+'ms':'awaiting approach'));
+    }
+    if(world.retired?.length) details.push('Retired far from survivors '+world.retired.map(a=>a.kind+' #'+a.id).join(', '));
     const lines=decisions.map(d=>{
       const r=state.regions[d.region];
       const context=r ? d.region+' '+r.active.length+' active/'+r.squads.length+' squads/'+r.shots15s+' shots/'+r.downed+' down/'+r.reviving+' reviving/'+(world.local[d.region]||0)+' walkers ' : '';
@@ -96,13 +113,14 @@ const Field = (() => {
       const counts=[...new Set(done)].map(k=>k+' '+done.filter(v=>v===k).length);
       return context+d.event+' ('+d.reason+')'+(plan?' planned '+plan+' accepted '+(counts.join(', ')||'none'):'');
     });
-    match.log.push(state.timeMs+'ms '+state.phase+' | '+world.walkers+' walkers, '+world.predators+' predators | '+lines.join(' | '));
+    match.log.push(state.timeMs+'ms '+state.phase+' | '+world.walkers+' walkers, '+world.predators+' predators | '+details.concat(lines).join(' | '));
     if(state.phase==='Results') {
-      const winner=state.players.find(p=>p.life==='extracted');
-      match.outcome=!winner?'Nobody extracted':winner.id===0?'You extracted first':'CPU '+String(winner.id).padStart(2,'0')+' extracted first';
+      match.outcome=!winners.length?'Nobody extracted':
+        (escaped?'You escaped':'You missed extraction')+' · '+winners.length+' extracted';
+      if(winners.length) match.log.push('Extracted '+winners.map(p=>p.id===0?'You':'CPU '+String(p.id).padStart(2,'0')).join(', '));
       save();
       el('outcome').textContent=match.outcome;
-      el('result').textContent=winner?.id===0?'You win':winner?'You lose':'Everyone loses';
+      el('result').textContent=escaped?'You win':winners.length?'You lose':'Everyone loses';
       if(document.pointerLockElement) document.exitPointerLock();
       el('results').showModal();
     } else if(match.time-lastSave>=5000) save();

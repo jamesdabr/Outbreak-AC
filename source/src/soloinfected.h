@@ -3,7 +3,7 @@ enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, WALKER_CAP = 32, POOL = WALKER_CA
 struct infected : farmhand_actor
 {
     int hp = 0, kind = WALKER, variant = 0, focus = -1;
-    int think = 0, strike = 0, cooldown = 0, forget = 0, retire = 0;
+    int think = 0, strike = 0, cooldown = 0, forget = 0, distantSince = 0;
     int removeAt = 0;
     bool falling() const { return !hp && lastmillis < removeAt; }
     vec aim = vec(0,0,0);
@@ -55,7 +55,7 @@ static void investigate(infected &w, const vec &foot, int now)
     w.target.z += 3;
     w.focus = w.waypoint = -1;
     w.forget = now + 30000;
-    w.retire = now + 55000;
+    w.distantSince = 0;
     w.think = 0;
 }
 
@@ -95,6 +95,30 @@ static bool deploy(int kind, int id, int owner, int now)
     return true;
 }
 
+// Never reclaim an actor in sight, mid-strike, or near a survivor. The
+// Director uses the same fresh positions for retirement and deployment.
+static bool reclaim(infected &w, int id, int now)
+{
+    if(w.strike || w.focus >= 0 || !EM_ASM_INT({
+        return Module.director.distant($0,$1);
+    }, w.o.x, w.o.y))
+    {
+        w.distantSince = 0;
+        return false;
+    }
+    if(!w.distantSince) w.distantSince = now;
+    if(now-w.distantSince < 10000 || (camera1 && visible(camera1->o,w.o))) return false;
+    loopv(clients)
+    {
+        if(!outbreakfreshposition(clients[i]) || clients[i]->outbreakextracted) continue;
+        vec eye(clients[i]->state.o); eye.z += 4.2f;
+        if(visible(eye,w.o)) return false;
+    }
+    w.hp = 0;
+    EM_ASM({ Module.director.retired($0,$1); }, id, w.kind);
+    return true;
+}
+
 void directinfected()
 {
     const int now = sg->gamemillis;
@@ -103,6 +127,7 @@ void directinfected()
     {
         infected &w = zombie(i);
         if(!w.hp) continue;
+        if(now < outbreak_round::DURATION_MS && reclaim(w,i,now)) continue;
         ++count;
         EM_ASM({ Module.director.actor($0,$1,$2,$3,$4,$5); }, i,w.kind,w.o.x,w.o.y,w.hp,int(w.forget <= now));
     }
@@ -126,7 +151,7 @@ void directinfected()
             {
                 int node = (start + j*97) % nodecount;
                 const vec &p = nodes[node];
-                if(p.squareddist(foot) > 90*90 || int(p.x*3/1024)+3*int(p.y*3/1024) != sector) continue;
+                if(p.squareddist(foot) > 90*90) continue;
                 ++tested;
                 if(!safesite(node, owner, 6)) continue;
                 EM_ASM({ Module.director.site($0,$1,$2,$3); }, node, p.x, p.y, owner);
@@ -194,7 +219,6 @@ static void track(infected &w, int now)
         best = distance;
         w.target = eye;
         w.forget = now + 7000;
-        w.retire = now + 45000;
     }
     w.aim = w.target;
     // Follow the graph all the way to each corner. Cutting diagonally to
@@ -241,7 +265,6 @@ static void moveinfected(int now)
         if(now >= w.forget)
         {
             w.animate(ANIM_IDLE);
-            if(now >= w.retire && !visible(camera1->o,w.o)) w.hp = 0;
             continue;
         }
         vec delta = vec(w.aim).sub(w.o);
