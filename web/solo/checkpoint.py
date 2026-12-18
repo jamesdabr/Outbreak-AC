@@ -854,6 +854,9 @@ class Site:
         self.bypasses()
         self.roadside()
         self.woodland()
+        # Limited throwable supplies on the checkpoint road and in the freight shed.
+        for x, y in [(508, 462), (516, 552), (688, 450), (720, 450)]:
+            self.entity(x, y, 1, 5, 0)
         for group, (x, y, yaw) in zip(STARTS, SQUADS):
             # Supply drops along the approaches, outside the starting pads.
             dx, dy = (1 if x < 512 else -1), (1 if y < 512 else -1)

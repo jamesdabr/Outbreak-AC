@@ -15,7 +15,7 @@ Each phase lasts five minutes. Gather supplies, follow the exit direction when t
 
 ## Gunfire and music
 
-**Settings → Gunfire volume** controls shots independently of music. Your shots play in the center. Nearby CPU shots pan with your facing direction and fade with distance, reaching silence at 120 map units. The browser remembers both volume settings.
+**Settings → Gunfire volume** controls gunshots and grenade sounds independently of music. Your shots play in the center. Nearby CPU shots pan with your facing direction and fade with distance, reaching silence at 120 map units. The browser remembers both volume settings.
 
 [Listen to the 79-second sampler](score/Blackwood-preview.mp3) or open **Settings → Preview soundtrack** and choose any of the eleven tracks. The menu theme begins on your first click or key press. Set **Music volume** to zero for silence. The browser saves that setting separately from Predator encounter sounds.
 
@@ -59,6 +59,8 @@ When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators 
 - Press **E** near a firearm to stow it. The HUD shows its loaded and spare rounds. You keep your current weapon in hand. A fresh pistol starts with **20 loaded / 40 spare**. An assault rifle starts with **30 loaded / 60 spare**.
 - Walk over a matching gun while wielding it to collect **+40 pistol** or **+60 rifle** reserve rounds automatically. Your magazine stays as it is. The map gun disappears and respawns on its normal timer. Leave its pickup radius and return to collect it again. A player-dropped gun gives at most the rounds it still contains, up to the same bonus, and does not respawn.
 - **1** and **2** select firearm slots. **3** always selects the knife. Scroll to cycle occupied slots. You can carry two of the same firearm with separate ammo counts. A draw takes 0.3 seconds for the knife, 0.5 for a pistol and 0.8 for a rifle.
+- Press **E** to take a grenade on the military checkpoint road or inside the freight shed. Carry up to two separately from both guns and the knife. **4** or the **mouse wheel** equips a grenade. Hold **left click** to start the three-second fuse. Release to throw and automatically draw your previous weapon. The countdown starts in your hand, so a quick click gives you the most time to get clear.
+- Explosions can hurt you, teammates, rivals and infected within ten map units. Solid cover blocks damage. The blast alerts the Director and draws nearby idle infected to the explosion. CPUs do not collect or throw grenades.
 - With both slots full, select a firearm and hold **E** for 0.75 seconds to exchange it with the nearby gun. Releasing early or leaving the pickup cancels the swap. **G** drops the equipped firearm and returns you to the knife. Dropped weapons keep their magazine and spare ammo. The oldest drop is removed if there are more than 96 loose guns.
 - Press **R** to reload. A pistol takes 1.8 seconds and a rifle 2.5. You cannot fire while reloading or drawing. Switching before the reload finishes cancels it without transferring rounds. Empty firearms stay in their slot.
 - Health packs immediately restore up to 33 health. Helmets add 25 armour and vests add 50. Both bars cap at 100. There is no stored medical inventory.

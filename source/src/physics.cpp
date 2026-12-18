@@ -4,6 +4,9 @@
 // very robust (uses discrete steps at fixed fps).
 
 #include "cube.h"
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "sololoot.h"
+#endif
 
 float raycube(const vec &o, const vec &ray, vec &surface)
 {
@@ -852,6 +855,13 @@ void attack(bool on)
     {
         if(!on) tryrespawn();
     }
+#ifdef OUTBREAK_BROWSER_SOLO
+    else if(sololoot::enabled() && sololoot::kits[0].active == sololoot::GRENADE_SLOT)
+    {
+        player1->attacking = false;
+        sololoot::grenadeinput(on);
+    }
+#endif
     else player1->attacking = on && !player1->combat.downed;
 }
 

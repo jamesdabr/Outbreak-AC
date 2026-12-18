@@ -1015,7 +1015,7 @@ void renderclient(playerent *d, const char *mdlname, const char *vwepname, int t
         const sololoot::kit &k = sololoot::kits[d->clientnum];
         int slot = k.shown(sololoot::now());
         bool handsfree = (anim & ANIM_INDEX) == ANIM_TRIGGER || (anim & ANIM_INDEX) == ANIM_GUN_IDLE || d->combat.downed;
-        vwepname = handsfree ? NULL : k.type(slot) == GUN_ASSAULT ? "weapons/assault/world" :
+        vwepname = handsfree ? NULL : slot == sololoot::GRENADE_SLOT ? "weapons/grenade/world" : k.type(slot) == GUN_ASSAULT ? "weapons/assault/world" :
                    k.type(slot) == GUN_PISTOL ? "weapons/pistol/world" : "weapons/knife/world";
         if(vwepname) a[numattach++] = modelattach("tag_weapon", vwepname);
         loopi(3)

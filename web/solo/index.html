@@ -166,7 +166,7 @@ dialog button+button{margin-left:2em}
 <div class="row"><span>Extraction opens</span><b>05:00 left</b></div>
 </aside>
 </main>
-<footer><span><kbd>WASD</kbd>Move</span><span><kbd>Mouse 1</kbd>Fire</span><span><kbd>E</kbd>Take / hold to swap</span><span><kbd>G</kbd>Drop</span><span><kbd>1 / 2</kbd>Firearms</span><span><kbd>3</kbd>Knife</span><span><kbd>Wheel</kbd>Switch</span><span><kbd>R</kbd>Reload</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>M</kbd>Map</span><span><kbd>Tab</kbd>Alive</span><span><kbd>Esc</kbd>Release mouse</span></footer>
+<footer><span><kbd>WASD</kbd>Move</span><span><kbd>Mouse 1</kbd>Fire</span><span><kbd>E</kbd>Take / hold to swap</span><span><kbd>G</kbd>Drop</span><span><kbd>1 / 2</kbd>Firearms</span><span><kbd>3</kbd>Knife</span><span><kbd>4</kbd>Grenade</span><span><kbd>Wheel</kbd>Switch</span><span><kbd>R</kbd>Reload</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>M</kbd>Map</span><span><kbd>Tab</kbd>Alive</span><span><kbd>Esc</kbd>Release mouse</span></footer>
 </section>
 <dialog id="options">
 <form method="dialog"><div class="tag">Solo play</div><h2>Settings</h2>
@@ -200,6 +200,7 @@ dialog button+button{margin-left:2em}
     <div id="slots" hidden>
       <small id="wheelHint">↕ Wheel</small>
       <span><kbd>1</kbd>Pistol</span><span><kbd>2</kbd>Rifle</span><span><kbd>3</kbd>Knife</span>
+      <span hidden aria-label="Grenades"><kbd>4</kbd><svg width="1em" height="1em" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="12" r="6"/><path d="M8 6V3h5l5 7M7 7l6 10M4 12h12M13 7L7 17"/><circle cx="5" cy="3" r="2"/></svg><small id="fragCount"></small></span>
     </div>
   </div>
   <div id="bar" hidden></div>
@@ -423,7 +424,7 @@ var Module = {
     const label = distance + ' u';
     if(el.textContent !== label) el.textContent = label;
   },
-  onSolo(round, action, cpus, ours, total, x, y, yaw, time, health, armour, weapon, magazine, reserve, alive, slots = 0, equipped = 0, first = 0, second = 1) {
+  onSolo(round, action, cpus, ours, total, x, y, yaw, time, health, armour, weapon, magazine, reserve, alive, slots = 0, equipped = 0, first = 0, second = 1, grenades = 0) {
     if(failed) return;
     if(!world.hidden) showPosition();
     if(!ready && (Module.walkthrough ? total > 0 : cpus === 15)) { ready = true; capture(); }
@@ -454,6 +455,7 @@ var Module = {
     byId('weapon').textContent = weapon;
     byId('ammo').textContent = magazine < 0 ? '' : magazine + ' / ' + reserve;
     const strip = byId('slots');
+    byId('fragCount').textContent = '×' + grenades;
     strip.hidden = !slots;
     byId('wheelHint').hidden = !(slots & (slots - 1));
     strip.querySelectorAll('span').forEach((el, i) => {

@@ -408,7 +408,7 @@ extern int lastspawn;
 void trypickup(int n, playerent *d)
 {
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(sololoot::enabled() && sololoot::gun(ents[n].type) >= 0) return;
+    if(sololoot::enabled() && sololoot::manual(ents[n].type)) return;
 #endif
     entity &e = ents[n];
     switch(e.type)

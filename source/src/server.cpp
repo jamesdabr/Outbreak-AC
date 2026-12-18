@@ -2206,7 +2206,7 @@ bool serverpickup(int i, int sender)         // server side item pickup, acknowl
             }
         }
 #ifdef OUTBREAK_BROWSER_SOLO
-        if(m_fourteam && sololoot::enabled() && (sololoot::gun(e.type) >= 0 || cl->life.locked() || cl->outbreakextracted ||
+        if(m_fourteam && sololoot::enabled() && (sololoot::manual(e.type) || cl->life.locked() || cl->outbreakextracted ||
            cl->state.state != CS_ALIVE || !cl->state.canpickup(e.type))) return false;
 #endif
         sendf(-1, 1, "ri3", SV_ITEMACC, i, sender);

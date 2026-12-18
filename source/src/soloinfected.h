@@ -174,6 +174,18 @@ void directinfected()
     EM_ASM({ Module.director.finish(); });
 }
 
+static void hurtinfected(infected &w, int damage, const vec &noise)
+{
+    w.hp = max(0, w.hp-damage);
+    if(!w.hp)
+    {
+        w.strike = 0;
+        w.animate(ANIM_DEATH);
+        w.removeAt = lastmillis + 4000;
+    }
+    else if(!w.strike) investigate(w, noise, sg->gamemillis);
+}
+
 bool hitinfected(client &c, shotevent &shot)
 {
     if(shot.gun == GUN_GRENADE || !available(&c)) return false;
@@ -197,14 +209,7 @@ bool hitinfected(client &c, shotevent &shot)
         float t;
         if(clients.inrange(cn) && getclient(cn) && infectedintersection(from,to,*getclient(cn),t) && t < best) return false;
     }
-    hit->hp = max(0, hit->hp - guns[shot.gun].damage);
-    if(!hit->hp)
-    {
-        hit->strike = 0;
-        hit->animate(ANIM_DEATH);
-        hit->removeAt = lastmillis + 4000;
-    }
-    else if(!hit->strike) investigate(*hit, c.state.o, sg->gamemillis);
+    hurtinfected(*hit, guns[shot.gun].damage, c.state.o);
     return true;
 }
 

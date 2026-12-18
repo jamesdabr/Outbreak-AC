@@ -5,7 +5,7 @@ import struct
 
 # The player and weapon MD2s share a coordinate system and frame numbering.
 # Each non-looping action uses 24 intervals, scaled to the gameplay timer.
-CHANNELS = ("gun reload", "gun throw", "trigger", "gun idle")
+CHANNELS = ("gun reload", "gun throw", "trigger", "gun idle", "gun shoot")
 STEPS = 24
 
 
@@ -59,6 +59,14 @@ def action_pose(clip, t, standing, crouched, body):
                 x, y, z = pt
                 weight = ease((standing[i][0]-2)/7)
                 pt = x-4*reach*weight, y+4*reach*weight, z-12*reach*weight
+        elif clip == 'gun shoot':
+            # Raise the grenade with the throwing arm and pull the pin away.
+            lift = ease(t*8)
+            pt = pitch(pt, (-7, 0, 17), .48*lift)
+            if left:
+                x, y, z = pt
+                pull = ease((t-.08)*6)*ease((standing[i][0]-2)/7)
+                pt = x-3*pull, y+4*pull, z-5*pull
         elif clip == 'gun throw':
             pt = pitch(pt, (0 if left else -7, 0, 17), -.9*lower)
         elif clip == 'trigger':
@@ -104,7 +112,7 @@ def write(folder, data, h, frames):
 
 
 def build(models):
-    for name, count in [('playermodels', 280), ('assault', 122), ('pistol', 64), ('knife', 39)]:
+    for name, count in [('playermodels', 280), ('assault', 122), ('pistol', 64), ('knife', 39), ('grenade', 54)]:
         body = name == 'playermodels'
         folder = models/name if body else models/'weapons'/name/'world'
         data = (folder/'tris.md2').read_bytes()
@@ -121,6 +129,8 @@ def build(models):
         if body:
             poses = [read(data, h, i) for i in range(198)] + extra
             continue
+        if name == 'grenade':
+            continue  # The engine already supplies pickup and projectile models.
         if name != 'knife':
             # The stock world mesh is in hand space. Center it on its side
             # for pickups instead of floating at the model's chest height.

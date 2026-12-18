@@ -22,7 +22,7 @@ routes = {
     '/game.data': (bundle / 'game.data', 'application/octet-stream'),
 }
 
-for sample in ('usp', 'auto', 'carbine', 'shotgun', 'sub', 'sniper'):
+for sample in ('usp', 'auto', 'carbine', 'shotgun', 'sub', 'sniper', 'grenade_pull', 'grenade_throw', 'grenade_exp'):
     routes[f'/weapon/{sample}.ogg'] = (HERE.parents[1] / 'packages/audio/weapon' / f'{sample}.ogg', 'audio/ogg')
 
 for track in (HERE / 'score').glob('*.ogg'):

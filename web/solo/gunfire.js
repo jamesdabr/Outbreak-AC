@@ -32,7 +32,7 @@ const Gunfire = (() => {
     output = ctx.createGain();
     output.gain.value = level();
     output.connect(limiter).connect(ctx.destination);
-    for(const name of ['usp','auto','carbine','shotgun','sub','sniper']) load(name);
+    for(const name of ['usp','auto','carbine','shotgun','sub','sniper','grenade_pull','grenade_throw','grenade_exp']) load(name);
   }
 
   function play(name,local,dx,dy,yaw) {

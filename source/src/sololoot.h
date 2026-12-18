@@ -6,6 +6,7 @@ namespace sololoot
 {
     inline bool enabled() { return ob_browser_map::checkpoint && !ob_browser_map::walkthrough; }
     inline int gun(int item) { return item == I_AMMO ? GUN_ASSAULT : item == I_CLIPS ? GUN_PISTOL : -1; }
+    inline bool manual(int item) { return gun(item) >= 0 || item == I_GRENADE; }
     inline const char *groundmodel(int g)
     {
         return g == GUN_ASSAULT ? "outbreak/ground_assault" : "outbreak/ground_pistol";
@@ -17,7 +18,7 @@ namespace sololoot
         loopi(NUMGUNS) if(i != GUN_KNIFE) p.mag[i] = p.ammo[i] = 0;
     }
 
-    enum { KNIFE_SLOT = 2, SWAP_MS = 750, RISE_MS = 900 };
+    enum { KNIFE_SLOT = 2, GRENADE_SLOT = 3, SLOT_COUNT = 4, MAX_GRENADES = 2, FUSE_MS = 3000, SWAP_MS = 750, RISE_MS = 900 };
     enum action { READY, DRAW, RELOAD, SWAP, RISE };
     struct firearm
     {
@@ -28,9 +29,10 @@ namespace sololoot
     {
         firearm slots[2];
         int active = KNIFE_SLOT, destination = KNIFE_SLOT;
+        int grenades = 0, previous = KNIFE_SLOT, fuseEnd = 0;
         action doing = READY;
         int started = 0, duration = 0, target = -1;
-        int type(int slot) const { return slot == KNIFE_SLOT ? GUN_KNIFE : slots[slot].type; }
+        int type(int slot) const { return slot == GRENADE_SLOT ? GUN_GRENADE : slot == KNIFE_SLOT ? GUN_KNIFE : slots[slot].type; }
         void begin(action a, int now, int ms)
         {
             doing = a;
@@ -44,6 +46,8 @@ namespace sololoot
     };
     extern kit kits[MAXCLIENTS];
     int now();
+    void grenadeinput(bool held);
+    void blast(const vec &origin);
     void choose(int slot);
     void cycle(int direction);
     void take(bool held);

@@ -108,6 +108,40 @@ namespace solo
 
     static bool advance(farmhand_actor &, const vec &, float);
     #include "soloinfected.h"
+}
+
+// Resolve at the physics position, even if the thrower has switched weapons.
+void sololoot::blast(const vec &origin)
+{
+    if(!solo_director::enabled() || !clients.inrange(0) || intermission) return;
+    const auto damage = [&](const vec &body)
+    {
+        float distance = origin.dist(body);
+        if(distance >= EXPDAMRAD || !solo::visible(origin,body)) return 0;
+        return int(guns[GUN_GRENADE].damage*(1-distance/EXPDAMRAD));
+    };
+    EM_ASM({ if(Module.director) Module.director.activity($0,$1,$2,false); }, sg->gamemillis, origin.x, origin.y);
+    loopi(solo::POOL)
+    {
+        solo::infected &w = solo::zombie(i);
+        if(!w.hp) continue;
+        vec body(w.o); body.z -= w.eyeheight*.5f;
+        int amount = damage(body);
+        if(amount) solo::hurtinfected(w,amount,origin);
+        else if(!w.strike && w.focus < 0 && origin.dist(body) <= 96) solo::investigate(w,origin,sg->gamemillis);
+    }
+    loopv(clients)
+    {
+        client *c = clients[i];
+        if(!solo::available(c)) continue;
+        vec body(c->state.o); body.z += 2;
+        int amount = damage(body);
+        if(amount) serverdamage(c,clients[0],amount,GUN_GRENADE,false);
+    }
+}
+
+namespace solo
+{
 
     static int choosegun(client &c)
     {
@@ -747,7 +781,7 @@ namespace solo
                 loopvj(sg->sents)
                 {
                     server_entity &item = sg->sents[j];
-                    if(sololoot::enabled() && sololoot::gun(item.type) >= 0) continue;
+                    if(sololoot::enabled() && sololoot::manual(item.type)) continue;
                     if(!item.spawned || !ents.inrange(j) || !c.state.canpickup(item.type)) continue;
                     vec location(item.x, item.y, ents[j].z);
                     if(c.state.o.dist(location) < 3 && visible(d.o, vec(item.x,item.y,2))) serverpickup(j, i);

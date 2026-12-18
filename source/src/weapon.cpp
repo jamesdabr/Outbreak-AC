@@ -86,7 +86,7 @@ void requestweapon(char *ws)
 #ifdef OUTBREAK_BROWSER_SOLO
         if(sololoot::enabled())
         {
-            sololoot::choose(w == GUN_PISTOL ? 0 : w == GUN_ASSAULT ? 1 : 2);
+            sololoot::choose(w == GUN_PISTOL ? 0 : w == GUN_ASSAULT ? 1 : w == GUN_GRENADE ? sololoot::GRENADE_SLOT : sololoot::KNIFE_SLOT);
             return;
         }
 #endif
@@ -732,6 +732,10 @@ void movebounceents()
     loopv(bounceents) if(bounceents[i])
     {
         bounceent *p = bounceents[i];
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(sololoot::enabled() && p->bouncetype == BT_NADE && !p->applyphysics())
+            p->o = p->owner->o;
+#endif
         if((p->bouncetype==BT_NADE || p->bouncetype==BT_GIB) && p->applyphysics()) movebounceent(p, 1, false);
         if(!p->isalive(lastmillis))
         {
@@ -757,6 +761,9 @@ void renderbounceents()
         if(!p) continue;
         string model;
         vec o(p->o);
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(sololoot::enabled() && p->bouncetype == BT_NADE && !p->applyphysics()) continue;
+#endif
 
         int anim = ANIM_MAPMODEL, basetime = 0;
         switch(p->bouncetype)
@@ -1196,6 +1203,9 @@ grenadeent::grenadeent (playerent *owner, int millis)
     bounceent::owner = owner;
     bounceent::millis = lastmillis;
     timetolive = 2000-millis;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(sololoot::enabled()) timetolive = sololoot::FUSE_MS-millis;
+#endif
     bouncetype = BT_NADE;
     maxspeed = 30.0f;
     rotspeed = 6.0f;
@@ -1214,6 +1224,14 @@ void grenadeent::explode()
     static vec n(0,0,0);
     hits.setsize(0);
     splash();
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(sololoot::enabled())
+    {
+        EM_ASM({ Module.onShotSound("grenade_exp", false, $0, $1, $2); }, o.x-player1->o.x, o.y-player1->o.y, player1->yaw);
+        sololoot::blast(o);
+        return;
+    }
+#endif
     if(local)
         addmsg(SV_EXPLODE, "ri3iv", lastmillis, GUN_GRENADE, millis, hits.length(), hits.length()*sizeof(hitmsg)/sizeof(int), hits.getbuf());
     audiomgr.playsound(S_FEXPLODE, &o);
@@ -1227,6 +1245,9 @@ void grenadeent::splash()
     addscorchmark(o);
     adddynlight(NULL, o, 16, 200, 100, 255, 255, 224);
     adddynlight(NULL, o, 16, 600, 600, 192, 160, 128);
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(sololoot::enabled()) return; // The embedded server resolves the blast once for both populations.
+#endif
     if(owner == player1)
     {
         if(multiplayer(NULL)) accuracym[GUN_GRENADE].shots++;
@@ -1247,6 +1268,14 @@ void grenadeent::activate(const vec &from, const vec &vel)
 {
     if(nadestate!=NS_NONE) return;
     nadestate = NS_ACTIVATED;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(sololoot::enabled())
+    {
+        o = from;
+        EM_ASM({ Module.onShotSound("grenade_pull", true, 0, 0, 0); });
+        return;
+    }
+#endif
 
     if(local)
     {
@@ -1264,6 +1293,13 @@ void grenadeent::_throw(const vec &from, const vec &vel)
     this->o = from;
     this->resetinterp();
     inwater = waterlevel > o.z;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(sololoot::enabled())
+    {
+        EM_ASM({ Module.onShotSound("grenade_throw", true, 0, 0, 0); });
+        return;
+    }
+#endif
     if(local)
     {
         addmsg(SV_THROWNADE, "ri7", int(o.x*DNF), int(o.y*DNF), int(o.z*DNF), int(vel.x*DNF), int(vel.y*DNF), int(vel.z*DNF), lastmillis-millis);
@@ -1772,7 +1808,7 @@ void shoot(playerent *p, vec &targ)
     if(p->state!=CS_ALIVE || p->combat.downed || (p == player1 && outbreakactive() && outbreakreviving)) return;
 #ifdef OUTBREAK_BROWSER_SOLO
     if(solorecovery(p->clientnum)) return;
-    if(sololoot::enabled() && p == player1 && sololoot::kits[0].doing != sololoot::READY) return;
+    if(sololoot::enabled() && p == player1 && (sololoot::kits[0].doing != sololoot::READY || sololoot::kits[0].active == sololoot::GRENADE_SLOT)) return;
 #endif
     weapon *weap = p->weaponsel, *bweap = p->weapons[GUN_GRENADE];
     if(bweap->busy()) bweap->attack(targ); // continue ongoing nade action
