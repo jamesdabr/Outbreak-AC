@@ -14,6 +14,7 @@ routes = {
     '/checkpoint.svg': (HERE / 'checkpoint.svg', 'image/svg+xml'),
     '/desert.jpg': (HERE.parents[1] / 'packages/maps/official/preview/ac_desert.jpg', 'image/jpeg'),
     '/gunfire.js': (HERE / 'gunfire.js', 'application/javascript'),
+    '/radio.js': (HERE / 'radio.js', 'application/javascript'),
     '/music.js': (HERE / 'music.js', 'application/javascript'),
     '/telemetry.js': (HERE / 'telemetry.js', 'application/javascript'),
     '/field.js': (HERE / 'field.js', 'application/javascript'),
@@ -26,8 +27,9 @@ routes = {
 for sample in ('usp', 'auto', 'carbine', 'shotgun', 'sub', 'sniper', 'grenade_pull', 'grenade_throw', 'grenade_exp'):
     routes[f'/weapon/{sample}.ogg'] = (HERE.parents[1] / 'packages/audio/weapon' / f'{sample}.ogg', 'audio/ogg')
 
-for track in (HERE / 'score').glob('*.ogg'):
-    routes['/score/' + track.name] = (track, 'audio/ogg')
+for folder in ('score', 'radio'):
+    for track in (HERE / folder).glob('*.ogg'):
+        routes[f'/{folder}/{track.name}'] = (track, 'audio/ogg')
 
 
 class Handler(BaseHTTPRequestHandler):

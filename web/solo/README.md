@@ -13,7 +13,11 @@ Move with **WASD**, aim with the mouse, fire with left click, reload with **R**,
 
 Each phase lasts five minutes. During Gather, scavenge and keep a squadmate standing. During Make the run, hold **M** to scout the remaining options. In the final five minutes, reach the confirmed exit and defend it to open boarding.
 
-## Gunfire and music
+## Command radio, gunfire and music
+
+Blackwood Solo uses eight prerecorded, synthetic Command transmissions. At 15:00, 10:00, 07:00 and 05:00 remaining, the operator reports the same extraction information shown on the map. The first defense, boarding, one-minute warning and last ten seconds also have calls. Music drops while Command speaks. **Settings → Radio volume** controls the voice independently. Set it to zero to keep just the captions.
+
+The recordings in `radio/` were synthesized offline using Kokoro v1.0 with a blend of the generic am_fenrir and am_onyx voices, then filtered and mixed with generated static and switch clicks. Playback requires no speech service or model download.
 
 **Settings → Gunfire volume** controls gunshots and grenade sounds independently of music. Your shots play in the center. Nearby CPU shots pan with your facing direction and fade with distance, reaching silence at 120 map units. The browser remembers both volume settings.
 

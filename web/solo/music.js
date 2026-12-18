@@ -24,10 +24,10 @@ const BlackwoodMusic = (() => {
   }
 
   function create(volume) {
-    let ctx, master, source, requested, serial=0, until=0;
+    let ducked=false, ctx, master, source, requested, serial=0, until=0;
     const buffers=new Map();
     function level() {
-      if(master) master.gain.setTargetAtTime((volume.value/100)**1.5,ctx.currentTime,.04);
+      if(master) master.gain.setTargetAtTime((volume.value/100)**1.5*(ducked ? .25 : 1),ctx.currentTime,ducked ? .04 : .18);
     }
     function unlock() {
       try {
@@ -101,7 +101,7 @@ const BlackwoodMusic = (() => {
         play(id);
       }
     }
-    return {unlock,play,update,level};
+    return {unlock,play,update,level,duck(on) { ducked=on; level(); }};
   }
   return {titles,select,create};
 })();

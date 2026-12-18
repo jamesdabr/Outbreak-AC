@@ -71,6 +71,9 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #clock{right:2.4%;top:3%;text-align:right;text-transform:uppercase;color:var(--signal)}
 #action,#bar{left:50%;transform:translateX(-50%);text-align:center;width:90%}
 #action{bottom:17%}
+#radioCaption{bottom:24%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(62%,52ch);
+  text-align:center;font-size:.94em;line-height:1.35;background:#080d0cb8;padding:.32em .7em}
+#radioCaption:before{content:"CMD  //  ";color:var(--signal);letter-spacing:.09em}
 #action.working:after{content:"";display:block;width:12em;height:2px;margin:.25em auto;
   background:linear-gradient(90deg,var(--signal) var(--progress),#16181290 var(--progress));box-shadow:0 1px 2px #0009}
 #hud.danger #action,#squad [data-state=Down]{color:#ff987a}
@@ -94,6 +97,7 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #aim{left:50%;top:50%;transform:translate(-50%,-50%);width:4px;height:4px;border-radius:50%;background:#f4f5df;box-shadow:0 0 2px 1px #111}
 #exitMarker{transform:translate(-50%,-100%);color:var(--signal);text-align:center;white-space:nowrap}
 #exitMarker:after{content:"";display:block;margin:.2em auto 0;width:0;height:0;border:.38em solid transparent;border-top:.65em solid currentColor;filter:drop-shadow(0 1px 2px #111);transform:rotate(var(--turn,0deg));transform-origin:50% 30%}
+#hud:has(#radioCaption:not([hidden])) ~ #hint{top:34%}
 #hint{top:65%;left:50%;transform:translateX(-50%);background:#0a1012ed;padding:10px 20px;text-align:center}
 #crashReport{position:absolute;top:80%;left:50%;transform:translateX(-50%);padding:8px 14px;background:#101819;color:var(--lime)}
 #quit{position:absolute;left:50%;transform:translateX(-50%);top:2%;background:#101819e8;padding:9px 14px}
@@ -182,6 +186,7 @@ dialog button+button{margin-left:2em}
 <label><input type="checkbox" id="high" checked> High resolution (1280 × 720)</label>
 <label><input type="checkbox" id="cues" checked> Predator encounter sounds</label>
 <label>Gunfire volume <output id="gunLevel"></output><input type="range" id="gunVolume" min="0" max="100" value="65"></label>
+<label>Radio volume <output id="radioLevel"></output><input type="range" id="radioVolume" min="0" max="100" value="80"></label>
 <label>Music volume <output id="musicLevel"></output><input type="range" id="volume" min="0" max="100" value="45"></label>
 <label>Preview soundtrack<select id="tracks"></select></label>
 <button type="button" id="logs">Director logs</button><button>Done</button></form>
@@ -198,7 +203,7 @@ dialog button+button{margin-left:2em}
 <div id="hud" hidden>
   <div id="squad"></div>
   <div id="field" hidden><div id="radar"><img id="terrain" src="blackwood.svg" alt=""><i id="heading"></i></div><span id="zone"></span></div>
-  <div id="clock"></div><div id="boarding" hidden></div><div id="action"></div>
+  <div id="radioCaption" role="status" hidden></div><div id="clock"></div><div id="boarding" hidden></div><div id="action"></div>
   <div id="aim"></div><div id="exitMarker" hidden></div>
   <div id="vitals">
     <small id="lives" hidden></small>
@@ -225,6 +230,7 @@ dialog button+button{margin-left:2em}
 <script src="telemetry.js"></script>
 <script src="field.js"></script>
 <script src="music.js"></script>
+<script src="radio.js"></script>
 <script src="gunfire.js"></script>
 <script>
 const byId = id => document.getElementById(id);
@@ -233,6 +239,15 @@ let ready = false, failed = false;
 const volume=byId('volume'), tracks=byId('tracks');
 try { volume.value=localStorage.getItem('blackwood.music') ?? volume.value; } catch {}
 const music=BlackwoodMusic.create(volume);
+const radioVolume=byId('radioVolume');
+try { radioVolume.value=localStorage.getItem('blackwood.radio') ?? radioVolume.value; } catch {}
+const radio=BlackwoodRadio.create(radioVolume,byId('radioCaption'),music);
+byId('radioLevel').value=radioVolume.value+'%';
+radioVolume.oninput=()=>{
+  byId('radioLevel').value=radioVolume.value+'%';
+  radio.level();
+  try { localStorage.setItem('blackwood.radio',radioVolume.value); } catch {}
+};
 byId('musicLevel').value=volume.value+'%';
 volume.oninput=()=>{
   byId('musicLevel').value=volume.value+'%';
@@ -319,6 +334,7 @@ document.addEventListener('pointerlockchange', capture);
 function fail(message) {
   if(failed) return;
   failed = true;
+  radio.stop();
   music.play(null);
   const state = window.OUTBREAK_DIRECTOR?.state;
   const report = {
@@ -408,7 +424,7 @@ var Module = {
   onGunfire: Field.shot,
   onSoloEvent: Field.event,
   onLoadout: Field.loadout,
-  onExitOptions: Field.options,
+  onExitOptions(mask,sites) { Module.exitMask=mask; Field.options(mask,sites); },
   onSquad(index, name, health, state, position) {
     const list = byId('squad');
     let row = list.children[index];
@@ -443,6 +459,7 @@ var Module = {
     if(!ready && (Module.walkthrough ? total > 0 : cpus === 15)) { ready = true; capture(); }
     const counts = ours+' | '+total;
     if(byId('counts').textContent !== counts) byId('counts').textContent = counts;
+    if(Module.director && ready) radio.clock(time);
     if(Module.director) Field.update(x,y,yaw,time);
     if(Module.predator) {
       if(!Module.predatorLabel) {
@@ -508,9 +525,10 @@ function launch(walkthrough) {
       window.OUTBREAK_DIRECTOR = result;
       if(result) {
         Field.report(result);
-        if(!failed) music.update(result);
+        if(!failed) { radio.report(result.state,Module.exitMask); music.update(result); }
       }
     });
+  if(Module.director) radio.init(music.unlock());
   Module.walksite = walkthrough && Module.checkpoint ? +site.value : 0;
   Module.predator = ({17:'Screamer', 19:'Brute', 21:'Apex'})[Module.walksite];
   const preview=Module.predator?.toLowerCase() || (Module.walksite===15?'stalker':null);

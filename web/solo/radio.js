@@ -1,0 +1,111 @@
+// Local Command transmissions. Each recording has a duration and timed captions in ms.
+const BlackwoodRadio = (() => {
+  const calls = {
+    "gather": [9519, [180, "All surviving units, this is Command. Extraction is inbound."], [4106, "Location remains unconfirmed. Scavenge what you can and stay alive. Command out."]],
+    "three": [7128, [180, "All units, be advised. We've identified three possible extraction sites."], [4927, "Check your map. Ten minutes remaining."]],
+    "two": [5963, [180, "Update from Command. We've lost one of the extraction sites."], [3803, "Two remain. Start moving, people."]],
+    "confirmed": [9192, [180, "Extraction location confirmed. Coordinates transmitted."], [3701, "All surviving units, converge on the marked location. Five minutes until we pull out."]],
+    "defend": [2947, [180, "Hold that position. We need sixty seconds."]],
+    "board": [2183, [180, "We're on the ground! Move, move, move!"]],
+    "minute": [3987, [180, "One minute until departure. We're leaving with or without you."]],
+    "ten": [1893, [180, "Ten seconds! We're pulling out!"]]
+  };
+
+  function create(volume, caption, music) {
+    const buffers = new Map(), sent = new Set(), queue = [];
+    let ctx, output, active, ended = false;
+    function level() {
+      if(output) output.gain.setTargetAtTime(volume.value/100,ctx.currentTime,.03);
+      music.duck(!!active?.source && +volume.value>0);
+    }
+    function init(context) {
+      if(!context || output) return;
+      ctx=context;
+      output=ctx.createGain();
+      output.connect(ctx.destination);
+      level();
+      for(const id of Object.keys(calls)) {
+        fetch('radio/'+id+'.ogg').then(res=>{
+          if(!res.ok) throw Error(id);
+          return res.arrayBuffer();
+        }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>buffers.set(id,buffer))
+          .catch(()=>{}); // A missing recording still has timed subtitles.
+      }
+    }
+    function clear() {
+      if(!active) return;
+      active.timers.forEach(clearTimeout);
+      if(active.source) {
+        active.source.onended=null;
+        active.source.stop();
+        active.source.disconnect();
+      }
+      active=null;
+      caption.hidden=true;
+      music.duck(false);
+    }
+    function play() {
+      if(active || !queue.length) return;
+      const id=queue.shift(), [duration,...lines]=calls[id];
+      const current=active={id,timers:[]};
+      function done() {
+        if(active!==current) return;
+        clear();
+        play();
+      }
+      if(buffers.has(id) && ctx.state==='running' && +volume.value>0) {
+        const node=ctx.createBufferSource();
+        node.buffer=buffers.get(id);
+        node.connect(output);
+        node.onended=done;
+        node.start();
+        current.source=node;
+        music.duck(true);
+      }
+      for(const [at,text] of lines) current.timers.push(setTimeout(()=>{
+        caption.textContent=text;
+        caption.hidden=false;
+      },at));
+      current.timers.push(setTimeout(done,duration+(current.source?250:0)));
+    }
+    function send(id) {
+      if(ended || sent.has(id)) return;
+      sent.add(id);
+      if(id==='ten' || id==='board') {
+        queue.length=0;
+        if(active?.id!=='ten' && active?.id!=='board') clear();
+      }
+      queue.push(id);
+      play();
+    }
+    function stop() {
+      ended=true;
+      queue.length=0;
+      clear();
+    }
+    function clock(time) {
+      if(ended || time>=900000) return;
+      if(time>=890000) send('ten');
+      else if(time>=840000) send('minute');
+      else if(time<300000) send('gather');
+    }
+    function report(state,mask) {
+      if(state.phase==='Results' || state.players.some(p=>p.id===0 && p.life==='extracted')) return stop();
+      // Announce only sites the map has actually revealed to the player.
+      if(mask===7) send('three');
+      else if(mask && (mask & (mask-1))) send('two');
+      else if(mask) send('confirmed');
+      const offer=state.extraction;
+      if(offer?.boarding && !offer.paused) {
+        if(offer.remainingMs===0) send('board');
+        else if(!sent.has('minute') && state.timeMs<840000) send('defend');
+      } else if(queue.includes('defend')) {
+        queue.splice(queue.indexOf('defend'),1);
+        sent.delete('defend');
+      }
+    }
+    return {init,level,stop,clock,report};
+  }
+  return {create,calls};
+})();
+if(typeof module==='object' && module.exports) module.exports=BlackwoodRadio;
