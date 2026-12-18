@@ -54,6 +54,8 @@ The Director aims for four roaming Walkers in each occupied district. Six shots 
 
 Choose **Play solo** on Blackwood. All 16 survivors spawn with a knife, 100 health and no armour. Follow the approach road to find a pistol, then check work areas and buildings for rifles and supplies. Walk over medicine and armour to collect them. Press **E** to take a new weapon. CPUs look for supplies too.
 
+When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators look for a short path around it using their own body size. They still follow the map routes around larger obstacles.
+
 - Press **E** near a firearm to stow it. The HUD shows its loaded and spare rounds. You keep your current weapon in hand. A fresh pistol starts with **20 loaded / 40 spare**. An assault rifle starts with **30 loaded / 60 spare**.
 - Walk over a matching gun while wielding it to collect **+40 pistol** or **+60 rifle** reserve rounds automatically. Your magazine stays as it is. The map gun disappears and respawns on its normal timer. Leave its pickup radius and return to collect it again. A player-dropped gun gives at most the rounds it still contains, up to the same bonus, and does not respawn.
 - **1** and **2** select firearm slots. **3** always selects the knife. Scroll to cycle occupied slots. You can carry two of the same firearm with separate ammo counts. A draw takes 0.3 seconds for the knife, 0.5 for a pistol and 0.8 for a rifle.

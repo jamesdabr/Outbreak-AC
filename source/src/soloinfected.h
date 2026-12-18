@@ -7,6 +7,9 @@ struct infected : farmhand_actor
     int removeAt = 0;
     bool falling() const { return !hp && lastmillis < removeAt; }
     vec aim = vec(0,0,0);
+    enum { DETOUR_LIMIT = 14 };
+    vec detour[DETOUR_LIMIT];
+    int turns = 0, retry = 0;
     route path;
 };
 static infected &zombie(int index)
@@ -51,6 +54,7 @@ static bool safesite(int node, int owner, float height)
 
 static void investigate(infected &w, const vec &foot, int now)
 {
+    w.turns = w.retry = 0;
     w.target = foot;
     w.target.z += 3;
     w.focus = w.waypoint = -1;
@@ -251,6 +255,57 @@ static pursuit gait(const infected &w)
     return {5.2f, ANIM_RUN};
 }
 
+// Sight rays can clear a post that blocks a body. Search only after a
+// collision, using the same radius, headroom and step rules as movement.
+// Keep the short route across perception updates so we finish rounding it.
+static bool detour(infected &w)
+{
+    const int limit = infected::DETOUR_LIMIT, size = 2*limit+1, capacity = 160;
+    struct cell { vec pos; int x, y, parent, depth, dir; };
+    cell queue[capacity];
+    bool seen[size][size] = {};
+    const vec start(w.o), velocity(w.vel);
+    const bool floor = w.onfloor;
+    // A graph node itself can overlap a thin prop.
+    const bool bypass = w.focus >= 0 || vec(w.aim).sub(start).sqrxy() < 6.25f;
+    const vec goal = bypass ? w.target : w.aim;
+    const vec dirs[] = {vec(1,0,0), vec(-1,0,0), vec(0,1,0), vec(0,-1,0)};
+    queue[0] = {start, limit, limit, -1, 0, -1};
+    seen[limit][limit] = true;
+    float best = vec(goal).sub(start).sqrxy();
+    const float close = max(0.5f, sqrtf(best)-4);
+    int end = 1, winner = 0;
+    for(int i = 0; i < end && best > close*close; ++i)
+    {
+        const cell &from = queue[i];
+        if(from.depth == limit || end == capacity) break;
+        for(int d = 0; d < 4 && end < capacity; ++d)
+        {
+            const int x = from.x + int(dirs[d].x);
+            const int y = from.y + int(dirs[d].y);
+            if(seen[x][y]) continue;
+            seen[x][y] = true;
+            w.o = from.pos;
+            if(!advance(w,dirs[d],1)) continue;
+            queue[end] = {w.o, x, y, i, from.depth+1, d};
+            float distance = vec(goal).sub(w.o).sqrxy();
+            if(distance < best) { best = distance; winner = end; }
+            ++end;
+        }
+    }
+    w.o = start;
+    w.vel = velocity;
+    w.onfloor = floor;
+    // Store just the corners, in reverse order.
+    for(int i = winner, dir = -1; i > 0; i = queue[i].parent)
+    {
+        if(queue[i].dir != dir) w.detour[w.turns++] = queue[i].pos;
+        dir = queue[i].dir;
+    }
+    if(w.turns && bypass) w.waypoint = -1;
+    return w.turns > 0;
+}
+
 static void moveinfected(int now)
 {
     const int elapsed = clamp(now-laststep,0,250);
@@ -280,15 +335,15 @@ static void moveinfected(int now)
         if(now >= w.think) track(w, now);
         if(now >= w.forget)
         {
+            w.turns = 0;
             w.animate(ANIM_IDLE);
             continue;
         }
-        vec delta = vec(w.aim).sub(w.o);
-        delta.z = 0;
-        float dist = delta.magnitude();
-        if(dist > .01f) w.yaw = atan2f(delta.y,delta.x)/RAD + 90;
         if(w.focus >= 0 && vec(w.target).sub(w.o).sqrxy() <= (reach-.35f)*(reach-.35f))
         {
+            w.turns = 0;
+            vec facing = vec(w.target).sub(w.o);
+            w.yaw = atan2f(facing.y,facing.x)/RAD + 90;
             if(now >= w.cooldown)
             {
                 w.strike = now + (w.kind == APEX ? 900 : ranged ? 650 : 400);
@@ -297,26 +352,42 @@ static void moveinfected(int now)
             else w.animate(ANIM_IDLE);
             continue;
         }
-        if(dist < .4f) { w.animate(ANIM_IDLE); continue; }
-        delta.div(dist);
         const pursuit pace = gait(w);
-        w.animate(pace.clip);
-        for(int left = elapsed; left > 0; left -= 25)
+        float left = elapsed*pace.speed*.001f;
+        while(left > 0)
         {
-            float step = min(left,25)*pace.speed*.001f;
-            // A sprint can cross a waypoint in one slow browser frame.
-            if(w.kind == WALKER && w.hp < WALKER_HP) step = min(step, dist);
-            if(!advance(w,delta,step))
+            vec delta = vec(w.turns ? w.detour[w.turns-1] : w.aim).sub(w.o);
+            delta.z = 0;
+            float dist = delta.magnitude();
+            if(dist < (w.turns ? .01f : .4f))
             {
-                if(w.waypoint < 0) w.waypoint = nearest(vec(w.o.x,w.o.y,0));
-                w.think = 0;
+                if(w.turns)
+                {
+                    if(--w.turns) continue;
+                    w.think = 0;
+                    break;
+                }
+                if(w.waypoint >= 0) w.think = 0;
+                w.animate(ANIM_IDLE);
                 break;
             }
-            if(w.kind == WALKER && w.hp < WALKER_HP)
+            w.yaw = atan2f(delta.y,delta.x)/RAD + 90;
+            const float step = min(left, min(dist, pace.speed*.025f));
+            if(!advance(w,delta.div(dist),step))
             {
-                dist -= step;
-                if(dist < .01f) { w.think = 0; break; }
+                w.turns = 0;
+                if(now >= w.retry)
+                {
+                    w.retry = now + 240;
+                    if(detour(w)) continue;
+                }
+                if(w.waypoint < 0) w.waypoint = nearest(vec(w.o.x,w.o.y,0));
+                w.think = 0;
+                w.animate(ANIM_IDLE);
+                break;
             }
+            w.animate(pace.clip);
+            left -= step;
         }
     }
 }
