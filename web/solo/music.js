@@ -13,8 +13,9 @@ const BlackwoodMusic = (() => {
     if(player.life==='eliminated' || state.phase==='Results') return 'death';
     const nearby = radius => a => player.position &&
       Math.hypot(a.x-player.position[0],a.y-player.position[1]) <= radius;
-    const special = world.actors.find(a=>a.kind!=='Walker' && nearby(55)(a));
-    if(special) return special.kind.toLowerCase();
+    const special = ['Apex','Brute','Screamer','Stalker'].find(kind=>
+      world.actors.some(a=>a.kind===kind && nearby(55)(a)));
+    if(special) return special.toLowerCase();
     if(state.phase==='Attempt to exit' && player.region==='Exit') return 'exit';
     const walkers = world.actors.filter(a=>a.kind==='Walker' && !a.idle);
     if(walkers.filter(nearby(46)).length>=6) return 'horde';

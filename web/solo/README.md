@@ -6,12 +6,12 @@ The first launch needs internet access and can take several minutes. The script 
 
 1. Select **Blackwood · Three exits** or **Desert Village**. Use **Settings** to adjust sensitivity or lower the resolution.
 2. Choose **Play solo**. The round starts when the map loads. Click inside the game to capture your mouse.
-3. Hold **Tab** to see squad alive | total alive (initially **4 | 16**). Downed players still count until they bleed out. You play on Red with three CPU teammates against twelve CPU opponents.
+3. Hold **Tab** to see squad alive | total alive (initially **4 | 16**). Downed players still count. Players waiting to redeploy rejoin the count when they return. You play on Red with three CPU teammates against twelve CPU opponents.
 4. Press **Esc** to release the mouse. **Back to menu** discards the match. Press **Ctrl+C** in Terminal to stop the launcher.
 
 Move with **WASD**, aim with the mouse, fire with left click, reload with **R**, jump with **Space**, and crouch with **C**. Hold **F** near a downed teammate for five seconds to revive them.
 
-Each phase lasts five minutes. Gather supplies, follow the exit direction when the clock reaches 10:00, then defend the extraction area in the final five minutes.
+Each phase lasts five minutes. During Gather, scavenge and keep a squadmate standing. During Make the run, hold **M** to scout the remaining options. In the final five minutes, reach the confirmed exit and defend it to open boarding.
 
 ## Gunfire and music
 
@@ -25,6 +25,13 @@ The tracks are original stereo recordings synthesized from the arrangements in [
 
 ## Blackwood Solo extraction
 
+| Time remaining | Exit information |
+|---|---|
+| 15:00–10:00 | No active site is marked. |
+| 10:00 | The map marks all three possible sites. |
+| 07:00 | One site drops out. Both remaining sites are still possible. |
+| 05:00 | The final site is confirmed and the directional marker appears. Redeployments close. |
+
 At 05:00 remaining the Director counts survivors and represented squads, including downed players who can still be revived. The seat count stays fixed until the round ends. These are the starting playtest values.
 
 | Squads left | Share of survivors | Example |
@@ -34,21 +41,38 @@ At 05:00 remaining the Director counts survivors and represented squads, includi
 | 2 | Two-thirds | 4 seats for 6 |
 | 1 | Everyone | 3 seats for 3 |
 
-Round up to a whole seat, with at least two seats when multiple squads remain. Seats are shared across teams. The first standing survivor within 80 map units of the exit in the final phase starts a single 30-second countdown for everyone. The clock keeps running even if the area empties. Arriving with fewer than 30 seconds remaining can leave everyone stranded.
+Round up to a whole seat, with at least two seats when multiple squads remain. Seats are shared across teams. Defend the area within 32 map units of the marked exit for 60 seconds. Any standing survivor counts, including a rival. Multiple defenders do not speed up the clock. Leaving the area empty pauses progress immediately. After ten empty seconds the group loses one second of progress per additional second away. Once boarding opens it stays open.
 
 The HUD shows the defense countdown and remaining seats. When it says **Board now**, move into the marked exit. Each survivor inside takes one seat. Simultaneous arrivals are processed in server slot order. Extracted survivors win individually. The round ends when the seats fill, nobody is left standing, or time expires. If nobody extracts, everyone loses.
 
-The Director groups nearby defenders across district boundaries and aims for 10–18 Walkers depending on the number of players and squads there. It can reinforce every eight seconds, even during a revive at the exit. It starts reserving room for 12 Walkers 30 seconds before the final phase. Existing encounters, safe sites and the 32-Walker cap can limit the wave.
+The Director groups survivors within 80 units of the final site across district boundaries. It aims for 25–40 nearby Walkers depending on defenders, competing squads and noise. The wider approach can attract a horde even while the defense timer is paused. Late in Make the run, the Director reserves room for the first exit wave.
 
 ## Blackwood map and match review
 
-The north-up minimap shows your current district and heading. Green dots mark nearby teammates. A white dot with an orange rim means a teammate is down. The squad list shows compass directions and distances in map units. Hold **M** for the full map. Orange rings show the last place an opponent fired for four seconds. A silent opponent leaves no marker. Armed CPUs within 120 units can investigate a rival shot during Gather when free to patrol. They remember the firing position for four seconds and still need line of sight to shoot.
+The north-up minimap shows your current district and heading. Green dots mark nearby teammates. A white dot with an orange rim means a teammate is down. The squad list shows compass directions and distances in map units. Hold **M** for the full map. Orange rings show the last place an opponent fired for four seconds. A silent opponent leaves no marker. Each round assigns one squad each of four approaches to combat and movement. Aggressive and opportunistic CPUs can investigate gunfire, cautious squads tend to avoid it, and objective-focused squads prioritize the route. CPUs remember rival shots within 120 units for four seconds and need line of sight to shoot. Your CPU teammates follow you when you are standing, with room to scavenge, fight and revive.
 
-Open **Settings → Director logs** from the menu, choose a round and press **Copy log**. Each entry records the population before orders, activity by district, decisions, reasons, proposed actions and accepted counts. The browser keeps up to five rounds locally, including interrupted matches. A crash can lose the last few seconds. Use the same browser profile and launcher address. The launcher prefers port 54614. If it is busy, the temporary address has separate history.
+Open **Settings → Director logs** from the menu, choose a round and select the complete report, round review, Director decisions or an individual survivor before pressing **Copy log**. The round review shows squad tactics, damage, finishes, revives, redeployments, extraction, horde contacts and visible frame intervals. Compare attack attempts with hits and HP lost to see whether zombies reached players.
+
+Full-round totals are retained while detailed history is bounded. The report keeps the latest 80 entries per survivor, 100 detailed waves and up to 260,000 characters of recent Director decisions. The browser keeps up to five rounds locally, including interrupted matches. A crash can lose the last few seconds. Use the same browser profile and launcher address. The launcher prefers port 54614. If it is busy, the temporary address has separate history.
 
 The Director counts engaged Walkers within 96 units of their nearest standing survivor. Idle Walkers within 95 units can be redirected. A zombie more than 130 units from every living survivor for ten seconds can be removed when unseen and disengaged. Stale survivor positions block removal. These decisions and the seat count appear in the log.
 
-The Director aims for four roaming Walkers in each occupied district. Six shots in 15 seconds can bring more. A horde can gather after 45 seconds and again 75 seconds after a successful wave. Hordes aim for 12 nearby Walkers and share the global population limit. Safe spawn sites and regional cooldowns can delay or reduce a wave. Downs and revives no longer pause reinforcements. During Gather, CPU followers seek supplies and patrol near a standing squad leader. Combat and rescues take priority.
+### Noise and hordes
+
+Gunfire from opposing squads in the same region adds up over 15 seconds. A louder band can interrupt the regional cooldown. Targets include engaged Walkers already nearby.
+
+| Shots | Response | Walker target |
+|---|---|---|
+| 0–5 | Patrol | 6–10 |
+| 6–15 | Investigate | 10–14 |
+| 16–30 | Reinforce | 14–18 |
+| 31–60 | Horde | 20–25 |
+| 61–100 | Large horde with a Predator if available | 30–40 |
+| 101+ | Overrun | 40–60 |
+
+Periodic hordes aim for 15–25 Walkers. A seeded surprise can escalate a firefight during Make the run. A single update can request up to 16 new infected and redirect up to 16 idle Walkers. The engine rechecks visibility, clearance and routes before accepting each order. Spawn restrictions can leave waves below target. Revives and downs do not suppress reinforcements.
+
+Squads draw different strategies each round. Aggressive squads pursue gunfire, cautious squads favor supplies, opportunists seek weakened opponents, and objective squads stage near possible exits. Squads leave at different times and only learn the confirmed destination when you do.
 
 ## Blackwood survival round
 
@@ -66,13 +90,13 @@ When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators 
 - Health packs immediately restore up to 33 health. Helmets add 25 armour and vests add 50. Both bars cap at 100. There is no stored medical inventory.
 - Wounding a Walker speeds up its pursuit. At full health (54 HP) it moves at 5.2 units per second. At 19–53 HP it moves at 8.32, and at 1–18 HP it sprints at 10.4. The change lasts for the rest of that Walker’s life, even if it switches targets. A single knife hit leaves it at 4 HP. Its swipe timing stays the same.
 - Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes hit harder and the rare Apex can strike multiple survivors nearby. Live special attacks use simplified timing and damage. The separate showcase encounters below demonstrate their longer ability sequences.
-- Lethal damage downs a survivor. Hold **F** near a downed teammate for five seconds to revive them with 40 health under normal conditions. Bleed-out takes 60, 30 or 15 seconds depending on the phase when downed. Bleeding out during Gather respawns you with a knife. After Gather, bleeding out eliminates you.
 
-### Last survivor
+### Lives, revives and squad wipes
 
-When you are the only standing player in Blackwood Solo, hold **F** near any downed survivor for five uninterrupted seconds. The prompt marks opponents **ENEMY**. Release **F** or move out of range to cancel. CPU survivors can make the same rescue.
-
-An emergency revive restores 30 health and no armour. The survivor keeps their team, weapons and ammunition. They can take damage immediately and can attack after three seconds. There is no alliance or shared victory. Cross-team rescues stop as soon as a second survivor is standing. Eliminated and extracted players cannot be revived. The normal timer and extraction rules still apply.
+- Each survivor has **three total lives**, including the current one. Lethal damage leaves you downed with 50 HP. Opponents and infected can finish you. The bleed-out timer starts at 60, 30 or 15 seconds depending on the phase.
+- Hold **F** beside a downed teammate for five seconds to revive them with 40 HP. A successful revive costs no life. You cannot revive opponents.
+- A finish or bleed-out costs one life. If a teammate remains standing and you have lives left, you can return after 30 seconds with 100 HP, no armour and only a knife. The return must happen before the final five minutes. With 05:30 or less left on the clock, there is no time for another return.
+- When nobody on a squad is standing, all its downed and waiting players are permanently out. If every squad is wiped, the round ends immediately. The last standing player still has to extract to win.
 
 ## Explore Blackwood
 
@@ -93,7 +117,7 @@ The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine b
 
 The four starting districts have pistol and rifle pickups, medicine, helmets and body armour. Search the central aisles and nearby work areas. The 36 new buildings have ground-floor interiors and two opposing doors. The upper walls and canopies are scenery.
 
-**Play solo** randomly assigns the four squads to starting areas and selects one exit for the round. At 10:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final five minutes.
+**Play solo** randomly assigns the four squads to starting areas and selects one exit for the round. At 05:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final five minutes.
 
 Select a **Walkthrough start** and choose **Walk through the map without CPUs**. Starting at A, B or C faces you north toward that fixed exit. Starting in a district faces you along its inbound road and lets the server choose the exit. The five **Around town** choices face north toward their front doors. Hold **W** to walk inside. Walkthroughs keep the original clock and immediate entry during the final phase. They have no Director or defense countdown. This setting does not affect Play solo.
 
@@ -149,7 +173,7 @@ Start a normal **Blackwood** solo round with `./play-browser.sh`. In the browser
 
 - `state` includes time in milliseconds, phase, revealed exit or null, team and life records, and a 3 × 3 regional summary. Positions are server foot coordinates. Missing or stale positions are null. Shots and downs cover the previous 15 seconds. Reloads do not count.
 - `world` describes the population used for this evaluation. Its actor list is captured before each decision. The embedded server checks distance, visibility, collision, route and population before committing a spawn.
-- `decisions` records recommendations and reasons by region. Check `accepted` for orders the engine actually executed. The 32 Walker and one Predator caps apply across all regions, including pending allocations. The Apex uses the Predator slot and can appear at most once per round. These are provisional policy limits, not measured browser capacity.
+- `decisions` records recommendations and reasons by region. Check `accepted` for orders the engine actually executed. The 96 Walker and three Predator caps apply across all regions, including pending allocations. The Apex uses one Predator slot and can appear at most once per round. These are provisional policy limits, not measured browser capacity.
 
 Run the generated scenarios from the repository root with Node.js. No package installation is needed.
 

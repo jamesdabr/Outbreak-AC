@@ -20,6 +20,9 @@ survivor.region='Exit';
 assert.equal(music(...crowd),'exit');
 for(const kind of ['Stalker','Screamer','Brute','Apex'])
   assert.equal(music(...crowd,actor(kind,155)),kind.toLowerCase());
+assert.equal(music(actor('Stalker',110),actor('Brute',120),actor('Apex',130)),'apex');
+survivor.life='waiting';
+assert.equal(music(),'exit');
 survivor.life='downed';
 assert.equal(music(),'exit');
 survivor.life='eliminated';

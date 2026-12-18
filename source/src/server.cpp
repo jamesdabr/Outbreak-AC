@@ -4,6 +4,7 @@
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "sololoot.h"
+#include <emscripten/emscripten.h>
 #endif
 #include "outbreaklayout.h"
 
@@ -107,6 +108,17 @@ struct servergame
         DELETEA(coop_mapdata);
     }
 } cursgame, *sg = &cursgame;
+
+#ifdef OUTBREAK_BROWSER_SOLO
+// The embedded server is synchronous. Negative attacker IDs encode infected slots.
+static int solo_attacker = 0, solo_attackkind = 0;
+static void solo_event(const char *kind, int actor, int target, int value, int detail)
+{
+    EM_ASM({
+        if(Module.onSoloEvent) Module.onSoloEvent(Module.extractionTime ?? $0, UTF8ToString($1), $2, $3, $4, $5);
+    }, sg->gamemillis, kind, actor, target, value, detail);
+}
+#endif
 
 // config
 vector<servermap *> servermaps, gamesuggestions;             // all available maps kept in memory
@@ -859,29 +871,25 @@ static void putlife(packetbuf &p, const client &c)
 {
     putint(p, SV_OUTBREAKLIFE);
     putint(p, c.clientnum);
-    putint(p, c.life.eliminated ? -1 : c.life.bleedend ? max(1, c.life.bleedend - sg->gamemillis) : 0);
+    // Waiting players use the same locked spectator presentation as eliminated players.
+    putint(p, c.life.bleedend ? max(1, c.life.bleedend - sg->gamemillis) : c.life.locked() ? -1 : 0);
     putint(p, c.life.helper);
     putint(p, c.life.helper < 0 ? 0 : min(outbreak_round::REVIVE_MS, sg->gamemillis - c.life.started));
     putint(p, c.state.health);
 }
 
 #ifdef OUTBREAK_BROWSER_SOLO
-// Count living participants even if their last position is stale. Range and
-// freshness are checked separately for both people during the entire hold.
-bool sololaststanding(int cn)
+int sololives(int cn)
 {
-    if(!m_fourteam || !sololoot::enabled() || !clients.inrange(cn) ||
-       sg->gamemillis >= outbreak_round::DURATION_MS) return false;
-    bool standing = false;
-    loopv(clients)
-    {
-        const client &c = *clients[i];
-        if(c.type == ST_EMPTY || !c.isauthed || !team_isactive(c.team) || c.state.state != CS_ALIVE ||
-           c.life.locked() || c.outbreakextracted) continue;
-        if(i != cn) return false;
-        standing = true;
-    }
-    return standing;
+    if(!m_fourteam || !sololoot::enabled() || !clients.inrange(cn)) return 0;
+    const client &c = *clients[cn];
+    return c.life.eliminated ? 0 : c.life.lives;
+}
+
+int soloredeploy(int cn)
+{
+    if(!m_fourteam || !sololoot::enabled() || !clients.inrange(cn)) return 0;
+    return max(0, clients[cn]->life.redeployAt - sg->gamemillis);
 }
 
 int solorecovery(int cn)
@@ -893,12 +901,7 @@ int solorecovery(int cn)
 
 static bool rescueteam(const client &helper, const client &target)
 {
-    if(helper.team == target.team) return true;
-#ifdef OUTBREAK_BROWSER_SOLO
-    return sololaststanding(helper.clientnum);
-#else
-    return false;
-#endif
+    return helper.team == target.team;
 }
 
 void putoutbreakround(packetbuf &p, const client *c)
@@ -907,6 +910,9 @@ void putoutbreakround(packetbuf &p, const client *c)
     putint(p, outbreak_round::PHASE_MS);
     putint(p, outbreak_round::elapsed(sg->gamemillis));
     bool visible = sg->outbreakexitset && (!outbreak_layout::configured(sg->smapname) || sg->gamemillis >= outbreak_round::PHASE_MS);
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(sololoot::enabled() && !outbreak_round::exit_open(sg->gamemillis)) visible = false;
+#endif
     putint(p, visible ? 1 : 0);
     loopi(3) putint(p, visible ? int(sg->outbreakexit[i]*DMF) : 0);
     putint(p, c && c->outbreakextracted ? 1 : 0);
@@ -973,9 +979,16 @@ static void stopassisting(client &h)
     h.life.intent = -1;
 }
 
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "sololives.h"
+#endif
+
 static bool updatelives()
 {
     bool changed = false;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(solo_director::enabled()) changed = solo_life::update();
+#endif
     loopv(clients)
     {
         client &t = *clients[i];
@@ -1008,14 +1021,13 @@ static bool updatelives()
         }
         if(helper < 0 || sg->gamemillis - t.life.started < outbreak_round::REVIVE_MS) continue;
 #ifdef OUTBREAK_BROWSER_SOLO
-        // Evaluate before the target stands up and ends the emergency.
-        const bool emergency = sololaststanding(helper);
-        if(sololoot::enabled()) sololoot::kits[i].begin(sololoot::RISE, sg->gamemillis, sololoot::RISE_MS);
-        t.life.recoveruntil = emergency ? sg->gamemillis + 3000 : 0;
-        t.state.health = emergency ? 30 : outbreak_round::REVIVE_HEALTH;
-#else
-        t.state.health = outbreak_round::REVIVE_HEALTH;
+        if(solo_director::enabled())
+        {
+            sololoot::kits[i].begin(sololoot::RISE, sg->gamemillis, sololoot::RISE_MS);
+            solo_event("revive", helper, i, outbreak_round::REVIVE_HEALTH, t.life.lives);
+        }
 #endif
+        t.state.health = outbreak_round::REVIVE_HEALTH;
         t.life.bleedend = 0;
         t.life.helper = -1;
         loopvj(clients) if(clients[j]->life.intent == i) clients[j]->life.intent = -1;
@@ -1054,7 +1066,7 @@ void updateoutbreakround()
     if(board && solo_director::enabled())
     {
         solo_director::updateboarding();
-        board = solo_director::boarding && sg->gamemillis >= solo_director::boarding;
+        board = solo_director::canboard();
     }
 #endif
     if(board)
@@ -1071,14 +1083,23 @@ void updateoutbreakround()
             c->position.setsize(0);
             forcedeath(c); // Leaves active play, while the round/roster and extracted outcome remain.
 #ifdef OUTBREAK_BROWSER_SOLO
-            if(solo_director::enabled() && sg->outbreakwinners >= solo_director::seats) break;
+            if(solo_director::enabled())
+            {
+                solo_event("extract", i, i, sg->outbreakwinners, solo_director::seats);
+                if(sg->outbreakwinners >= solo_director::seats) break;
+            }
 #endif
             sendservmsg("Extracted. Wait for the round results.", i);
             changed = true;
         }
     }
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(phase == outbreak_round::EXIT && solo_director::enabled() && solo_director::finished())
+    // Only terminal eliminations count here. Do not end a round while
+    // players are joining, waiting for an acknowledgement or redeploying.
+    bool allout = solo_director::enabled() && clients.length() == OUTBREAK_TEAM_COUNT * OUTBREAK_TEAM_CAPACITY;
+    if(allout) loopv(clients) if(!clients[i]->life.eliminated) { allout = false; break; }
+    if(phase != outbreak_round::RESULTS && solo_director::enabled() &&
+       (allout || (phase == outbreak_round::EXIT && solo_director::finished())))
     {
         EM_ASM({ Module.extractionTime = $0; }, sg->gamemillis);
         sg->gamemillis = outbreak_round::DURATION_MS;
@@ -2237,8 +2258,42 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
 {
     if ( m_arena && gun == GUN_GRENADE && sg->arenaroundstartmillis + 2000 > sg->gamemillis && target != actor ) return;
     clientstate &ts = target->state;
-    if(m_fourteam && (target->life.locked() || target->outbreakextracted || ts.state != CS_ALIVE)) return;
-    ts.dodamage(damage, gun);
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(solo_director::enabled())
+    {
+        if(target->outbreakextracted || ts.state != CS_ALIVE || ts.health <= 0 || damage <= 0) return;
+        const int attacker = actor ? actor->clientnum : solo_attacker;
+        const int source = actor ? gun : solo_attackkind;
+        if(target->life.bleedend)
+        {
+            if(actor && actor->team == target->team) return;
+            int taken = min(ts.health, damage);
+            ts.health -= taken;
+            solo_event("damage", attacker, target->clientnum, taken, source);
+            // Settle finishes after all attacks, before any revive or redeployment.
+            if(!ts.health)
+            {
+                target->life.finisher = attacker;
+                target->life.finishSource = source;
+            }
+            sg->outbreaknextupdate = 0;
+            return;
+        }
+        const int before = ts.health;
+        ts.dodamage(damage, gun);
+        solo_event("damage", attacker, target->clientnum, before-max(ts.health,0), source);
+        if(ts.health <= 0)
+        {
+            target->life.downer = attacker;
+            solo_event("down", attacker, target->clientnum, target->life.lives, source);
+        }
+    }
+    else
+#endif
+    {
+        if(m_fourteam && (target->life.locked() || target->outbreakextracted || ts.state != CS_ALIVE)) return;
+        ts.dodamage(damage, gun);
+    }
     if(m_fourteam && ts.health <= 0)
     {
         stopassisting(*target);
@@ -2246,6 +2301,7 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
         ts.armour = 0;
         target->life.bleedend = sg->gamemillis + outbreak_round::bleedtime(outbreak_round::phase(sg->gamemillis));
 #ifdef OUTBREAK_BROWSER_SOLO
+        if(solo_director::enabled()) ts.health = solo_life::DOWN_HEALTH;
         solo_director::activity(*target, true);
 #endif
         sg->outbreaknextupdate = 0;
@@ -4934,7 +4990,7 @@ int soloroster(int &ours, int &alive)
         }
         if(!i || c.team != clients[0]->team) continue;
         const char *status = c.outbreakextracted ? "Extracted" : c.life.eliminated ? "Out" :
-                             c.life.bleedend ? "Down" : "Active";
+                             c.life.redeployAt ? "Returning" : c.life.bleedend ? "Down" : "Active";
         bool located = outbreakfreshposition(&c) && !c.life.eliminated && !c.outbreakextracted;
         EM_ASM({
             if(Module.onSquad) Module.onSquad($0, UTF8ToString($1), $2, UTF8ToString($3), $4 ? [$5,$6] : null);

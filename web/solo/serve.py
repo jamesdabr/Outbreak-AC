@@ -15,6 +15,7 @@ routes = {
     '/desert.jpg': (HERE.parents[1] / 'packages/maps/official/preview/ac_desert.jpg', 'image/jpeg'),
     '/gunfire.js': (HERE / 'gunfire.js', 'application/javascript'),
     '/music.js': (HERE / 'music.js', 'application/javascript'),
+    '/telemetry.js': (HERE / 'telemetry.js', 'application/javascript'),
     '/field.js': (HERE / 'field.js', 'application/javascript'),
     '/director.js': (HERE / 'director.js', 'application/javascript'),
     '/game.js': (bundle / 'game.js', 'application/javascript'),

@@ -1,0 +1,151 @@
+// Blackwood Solo only. All squad plans use the same public candidate mask
+// as the local player. Never route to the hidden server choice during RUN.
+enum approach { AGGRESSIVE, CAUTIOUS, OPPORTUNIST, OBJECTIVE };
+struct squadplan
+{
+    int style, departure, rank;
+};
+static squadplan plans[OUTBREAK_TEAM_COUNT];
+
+static void assignsquads(int now)
+{
+    static int last = -1;
+    bool start = last < 0 || now < last;
+    last = now;
+    if(!start) return;
+
+    int styles[] = { AGGRESSIVE, CAUTIOUS, OPPORTUNIST, OBJECTIVE };
+    for(int i = OUTBREAK_TEAM_COUNT-1; i > 0; --i) swap(styles[i],styles[rnd(i+1)]);
+    // Stagger the start of the run. The objective squad departs first and
+    // the cautious squad keeps scavenging for up to half of the phase.
+    const int delay[] = { 35, 130, 80, 0 };
+    int offset = rnd(OUTBREAK_TEAM_COUNT);
+    loopi(OUTBREAK_TEAM_COUNT)
+    {
+        squadplan &p = plans[i];
+        p.style = styles[i];
+        p.departure = outbreak_round::PHASE_MS + (delay[p.style]+rnd(20))*outbreak_round::PHASE_MS/300;
+        p.rank = (p.style + offset) % OUTBREAK_TEAM_COUNT;
+        solo_event("strategy", i, -1, p.style, p.departure);
+    }
+}
+
+static client *squadleader(client &c)
+{
+    // Follow the human if standing. Other squads retain their longest-standing
+    // member instead of recalling everyone to spawn on every redeployment.
+    client *leader = &c;
+    loopv(clients)
+    {
+        client *other = clients[i];
+        if(other->team != c.team || !available(other)) continue;
+        if(!other->clientnum) return other;
+        if(other->state.spawn < leader->state.spawn ||
+           (other->state.spawn == leader->state.spawn && other->clientnum < leader->clientnum)) leader = other;
+    }
+    return leader == &c ? NULL : leader;
+}
+
+static int publicsite(int mask, int rank)
+{
+    int count = 0;
+    loopi(3) if(mask & (1<<i)) ++count;
+    if(!count) return -1;
+    rank %= count;
+    loopi(3) if((mask & (1<<i)) && rank-- == 0) return i;
+    return -1;
+}
+
+static vec offsetpoint(const vec &origin, float angle, float distance)
+{
+    return vec(origin).add(vec(cosf(angle)*distance,sinf(angle)*distance,0));
+}
+
+static vec rallypoint(const client &c, const squadplan &plan, int now, int candidate, bool board)
+{
+    const int team = team_base(c.team);
+    const int slot = max(0,c.life.slot);
+    if(outbreak_round::exit_open(now))
+    {
+        // Spread the 16 defenders across the perimeter. Only enter the
+        // four-unit boarding radius after the shared defense is complete.
+        float angle = (team+OUTBREAK_TEAM_COUNT*slot)*360.f/SLOTS*RAD;
+        return offsetpoint(sg->outbreakexit, angle, board ? 2.f : 12.f+5.f*((team+slot)%3));
+    }
+    const outbreak_layout::point &site = outbreak_layout::checkpoint_exits[candidate];
+    const outbreak_layout::point &home = outbreak_layout::start(sg->areas[team],0);
+    const float distances[] = { 42, 80, 62, 30 };
+    // Approach from home territory and patrol an arc around the public site.
+    float angle = atan2f(float(home.y-site.y),float(home.x-site.x));
+    angle += ((slot-1.5f)*18 + (now/15000%3-1)*24)*RAD;
+    return offsetpoint(vec(site.x,site.y,site.z),angle,distances[plan.style]);
+}
+
+static bool inperimeter(const client &c)
+{
+    const float radius = solo_director::defenseClock::RADIUS;
+    return vec(c.state.o).sub(sg->outbreakexit).sqrxy() <= radius*radius;
+}
+
+static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &plan, int here)
+{
+    const bool exit = outbreak_round::exit_open(now);
+    const bool board = exit && solo_director::canboard();
+    const int candidate = !exit && now >= plan.departure ?
+        publicsite(solo_director::candidateMask(now),plan.rank) : -1;
+    client *leader = squadleader(c);
+    bool regroup = leader && !exit && c.state.o.dist(leader->state.o) > 42;
+    bool unarmed = gun == GUN_KNIFE;
+    bool cautious = plan.style == CAUTIOUS;
+    // Fresh redeployments need a weapon before crossing the map. During
+    // defense only divert to nearby supplies while still outside the zone.
+    float radius = exit ? 20 : unarmed ? 160 : regroup ? 14 : candidate >= 0 ? 36 : cautious ? 160 : 100;
+    if(!board && (!exit || !inperimeter(c)))
+        b.loot = supply(c,gun,now,radius);
+    if(b.loot >= 0)
+    {
+        const server_entity &item = sg->sents[b.loot];
+        vec goal(item.x,item.y,0);
+        if(!leader || exit || unarmed || goal.dist(leader->state.o) <= 72)
+        {
+            b.retarget = 0;
+            b.goal = nearest(goal);
+            return goal;
+        }
+        b.loot = -1;
+    }
+    bool investigateShots = plan.style == AGGRESSIVE || (plan.style == OPPORTUNIST && now+2000 < b.hearduntil);
+    if(!exit && !regroup && !unarmed && investigateShots && now < b.hearduntil &&
+       (!leader || leader->state.o.dist(b.heard) <= 72))
+    {
+        b.retarget = 0;
+        b.goal = nearest(b.heard);
+        return b.heard;
+    }
+    if(exit || (candidate >= 0 && !regroup && (!leader || leader->clientnum != 0)))
+    {
+        vec goal = rallypoint(c,plan,now,candidate,board);
+        b.goal = nearest(goal);
+        b.retarget = 0;
+        if(board) return goal;
+    }
+    else if(leader)
+    {
+        if(now >= b.retarget || b.goal < 0 || nodes[b.goal].dist(leader->state.o) > 40)
+        {
+            b.goal = nearest(offsetpoint(leader->state.o,c.clientnum*137*RAD,regroup ? 8 : 18));
+            b.retarget = now + 2500;
+        }
+    }
+    else if(now >= b.retarget || b.goal == here)
+    {
+        float angle = rnd(360)*RAD;
+        if(cautious && now < b.hearduntil)
+            angle = atan2f(c.state.o.y-b.heard.y,c.state.o.x-b.heard.x);
+        b.goal = nearest(offsetpoint(c.state.o,angle,64));
+        b.retarget = now + 12000;
+    }
+    vec goal(nodes[b.goal]);
+    goal.z -= 2;
+    return goal;
+}

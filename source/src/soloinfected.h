@@ -1,5 +1,5 @@
 // Included in namespace solo after the Blackwood navigation helpers.
-enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, WALKER_HP = 54, WALKER_CAP = 32, POOL = WALKER_CAP+1 };
+enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, WALKER_HP = 54, WALKER_CAP = 96, PREDATOR_CAP = 3, POOL = WALKER_CAP+PREDATOR_CAP };
 struct infected : farmhand_actor
 {
     int hp = 0, kind = WALKER, variant = 0, focus = -1;
@@ -10,7 +10,8 @@ struct infected : farmhand_actor
     enum { DETOUR_LIMIT = 14 };
     vec detour[DETOUR_LIMIT];
     int turns = 0, retry = 0;
-    route path;
+    int movingSince = 0;
+    vec movingFrom = vec(0,0,0);
 };
 static infected &zombie(int index)
 {
@@ -19,19 +20,45 @@ static infected &zombie(int index)
     return pool[index];
 }
 static bool apexused;
-static int laststep, nextscan;
+static int laststep, nextscan, firstMover;
+
+// A reverse route table depends only on the goal. Share it across a wave
+// instead of flooding the full grid once per infected pursuing the same goal.
+static route paths[SLOTS];
+static int nextpath;
+static int pathstep(int here, int goal)
+{
+    loopi(SLOTS) if(paths[i].target == goal) return paths[i].step(here,goal);
+    nextpath = (nextpath + 1) % SLOTS;
+    return paths[nextpath].step(here,goal);
+}
 
 void resetinfected()
 {
     loopi(SLOTS) minds[i].hearduntil = 0;
+    loopi(SLOTS) paths[i].target = -1;
+    nextpath = 0;
     loopi(POOL) zombie(i).hp = zombie(i).removeAt = 0;
     apexused = false;
-    nextscan = laststep = 0;
+    nextscan = laststep = firstMover = 0;
 }
 
 static bool available(client *c)
 {
     return outbreakfreshposition(c) && !c->life.locked() && !c->outbreakextracted;
+}
+
+static bool attackable(client *c)
+{
+    return outbreakfreshposition(c) && !c->outbreakextracted && !c->life.eliminated &&
+           c->state.health > 0 && (!c->life.locked() || c->life.bleedend > sg->gamemillis);
+}
+
+static vec bodypoint(const client &c)
+{
+    vec body(c.state.o);
+    body.z += c.life.bleedend ? 1.5f : 3.f;
+    return body;
 }
 
 static bool safesite(int node, int owner, float height)
@@ -54,7 +81,7 @@ static bool safesite(int node, int owner, float height)
 
 static void investigate(infected &w, const vec &foot, int now)
 {
-    w.turns = w.retry = 0;
+    w.turns = w.retry = w.movingSince = 0;
     w.target = foot;
     w.target.z += 3;
     w.focus = w.waypoint = -1;
@@ -63,29 +90,31 @@ static void investigate(infected &w, const vec &foot, int now)
     w.think = 0;
 }
 
-static bool deploy(int kind, int id, int owner, int now)
+// Return the pool slot for attribution. Spawn orders carry a map node ID,
+// which cannot be used to join a later hit to the accepted wave.
+static int deploy(int kind, int id, int owner, int now)
 {
-    if(!clients.inrange(owner) || !available(clients[owner])) return false;
+    if(!clients.inrange(owner) || !available(clients[owner])) return -1;
     if(kind == -1)
     {
-        if(id < 0 || id >= WALKER_CAP) return false;
+        if(id < 0 || id >= WALKER_CAP) return -1;
         infected &w = zombie(id);
-        if(!w.hp || w.forget > now || w.strike) return false;
+        if(!w.hp || w.forget > now || w.strike) return -1;
         investigate(w, clients[owner]->state.o, now);
-        return true;
+        return id;
     }
-    if(kind < WALKER || kind > APEX || (kind == APEX && (apexused || !outbreak_round::exit_open(now)))) return false;
+    if(kind < WALKER || kind > APEX || (kind == APEX && (apexused || !outbreak_round::exit_open(now)))) return -1;
     int slot = kind == WALKER ? 0 : WALKER_CAP;
     const int end = kind == WALKER ? WALKER_CAP : POOL;
     while(slot < end && (zombie(slot).hp || zombie(slot).falling())) ++slot;
-    if(slot == end) return false;
+    if(slot == end) return -1;
     infected &w = zombie(slot);
     w.eyeheight = w.maxeyeheight = kind == APEX ? 8 : kind == BRUTE ? 6.1f : 4.5f;
     w.radius = kind == APEX ? 1.65f : kind == BRUTE ? 1.4f : 1.f;
-    if(!safesite(id, owner, w.eyeheight + w.aboveeye)) return false;
+    if(!safesite(id, owner, w.eyeheight + w.aboveeye)) return -1;
     w.o = nodes[id]; w.o.z = w.eyeheight;
     w.vel = vec(0,0,0);
-    if(collide(&w, true) || w.path.step(id, nearest(clients[owner]->state.o)) < 0) return false;
+    if(collide(&w, true) || pathstep(id, nearest(clients[owner]->state.o)) < 0) return -1;
     static const int health[] = {WALKER_HP, 66, 110, 176, 352};
     w.kind = kind;
     w.hp = health[kind];
@@ -96,16 +125,28 @@ static bool deploy(int kind, int id, int owner, int now)
     w.since = lastmillis;
     investigate(w, clients[owner]->state.o, now);
     if(kind == APEX) apexused = true;
+    return slot;
+}
+
+// Allow a Predator that has exhausted its search to release its scarce
+// slot outside perception range, subject to the normal visibility checks.
+static bool abandoned(const infected &w, int now)
+{
+    if(w.kind == WALKER || w.forget > now) return false;
+    loopv(clients)
+    {
+        client *c = clients[i];
+        if(c->outbreakextracted || c->life.eliminated || c->state.state != CS_ALIVE) continue;
+        if(!outbreakfreshposition(c) || vec(c->state.o).sub(w.o).sqrxy() <= 68*68) return false;
+    }
     return true;
 }
 
-// Never reclaim an actor in sight, mid-strike, or near a survivor. The
-// Director uses the same fresh positions for retirement and deployment.
 static bool reclaim(infected &w, int id, int now)
 {
-    if(w.strike || w.focus >= 0 || !EM_ASM_INT({
+    if(w.strike || w.focus >= 0 || (!abandoned(w,now) && !EM_ASM_INT({
         return Module.director.distant($0,$1);
-    }, w.o.x, w.o.y))
+    }, w.o.x, w.o.y)))
     {
         w.distantSince = 0;
         return false;
@@ -140,7 +181,12 @@ void directinfected()
     if(ready && now >= 6000 && now >= nextscan && now < outbreak_round::DURATION_MS && count < POOL)
     {
         nextscan = now + 3000;
-        int offered[9] = {};
+        // The Director can accept 16 new spawns at once. Include a few
+        // spare candidates and keep exit defenders separate from patrols.
+        const int perArea = 20;
+        int offered[10] = {};
+        static bool proposed[MAX_NODES];
+        memset(proposed, 0, nodecount*sizeof(bool));
         // Rotate the first anchor instead of always using the human.
         loopv(clients)
         {
@@ -148,16 +194,19 @@ void directinfected()
             if(!available(clients[owner])) continue;
             const vec &foot = clients[owner]->state.o;
             int sector = int(foot.x*3/1024) + 3*int(foot.y*3/1024);
-            if(sector < 0 || sector >= 9 || offered[sector] >= 12) continue;
+            if(sector < 0 || sector >= 9) continue;
+            if(outbreak_round::exit_open(now) && sg->outbreakexitset && vec(foot).sub(sg->outbreakexit).sqrxy() <= 80*80) sector = 9;
+            if(offered[sector] >= perArea) continue;
             int start = (now/1000*137 + i*739) % nodecount;
             int tested = 0;
-            for(int j = 0; j < nodecount && tested < 64 && offered[sector] < 12; ++j)
+            for(int j = 0; j < nodecount && tested < 96 && offered[sector] < perArea; ++j)
             {
                 int node = (start + j*97) % nodecount;
                 const vec &p = nodes[node];
-                if(p.squareddist(foot) > 90*90) continue;
+                if(proposed[node] || p.squareddist(foot) > 90*90) continue;
                 ++tested;
                 if(!safesite(node, owner, 6)) continue;
+                proposed[node] = true;
                 EM_ASM({ Module.director.site($0,$1,$2,$3); }, node, p.x, p.y, owner);
                 ++offered[sector];
             }
@@ -169,16 +218,22 @@ void directinfected()
         int kind = EM_ASM_INT({ return Module.director.order($0).kind; }, i);
         int id = EM_ASM_INT({ return Module.director.order($0).id; }, i);
         int owner = EM_ASM_INT({ return Module.director.order($0).owner; }, i);
-        if(deploy(kind, id, owner, now)) EM_ASM({ Module.director.accept($0); }, i);
+        const int slot = deploy(kind, id, owner, now);
+        if(slot >= 0) EM_ASM({ Module.director.accept($0,$1); }, i, slot);
     }
     EM_ASM({ Module.director.finish(); });
 }
 
-static void hurtinfected(infected &w, int damage, const vec &noise)
+static void hurtinfected(infected &w, int damage, const vec &noise, int shooter = 0)
 {
-    w.hp = max(0, w.hp-damage);
+    if(!w.hp || damage <= 0) return;
+    int target = -int(&w - &zombie(0)) - 1;
+    damage = min(w.hp, damage);
+    w.hp -= damage;
+    solo_event("zombieHit", shooter, target, damage, w.kind);
     if(!w.hp)
     {
+        solo_event("zombieKill", shooter, target, damage, w.kind);
         w.strike = 0;
         w.animate(ANIM_DEATH);
         w.removeAt = lastmillis + 4000;
@@ -209,7 +264,7 @@ bool hitinfected(client &c, shotevent &shot)
         float t;
         if(clients.inrange(cn) && getclient(cn) && infectedintersection(from,to,*getclient(cn),t) && t < best) return false;
     }
-    hurtinfected(*hit, guns[shot.gun].damage, c.state.o);
+    hurtinfected(*hit, guns[shot.gun].damage, c.state.o, c.clientnum);
     return true;
 }
 
@@ -220,8 +275,8 @@ static void track(infected &w, int now)
     w.focus = -1;
     loopv(clients)
     {
-        if(!available(clients[i])) continue;
-        vec eye(clients[i]->state.o); eye.z += 3;
+        if(!attackable(clients[i])) continue;
+        vec eye = bodypoint(*clients[i]);
         float distance = eye.dist(w.o);
         if(distance >= best || !visible(w.o,eye)) continue;
         w.focus = i;
@@ -238,7 +293,7 @@ static void track(infected &w, int now)
         if(vec(nodes[w.waypoint]).sub(w.o).sqrxy() < .25f)
         {
             int goal = nearest(vec(w.target.x,w.target.y,0));
-            w.waypoint = w.waypoint == goal || w.focus >= 0 ? -1 : w.path.step(w.waypoint,goal);
+            w.waypoint = w.waypoint == goal || w.focus >= 0 ? -1 : pathstep(w.waypoint,goal);
         }
         if(w.waypoint >= 0) w.aim = nodes[w.waypoint];
     }
@@ -311,12 +366,27 @@ static bool detour(infected &w)
     return w.turns > 0;
 }
 
+// Use the current target and floor for both windup and impact. Infected
+// positions are at eye height, whereas server survivor positions are feet.
+static bool inreach(const infected &w, const client &victim, float reach)
+{
+    vec origin(w.o);
+    origin.z += 3.f - w.eyeheight;
+    vec body = bodypoint(victim);
+    return origin.squareddist(body) <= reach*reach && visible(origin,body);
+}
+
 static void moveinfected(int now)
 {
     const int elapsed = clamp(now-laststep,0,250);
     laststep = now;
-    loopi(POOL)
+    // Resume after the last search if a crowd exhausted the previous
+    // frame's budget. Low-numbered actors cannot starve the rest.
+    int searches = 4;
+    const int first = firstMover;
+    for(int offset = 0; offset < POOL; ++offset)
     {
+        const int i = (first + offset) % POOL;
         infected &w = zombie(i);
         if(!w.hp) continue;
         const bool ranged = w.kind == SCREAMER;
@@ -329,33 +399,50 @@ static void moveinfected(int now)
             static const int damage[] = {14, 20, 12, 28, 40};
             loopvj(clients)
             {
-                if(!available(clients[j]) || (w.kind != APEX && j != w.focus)) continue;
-                vec eye(clients[j]->state.o); eye.z += 3;
-                vec origin(w.o); origin.z = 3;
-                if(origin.dist(eye) <= reach && visible(origin,eye) && (!ranged || w.target.dist(eye) < 3))
-                    serverdamage(clients[j], NULL, damage[w.kind], GUN_PISTOL, false);
+                if((w.kind != APEX && j != w.focus) || !attackable(clients[j])) continue;
+                if(!inreach(w,*clients[j],reach) || (ranged && w.target.dist(bodypoint(*clients[j])) >= 3)) continue;
+                solo_attacker = -(i+1);
+                solo_attackkind = -(w.kind+1);
+                serverdamage(clients[j], NULL, damage[w.kind], GUN_PISTOL, false);
+                solo_attacker = solo_attackkind = 0;
             }
             w.cooldown = now + (w.kind == WALKER ? 1050 : 1700);
         }
         if(now >= w.think) track(w, now);
         if(now >= w.forget)
         {
-            w.turns = 0;
+            w.turns = w.movingSince = 0;
             w.animate(ANIM_IDLE);
             continue;
         }
-        if(w.focus >= 0 && vec(w.target).sub(w.o).sqrxy() <= (reach-.35f)*(reach-.35f))
+        if(clients.inrange(w.focus) && attackable(clients[w.focus]) && inreach(w,*clients[w.focus],reach-.35f))
         {
-            w.turns = 0;
+            w.turns = w.movingSince = 0;
+            w.target = bodypoint(*clients[w.focus]);
             vec facing = vec(w.target).sub(w.o);
             w.yaw = atan2f(facing.y,facing.x)/RAD + 90;
             if(now >= w.cooldown)
             {
                 w.strike = now + (w.kind == APEX ? 900 : ranged ? 650 : 400);
                 w.animate(ranged ? ANIM_JUMP : ANIM_ATTACK);
+                solo_event("attempt", -(i+1), w.focus, 1, w.kind);
             }
             else w.animate(ANIM_IDLE);
             continue;
+        }
+        // A normal corner, attack or completed investigation is not a stall.
+        // Measure net displacement to catch repeated back-and-forth retries.
+        if(!w.movingSince || vec(w.o).sub(w.movingFrom).sqrxy() > 1.f)
+        {
+            w.movingSince = now;
+            w.movingFrom = w.o;
+        }
+        else if(now - w.movingSince >= 2000)
+        {
+            solo_event("stall", -(i+1), w.focus, now-w.movingSince, w.kind);
+            w.movingSince = now;
+            w.waypoint = -1;
+            w.turns = w.retry = w.think = 0;
         }
         const pursuit pace = gait(w);
         float left = elapsed*pace.speed*.001f;
@@ -373,6 +460,7 @@ static void moveinfected(int now)
                     break;
                 }
                 if(w.waypoint >= 0) w.think = 0;
+                else w.movingSince = 0;
                 w.animate(ANIM_IDLE);
                 break;
             }
@@ -381,13 +469,14 @@ static void moveinfected(int now)
             if(!advance(w,delta.div(dist),step))
             {
                 w.turns = 0;
-                if(now >= w.retry)
+                if(now >= w.retry && searches > 0)
                 {
+                    if(!--searches) firstMover = (i+1) % POOL;
                     w.retry = now + 240;
                     if(detour(w)) continue;
+                    if(w.waypoint < 0) w.waypoint = nearest(vec(w.o.x,w.o.y,0));
+                    w.think = 0;
                 }
-                if(w.waypoint < 0) w.waypoint = nearest(vec(w.o.x,w.o.y,0));
-                w.think = 0;
                 w.animate(ANIM_IDLE);
                 break;
             }

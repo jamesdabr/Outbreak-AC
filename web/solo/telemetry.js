@@ -1,0 +1,253 @@
+// Keep counters and short histories in memory. Only the rendered report is saved.
+// Combat callbacks are synchronous with the embedded server, before its next snapshot.
+const BlackwoodTelemetry = (() => {
+  'use strict';
+  const species = ['Walker','Stalker','Screamer','Brute','Apex'];
+  const weapons = ['knife','pistol','carbine','shotgun','SMG','sniper','rifle','grenade','akimbo'];
+  const teams = ['Red','Blue','Green','Gold'];
+  const strategies = ['aggressive','cautious','opportunistic','objective'];
+  const name = id => id ? 'CPU '+String(id).padStart(2,'0') : 'You';
+  const seconds = ms => (ms/1000).toFixed(1)+'s';
+  const count = (n,word,plural=word+'s') => n+' '+(n===1?word:plural);
+  const clock = ms => Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
+  const source = (actor,detail) => actor < 0 ? species[-detail-1]+' #'+(-actor-1) :
+    name(actor)+' ('+weapons[detail]+')';
+
+  function create() {
+    const players = new Map(), waves = [], slots = new Map(), regions = new Map();
+    const counts = species.map(()=>({spawn:0,attempt:0,hit:0,damage:0,down:0,killed:0,stall:0,longest:0}));
+    const totals = {pvp:0,friendly:0,self:0,infected:0,downs:0,deaths:0,finishes:0,revives:0,returns:0};
+    const squad = [], periods = new Map(), objectives = [];
+    let latest=0, board=null, waveCount=0, assigned=0, contacted=0, redirects=0, retired=0;
+    let lastFrame=null, frames=0, elapsed=0, slow=0, longest=0;
+    let peak=0, peakPredators=0, capMs=0, last=null, peakShots=0;
+    function player(id) {
+      if(!players.has(id)) players.set(id,{
+        id, history:[], omitted:0, dealt:0, received:0, infected:0, hunted:0,
+        kills:species.map(()=>0), revives:0, downs:0, deaths:0, finishes:0, visits:0,
+        entered:null, defense:0, foes:new Map(), fights:0, swarms:0, lastContact:-Infinity, lastSample:-Infinity
+      });
+      return players.get(id);
+    }
+    function record(p,time,text) {
+      if(p.history.length===80) { p.history.shift(); p.omitted++; }
+      p.history.push(clock(time)+' '+text);
+    }
+    function contact(p,time,kind) {
+      if(time-p.lastContact>15000) {
+        p.swarms++;
+        record(p,time,'Infected contact · '+kind);
+      }
+      p.lastContact=time;
+    }
+    function leave(p,time) {
+      if(p.entered===null) return;
+      p.defense += Math.max(0,(board ?? time)-p.entered);
+      p.entered=null;
+    }
+    function frame(time) {
+      if(time!==null && lastFrame!==null && time>lastFrame) {
+        const dt=time-lastFrame;
+        frames++;
+        elapsed+=dt;
+        if(dt>50) slow++;
+        longest=Math.max(longest,dt);
+      }
+      lastFrame=time;
+    }
+    function loadout(time,id,lives,armour,gun,mag,reserve,grenades) {
+      const p=player(id);
+      p.loadout=count(lives,'life','lives')+', '+armour+' armor, '+(weapons[gun] || 'unarmed')+
+        (gun>0 && gun!==7 ? ' '+mag+'/'+reserve : '')+', '+count(grenades,'grenade');
+    }
+
+    function event(time,kind,actor,target,value,detail) {
+      latest=Math.max(latest,time);
+      if(kind==='strategy') {
+        squad[actor]=teams[actor]+' '+strategies[value]+' · departure '+clock(detail);
+        return;
+      }
+      if(kind==='wipe') { objectives.push(clock(time)+' '+teams[value]+' wiped'); return; }
+      if(kind==='board') {
+        board=time;
+        objectives.push(clock(time)+' boarding opened');
+        return;
+      }
+      if(kind==='zombieHit' || kind==='zombieKill') {
+        const p=player(actor);
+        if(kind==='zombieHit') { p.hunted+=value; contact(p,time,species[detail]); }
+        else {
+          counts[detail].killed++;
+          p.kills[detail]++;
+          slots.delete(-target-1);
+        }
+        return;
+      }
+      const slot=actor<0 ? slots.get(-actor-1) : null;
+      if(kind==='attempt') {
+        counts[detail].attempt++;
+        if(slot) slot.wave.attempts++;
+        return;
+      }
+      if(kind==='stall') {
+        const c=counts[detail];
+        c.stall++;
+        c.longest=Math.max(c.longest,value);
+        if(slot) slot.wave.stalls++;
+        return;
+      }
+      if(target<0) return;
+      const p=player(target);
+      if(kind==='damage') {
+        if(actor<0) {
+          const c=counts[-detail-1];
+          c.hit++; c.damage+=value;
+          p.infected+=value;
+          contact(p,time,species[-detail-1]);
+          totals.infected+=value;
+          if(slot) {
+            slot.wave.hits++;
+            slot.wave.damage+=value;
+            if(!slot.hit) { slot.hit=true; slot.wave.contacted++; contacted++; }
+          }
+        } else if(actor===target) totals.self+=value;
+        else {
+          const attacker=player(actor);
+          if(p.team!==undefined && p.team===attacker.team) totals.friendly+=value;
+          else {
+            totals.pvp+=value;
+            p.received+=value;
+            attacker.dealt+=value;
+            // Treat another exchange after 15 quiet seconds as a new encounter.
+            if(time-(p.foes.get(actor) ?? -Infinity)>15000) {
+              p.fights++; attacker.fights++;
+              record(p,time,'Fought '+name(actor));
+              record(attacker,time,'Fought '+name(target));
+            }
+            p.foes.set(actor,time);
+            attacker.foes.set(target,time);
+          }
+        }
+      } else if(kind==='down') {
+        totals.downs++; p.downs++;
+        if(actor<0) counts[-detail-1].down++;
+        if(slot) slot.wave.downs++;
+        record(p,time,'Downed by '+source(actor,detail));
+      } else if(kind==='death') {
+        totals.deaths++; p.deaths++;
+        const attr=actor<0 ? 'infected #'+(-actor-1) : name(actor);
+        const cause=detail===-10 ? 'Bled out after down by '+attr :
+          detail===-11 ? 'Squad wipe after down by '+attr : 'Finished by '+source(actor,detail);
+        if(detail!==-10 && detail!==-11) {
+          totals.finishes++;
+          if(actor>=0) {
+            player(actor).finishes++;
+            record(player(actor),time,'Finished '+name(target));
+          }
+        }
+        record(p,time,cause);
+        leave(p,time);
+      } else if(kind==='revive') {
+        totals.revives++; player(actor).revives++;
+        record(p,time,'Revived by '+name(actor)+' at '+value+' HP');
+        record(player(actor),time,'Revived '+name(target));
+      } else if(kind==='queued') record(p,time,'Return due '+clock(time+value));
+      else if(kind==='redeploy') { totals.returns++; record(p,time,'Returned with '+count(value,'life','lives')); }
+      else if(kind==='out') record(p,time,'Eliminated');
+      else if(kind==='presence') {
+        if(value && p.entered===null) { p.entered=time; p.visits++; }
+        if(!value) leave(p,time);
+        record(p,time,(value?'Entered':'Left')+' defense area · '+seconds(detail)+' remaining');
+      } else if(kind==='extract') {
+        leave(p,time);
+        record(p,time,'Extracted · seat '+value+'/'+detail);
+        objectives.push(clock(time)+' '+name(target)+' extracted');
+      }
+    }
+
+    function report({state,world,accepted,decisions,caps}) {
+      const time=state.timeMs;
+      latest=Math.max(latest,time);
+      if(last) {
+        const dt=Math.max(0,time-last.time);
+        if(last.walkers===caps.walkers) capMs+=dt;
+        last.period.ms+=dt;
+        last.period.total+=dt*last.walkers;
+      }
+      if(!periods.has(state.phase)) periods.set(state.phase,{ms:0,total:0,spawn:0});
+      const period=periods.get(state.phase);
+      last={time,walkers:world.walkers,period};
+      peak=Math.max(peak,world.walkers);
+      peakPredators=Math.max(peakPredators,world.predators);
+      for(const r of Object.values(state.regions)) peakShots=Math.max(peakShots,r.shots15s);
+      for(const survivor of state.players) {
+        const p=player(survivor.id);
+        p.team=survivor.team;
+        p.life=survivor.life;
+        if(p.life!=='active') leave(p,time);
+        if((p.life==='active' || p.life==='downed') && time-p.lastSample>=30000) {
+          p.lastSample=time;
+          record(p,time,(survivor.region || 'Unknown area')+' · '+survivor.health+' HP'+(p.loadout?', '+p.loadout:''));
+        }
+      }
+      for(const actor of world.retired || []) { retired++; slots.delete(actor.id); }
+      for(const a of accepted) {
+        if(a.kind==='Redirect') redirects++;
+        else {
+          counts[species.indexOf(a.kind)].spawn++;
+          if(a.kind==='Walker') period.spawn++;
+        }
+        // A spawn id identifies a map node. Attribution follows the engine slot
+        // until its next accepted assignment, removal or death.
+        slots.delete(a.slot);
+        if(!/HORDE|OVERRUN/.test(a.event)) continue;
+        const decision=decisions.find(d=>d.region===a.region);
+        const until=decision?.response?.until ?? time;
+        let wave=regions.get(a.region);
+        if(!wave || wave.until!==until || wave.event!==a.event) {
+          wave={time,until,event:a.event,region:a.region,orders:0,contacted:0,attempts:0,hits:0,damage:0,downs:0,stalls:0};
+          regions.set(a.region,wave);
+          waveCount++;
+          if(waves.length===100) waves.shift();
+          waves.push(wave);
+        }
+        wave.orders++;
+        if(Number.isInteger(a.slot) && a.slot>=0) { assigned++; slots.set(a.slot,{wave,hit:false}); }
+      }
+    }
+
+    function summary() {
+      const lines=[
+        'ROUND REVIEW · '+clock(latest)+' elapsed',
+        'HP lost · infected '+totals.infected+' | opponents '+totals.pvp+' | friendly '+totals.friendly+' | self '+totals.self,
+        'Downs '+totals.downs+' | deaths '+totals.deaths+' ('+count(totals.finishes,'finish','finishes')+') | revives '+totals.revives+' | redeployments '+totals.returns,
+        'Peak population · '+peak+' walkers, '+peakPredators+' predators | Walker cap '+seconds(capMs),
+        'Redirected '+redirects+' | retired '+retired+' | peak regional shots in 15s '+peakShots,
+        frames ? 'Visible frame intervals · '+(elapsed/frames).toFixed(1)+' ms mean, '+Math.round(longest)+' ms max, '+slow+'/'+frames+' over 50 ms' : 'No visible frame intervals recorded',
+        ...[...periods].filter(([,p])=>p.ms).map(([phase,p])=>phase+' · '+(p.total/p.ms).toFixed(1)+' walkers on average, '+p.spawn+' spawned'),
+        '', 'SQUADS AND EXTRACTION', ...squad.filter(Boolean),...objectives,
+        '', 'INFECTED · hits count victims, so one Apex attack can hit several',
+        ...counts.map((c,i)=>species[i]+' · '+c.spawn+' spawned, '+c.killed+' killed, '+count(c.attempt,'attempt')+', '+count(c.hit,'hit')+', '+c.damage+' HP dealt, '+count(c.down,'down')+', '+count(c.stall,'stall')+' (longest '+seconds(c.longest)+')'),
+        '', 'SURVIVORS · encounters reset after 15s without damage per PvP pair or against any infected'
+      ];
+      const histories=[];
+      for(const p of [...players.values()].sort((a,b)=>a.id-b.id)) {
+        const duration=p.defense+(p.entered===null?0:Math.max(0,(board ?? latest)-p.entered));
+        const kills=p.kills.map((n,i)=>n?species[i]+' '+n:'').filter(Boolean).join(', ') || 'none';
+        const label=name(p.id)+' · '+(teams[p.team] || 'Unassigned')+' · '+(p.life || 'waiting');
+        const stats=label+' | PvP '+count(p.fights,'encounter')+', '+p.dealt+' dealt / '+p.received+' taken | infected '+count(p.swarms,'encounter')+', '+p.hunted+' dealt / '+p.infected+' taken | kills '+kills+
+          ' | '+count(p.downs,'down')+', '+count(p.deaths,'death')+', '+count(p.finishes,'finish','finishes')+', '+count(p.revives,'revive')+
+          ' | defense '+seconds(duration)+' in '+count(p.visits,'visit');
+        lines.push(stats);
+        histories.push({label,text:[stats,...(p.omitted?[p.omitted+' earlier entries omitted']:[]),...p.history].join('\n')});
+      }
+      lines.push('', 'HORDES · '+count(waveCount,'wave')+', '+contacted+'/'+assigned+' assignments hit a survivor before reassignment, removal or death');
+      if(waveCount>waves.length) lines.push('Showing the last '+waves.length+' waves');
+      for(const w of waves) lines.push(clock(w.time)+' '+w.region+' '+w.event+' · '+w.contacted+'/'+w.orders+' made contact, '+count(w.attempts,'attempt')+', '+count(w.hits,'hit')+', '+w.damage+' HP dealt, '+count(w.downs,'down')+', '+count(w.stalls,'stall'));
+      return {text:lines.join('\n'),histories};
+    }
+    return {event,loadout,frame,report,summary};
+  }
+  return {create};
+})();
+if(typeof module==='object' && module.exports) module.exports=BlackwoodTelemetry;

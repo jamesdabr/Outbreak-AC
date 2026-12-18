@@ -1,7 +1,7 @@
 // Blackwood solo. Live map data comes only from squad updates and shot events.
 const Field = (() => {
   const el = id => document.getElementById(id);
-  const mates = new Map(), shots = new Map();
+  const mates = new Map(), shots = new Map(), exits = new Map();
   const zones = {
     NW:'Cedar Heights', N:'School & clinic', NE:'North Orchard',
     W:'Pine Trail', Central:'Highway approach', E:'Freight Road',
@@ -23,6 +23,27 @@ const Field = (() => {
     }
     return group.get(id);
   }
+  function options(mask, sites) {
+    const confirmed = mask && !(mask & (mask-1));
+    const names = [];
+    sites.forEach(([x,y],i)=>{
+      const p = point(exits,i,'candidate');
+      const shown = !!(mask & (1 << i));
+      p.pos = shown ? [x,y] : null;
+      const label = String.fromCharCode(65+i);
+      if(shown) names.push(label);
+      for(const mark of [p.mini,p.full]) {
+        mark.hidden = !shown;
+        mark.textContent = label;
+        mark.classList.toggle('confirmed',!!confirmed);
+      }
+    });
+    // Only hint at candidates. The final in-world waypoint comes from the server.
+    if(!confirmed) {
+      el('boarding').hidden = !names.length;
+      el('boarding').textContent = names.length ? 'Possible exits · '+names.join(' / ')+'\nHold M for map' : '';
+    }
+  }
   function shot(time,x,y,id) {
     Object.assign(point(shots,id,'shot'),{time,pos:[x,y]});
   }
@@ -42,11 +63,13 @@ const Field = (() => {
     return dir+' '+Math.round(distance)+' u';
   }
   function update(x,y,yaw,time) {
+    if(match?.outcome==='Interrupted') telemetry.frame(document.hidden ? null : performance.now());
     el('field').hidden=false;
     el('terrain').style.transform='translate('+(-x*100/1024)+'%,'+(-y*100/1024)+'%)';
     el('heading').style.transform='rotate('+yaw+'deg)';
     const name=zone(x,y);
     if(el('zone').textContent!==name) el('zone').textContent=name;
+    for(const p of exits.values()) place(p,x,y);
     for(const [row,p] of mates) {
       const label = (p.state==='Active'?'':p.state+' ')+place(p,x,y);
       if(row.lastChild.textContent!==label) row.lastChild.textContent=label;
@@ -62,7 +85,18 @@ const Field = (() => {
   }
 
   const prefix='blackwood.director.v1.';
-  let match, lastSave=-Infinity;
+  const telemetry=BlackwoodTelemetry.create();
+  let match, lastSave=-Infinity, logSize=0;
+  function append(line) {
+    match.log.push(line);
+    logSize+=line.length;
+    // Retain aggregate metrics for the full round, even when very frequent
+    // updates need to displace old snapshots from the five-round cache.
+    while(logSize>260000) {
+      logSize-=match.log.shift().length;
+      match.omitted++;
+    }
+  }
   function keys() {
     return Object.keys(localStorage).filter(k=>k.startsWith(prefix)).sort().reverse();
   }
@@ -71,7 +105,7 @@ const Field = (() => {
     try {
       const key=prefix+match.start;
       const old=keys().filter(k=>k!==key);
-      const data=JSON.stringify(match);
+      const data=JSON.stringify({...match,review:telemetry.summary()});
       while(true) {
         try { localStorage.setItem(key,data); break; }
         catch(error) {
@@ -84,9 +118,14 @@ const Field = (() => {
     } catch(error) { console.warn('Director history unavailable',error); }
   }
   window.addEventListener('pagehide',save);
+  document.addEventListener('visibilitychange',()=>{
+    telemetry.frame(null);
+    if(document.hidden && match?.outcome==='Interrupted') save();
+  });
   function report({state,world,decisions,accepted,caps}) {
-    if(!match) match={start:Date.now(),seed:state.seed,rolls:state.rolls,caps,outcome:'Interrupted',log:[]};
+    if(!match) match={start:Date.now(),seed:state.seed,rolls:state.rolls,caps,outcome:'Interrupted',log:[],omitted:0};
     if(match.outcome!=='Interrupted') return;
+    telemetry.report({state,world,decisions,accepted,caps});
     match.time=state.timeMs;
     const winners=state.players.filter(p=>p.life==='extracted');
     const escaped=winners.some(p=>p.id===0);
@@ -94,15 +133,16 @@ const Field = (() => {
     const details=[];
     if(offer) {
       const left=offer.seats-winners.length;
-      const seconds=Math.max(0,Math.ceil((offer.boarding-state.timeMs)/1000));
-      const instruction=escaped?'Extracted':!offer.boarding?'Reach the exit':seconds?'Defend exit · '+seconds+'s':'Board now';
+      const seconds=Math.max(0,Math.ceil((offer.remainingMs ?? (offer.boarding-state.timeMs))/1000));
+      const instruction=escaped?'Extracted':offer.paused?'Return to exit · '+seconds+'s':
+        !offer.boarding?'Enter defense area':seconds?'Defend exit · '+seconds+'s':'Board now';
       el('boarding').hidden=state.phase==='Results';
       el('boarding').textContent=instruction+'\n'+left+' / '+offer.seats+' seats left';
       if(!match.offer) {
         match.offer=offer;
         details.push('Capacity set for '+offer.alive+' survivors in '+offer.teams+' squads');
       }
-      details.push(winners.length+'/'+offer.seats+' extracted, '+(offer.boarding?'boarding at '+offer.boarding+'ms':'awaiting approach'));
+      details.push(winners.length+'/'+offer.seats+' extracted, '+(offer.paused?'defense paused, '+offer.remainingMs+'ms left':offer.boarding?'boarding at '+offer.boarding+'ms':'awaiting approach'));
     }
     if(world.retired?.length) details.push('Retired far from survivors '+world.retired.map(a=>a.kind+' #'+a.id).join(', '));
     const lines=decisions.map(d=>{
@@ -111,13 +151,13 @@ const Field = (() => {
       const plan=d.commands.map(c=>c.type+' '+(c.kind||'')+' '+(c.sites?.length??c.walkers?.length??c.initialTarget)).join(', ');
       const done=accepted.filter(a=>a.region===d.region).map(a=>a.kind);
       const counts=[...new Set(done)].map(k=>k+' '+done.filter(v=>v===k).length);
-      return context+d.event+' ('+d.reason+')'+(plan?' planned '+plan+' accepted '+(counts.join(', ')||'none'):'');
+      return context+(d.goal ? 'target '+d.goal+' ' : '')+d.event+' ('+d.reason+')'+(plan?' planned '+plan+' accepted '+(counts.join(', ')||'none'):'');
     });
-    match.log.push(state.timeMs+'ms '+state.phase+' | '+world.walkers+' walkers, '+world.predators+' predators | '+details.concat(lines).join(' | '));
+    append(state.timeMs+'ms '+state.phase+' | '+world.walkers+' walkers, '+world.predators+' predators | '+details.concat(lines).join(' | '));
     if(state.phase==='Results') {
       match.outcome=!winners.length?'Nobody extracted':
         (escaped?'You escaped':'You missed extraction')+' · '+winners.length+' extracted';
-      if(winners.length) match.log.push('Extracted '+winners.map(p=>p.id===0?'You':'CPU '+String(p.id).padStart(2,'0')).join(', '));
+      if(winners.length) append('Extracted '+winners.map(p=>p.id===0?'You':'CPU '+String(p.id).padStart(2,'0')).join(', '));
       save();
       el('outcome').textContent=match.outcome;
       el('result').textContent=escaped?'You win':winners.length?'You lose':'Everyone loses';
@@ -127,18 +167,47 @@ const Field = (() => {
   }
   function history() {
     const list=el('rounds'), log=el('log'), copy=el('copyLog');
+    let section=el('reportSection');
+    if(!section) {
+      section=document.createElement('select');
+      section.id='reportSection';
+      section.setAttribute('aria-label','Report section');
+      list.after(section);
+    }
     list.replaceChildren();
+    section.replaceChildren();
+    section.hidden=true;
     log.value='No Blackwood rounds saved yet.';
     list.onchange=()=>{
-      const {start,seed,rolls,caps,outcome,log:lines}=JSON.parse(localStorage.getItem(list.value));
-      log.value=['Blackwood solo | '+new Date(start).toISOString()+' | '+outcome,
-        JSON.stringify({seed,rolls,caps}),'Population before orders. Shots cover the last 15 seconds.',...lines].join('\n');
-      copy.textContent='Copy log';
+      const {start,seed,rolls,caps,outcome,log:lines,review,omitted}=JSON.parse(localStorage.getItem(list.value));
+      const header=['Blackwood solo | '+new Date(start).toISOString()+' | '+outcome,JSON.stringify({seed,rolls,caps})];
+      const raw=['Population before orders. Shots cover the last 15 seconds.',
+        ...(omitted?[omitted+' earlier snapshots omitted']:[]),...lines].join('\n');
+      section.replaceChildren();
+      section.hidden=!review;
+      if(review) {
+        section.add(new Option('Complete report','all'));
+        section.add(new Option('Round review','summary'));
+        section.add(new Option('Director decisions','decisions'));
+        review.histories.forEach((p,i)=>section.add(new Option(p.label,String(i))));
+      }
+      section.onchange=()=>{
+        const key=section.value;
+        const text=!review || key==='decisions' ? raw : key==='summary' ? review.text :
+          key==='all' ? [review.text,'SURVIVOR HISTORIES',...review.histories.map(p=>p.text),'DIRECTOR DECISIONS',raw].join('\n\n') :
+          review.histories[Number(key)].text;
+        log.value=[...header,text].join('\n');
+        log.scrollTop=0;
+        copy.textContent='Copy log';
+      };
+      section.onchange();
     };
     try {
       for(const k of keys()) {
-        const {start,outcome}=JSON.parse(localStorage.getItem(k));
-        list.add(new Option(new Date(start).toLocaleString()+' · '+outcome,k));
+        try {
+          const {start,outcome,log:lines}=JSON.parse(localStorage.getItem(k));
+          if(Array.isArray(lines)) list.add(new Option(new Date(start).toLocaleString()+' · '+outcome,k));
+        } catch { /* A damaged entry should not hide earlier reports. */ }
       }
       if(list.length) list.onchange();
     } catch { log.value='Browser storage unavailable.'; }
@@ -149,5 +218,5 @@ const Field = (() => {
     };
     el('history').showModal();
   }
-  return {update,mate,shot,report,history};
+  return {update,mate,shot,report,history,options,event:telemetry.event,loadout:telemetry.loadout};
 })();

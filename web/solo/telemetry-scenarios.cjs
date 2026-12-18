@@ -1,0 +1,65 @@
+// node web/solo/telemetry-scenarios.cjs
+const assert = require('node:assert/strict');
+const {create} = require('./telemetry.js');
+const t=create();
+const report=(timeMs,accepted=[],retired=[])=>t.report({
+  state:{timeMs,phase:'Gather',regions:{NW:{shots15s:72}},
+    players:[0,1,4].map(id=>({id,team:id%4,life:'active',health:100,region:'NW'}))},
+  world:{walkers:96,predators:3,retired},
+  decisions:[{region:'NW',response:{until:18000}}],
+  accepted,caps:{walkers:96}
+});
+
+t.loadout(0,0,3,5,1,19,40,2);
+t.event(0,'strategy',0,-1,3,320000);
+report(0,[{region:'NW',event:'HORDE',kind:'Walker',id:982,slot:0}]);
+report(1000,[{region:'NW',event:'HORDE',kind:'Redirect',id:2,slot:2}]);
+t.event(1010,'attempt',-1,0,1,0);
+t.event(1100,'damage',-1,0,14,-1);
+t.event(1200,'stall',-3,1,2300,0);
+t.event(1220,'zombieHit',0,-1,54,0);
+t.event(1220,'zombieKill',0,-1,54,0);
+report(2000,[],[{id:2,kind:'Walker'}]);
+// Reused slots cannot inflate an earlier horde's hits.
+t.event(2200,'damage',-1,0,14,-1);
+t.event(2350,'damage',-3,1,14,-1);
+t.event(2400,'attempt',-99,1,1,4);
+t.event(3300,'damage',-99,1,40,-5);
+t.event(3300,'damage',-99,0,40,-5);
+t.event(3350,'damage',0,1,25,1);
+t.event(3400,'damage',1,0,28,6);
+t.event(3410,'damage',4,0,4,7);
+t.event(3415,'damage',0,0,3,7);
+t.event(3420,'down',1,0,3,6);
+t.event(8420,'revive',4,0,40,3);
+t.event(8500,'death',1,0,2,0);
+t.event(8500,'queued',0,0,30000,2);
+t.event(38500,'redeploy',0,0,2,0);
+t.event(39000,'death',-1,1,2,-10);
+t.event(39000,'wipe',-1,-1,1,0);
+t.event(39000,'out',1,1,0,0);
+t.event(40000,'presence',0,0,1,60000);
+t.event(50000,'presence',0,0,0,50000);
+t.event(55000,'presence',0,0,1,50000);
+t.event(105000,'board',-1,-1,1,0);
+t.event(106000,'extract',0,0,1,3);
+[0,10,30,null,3000,3060].forEach(t.frame);
+const result=t.summary();
+for(const text of [
+  'HP lost · infected 122 | opponents 53 | friendly 4 | self 3',
+  'Downs 1 | deaths 2 (1 finish) | revives 1 | redeployments 1',
+  'Walker cap 2.0s','30.0 ms mean, 60 ms max, 1/3 over 50 ms',
+  'Walker · 1 spawned, 1 killed, 1 attempt, 3 hits, 42 HP dealt, 0 downs, 1 stall',
+  'Apex · 0 spawned, 0 killed, 1 attempt, 2 hits, 80 HP dealt',
+  '1 wave, 1/2 assignments hit','1/2 made contact, 1 attempt, 1 hit, 14 HP dealt',
+  'Red objective · departure 5:20','Blue wiped','defense 60.0s in 2 visits',
+  'PvP 1 encounter, 25 dealt / 28 taken'
+]) assert.ok(result.text.includes(text),text);
+for(const text of ['pistol 19/40','Downed by CPU 01','Revived by CPU 04','Returned with 2 lives','Finished by CPU 01 (knife)','Extracted · seat 1/3'])
+  assert.ok(result.histories[0].text.includes(text),text);
+assert.match(result.histories[1].text,/Bled out after down by infected #0/);
+assert.deepEqual(t.summary(),result);
+for(let i=0;i<5000;i++) t.event(107000+i,'presence',0,0,i%2,0);
+assert.match(t.summary().histories[0].text,/earlier entries omitted/);
+assert.ok(t.summary().histories[0].text.length<6000);
+console.log('Solo telemetry scenarios passed');

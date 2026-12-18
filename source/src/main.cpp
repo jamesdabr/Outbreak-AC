@@ -1651,9 +1651,9 @@ EM_JS(void, browserfoundationmetrics, (int frames, int rendered, int actor, doub
 #ifdef OUTBREAK_BROWSER_SOLO
 namespace ob_browser_map { bool checkpoint, walkthrough; int walksite; }
 EM_JS(void, publishsolo, (const char *round, const char *action, int count, int ours, int total, float x, float y, float yaw, int time,
-                          int health, int armour, const char *weapon, int magazine, int reserve, int alive, int slots, int equipped, int first, int second, int grenades), {
+                          int health, int armour, const char *weapon, int magazine, int reserve, int alive, int slots, int equipped, int first, int second, int grenades, int lives), {
     if (Module.onSolo) Module.onSolo(UTF8ToString(round), action ? UTF8ToString(action) : "", count,
-        ours, total, x, y, yaw, time, health, armour, UTF8ToString(weapon), magazine, reserve, alive, slots, equipped, first, second, grenades);
+        ours, total, x, y, yaw, time, health, armour, UTF8ToString(weapon), magazine, reserve, alive, slots, equipped, first, second, grenades, lives);
 });
 #endif
 
@@ -1707,7 +1707,7 @@ static void browserrendered()
             publishsolo(outbreakroundhud(), action, count, ours, total, player1->o.x, player1->o.y, player1->yaw, sololoot::now(),
                         player1->health, player1->armour, guns[gun].title,
                         gun == GUN_KNIFE || gun == GUN_GRENADE ? -1 : mag, reserve, player1->state == CS_ALIVE, slots, equipped,
-                        sololoot::kits[0].type(0) == GUN_ASSAULT, sololoot::kits[0].type(1) == GUN_ASSAULT, sololoot::kits[0].grenades);
+                        sololoot::kits[0].type(0) == GUN_ASSAULT, sololoot::kits[0].type(1) == GUN_ASSAULT, sololoot::kits[0].grenades, sololoot::enabled() ? sololives(0) : -1);
         }
     }
 #endif

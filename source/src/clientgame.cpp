@@ -69,6 +69,7 @@ void receiveoutbreaklife(ucharbuf &p)
     {
         if(remaining < 0 && !eliminated) showscores(false);
         eliminated = remaining < 0;
+        if(eliminated) { assisting = false; assisttarget = -1; }
     }
     d->combat.downed = remaining > 0;
     d->combat.downmillis = totalmillis + remaining;
@@ -91,14 +92,7 @@ static playerent *nearbydowned()
     {
         playerent *d = players[i];
         if(!d || d->state != CS_ALIVE || !d->combat.downed) continue;
-        if(!isteam(player1->team, d->team))
-        {
-#ifdef OUTBREAK_BROWSER_SOLO
-            if(!sololaststanding(player1->clientnum)) continue;
-#else
-            continue;
-#endif
-        }
+        if(!isteam(player1->team, d->team)) continue;
         vec delta = vec(d->o).sub(player1->o);
         delta.z += player1->eyeheight - d->eyeheight;
         float distance = delta.magnitude();
@@ -119,14 +113,21 @@ COMMAND(outbreakassist, "d");
 const char *outbreaklifehud()
 {
     if(!m_fourteam || !roundvalid || roundelapsed >= outbreak_round::DURATION_MS || roundextracted) return NULL;
-    if(eliminated) return player1->spectatemode == SM_DEATHCAM ? "Eliminated | Waiting for next round" : "Eliminated | Watching teammate";
     static string line;
+#ifdef OUTBREAK_BROWSER_SOLO
+    const int wait = soloredeploy(player1->clientnum);
+    if(wait > 0)
+    {
+        formatstring(line)("Redeploy in %ds | Keep a teammate standing", (wait+999)/1000);
+        return line;
+    }
+#endif
+    if(eliminated) return player1->spectatemode == SM_DEATHCAM ? "Eliminated | Waiting for next round" : "Eliminated | Watching teammate";
     playerent *d = player1->combat.downed ? player1 : nearbydowned();
     if(d)
     {
         int seconds = max(0, d->combat.downmillis - totalmillis + 999)/1000;
         formatstring(line)("%s | Bleed-out in %ds", d == player1 ? "DOWNED - crawl to a teammate" : d->name, seconds);
-        if(d != player1 && !isteam(player1->team, d->team)) concatstring(line, " | ENEMY");
         if(d->combat.helper >= 0)
             concatformatstring(line, " | Reviving %d%%", clamp(totalmillis - d->combat.revivemillis, 0, outbreak_round::REVIVE_MS)*100/outbreak_round::REVIVE_MS);
         else if(d != player1) concatstring(line, " | Hold F to revive");
@@ -139,7 +140,6 @@ const char *outbreaklifehud()
         formatstring(line)("Weapon ready in %.1fs", (remaining + 99)/100 * .1f);
         return line;
     }
-    if(sololaststanding(player1->clientnum)) return "LAST SURVIVOR | Hold F near any downed player to revive";
 #endif
     if(!roundexitset || player1->state != CS_ALIVE) return NULL;
 #ifdef OUTBREAK_BROWSER_SOLO
@@ -1441,7 +1441,16 @@ void dodamage(int damage, playerent *pl, playerent *actor, int gun, bool gib, bo
     }
 
     if(local) damage = pl->dodamage(damage, gun);
-    else if(actor==player1) return;
+    else if(actor==player1)
+    {
+#ifdef OUTBREAK_BROWSER_SOLO
+        // The embedded server identifies unowned infected hits with the
+        // victim's ID. Health was applied by SV_DAMAGE, but feedback is local.
+        if(pl != player1 || !m_fourteam || !ob_browser_map::checkpoint || ob_browser_map::walkthrough) return;
+#else
+        return;
+#endif
+    }
 
     if(pl == h)
     {

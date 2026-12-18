@@ -256,10 +256,17 @@ struct client                   // server side version of "dynent" type
         int slot, bleedend, helper, started, intent;
 #ifdef OUTBREAK_BROWSER_SOLO
         int recoveruntil = 0;
+        int lives = 3, redeployAt = 0, downer = -1, finisher = -1, finishSource = 0;
 #endif
         bool eliminated;
         roundlife() : slot(-1), bleedend(0), helper(-1), started(0), intent(-1), eliminated(false) {}
-        bool locked() const { return eliminated || bleedend != 0; }
+        bool locked() const
+        {
+#ifdef OUTBREAK_BROWSER_SOLO
+            if(redeployAt) return true;
+#endif
+            return eliminated || bleedend != 0;
+        }
     } life;
     bool outbreakextracted;
     int outbreakpositionmillis;

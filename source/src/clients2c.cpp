@@ -824,6 +824,10 @@ void parsemessages(int cn, playerent *d, ucharbuf &p, bool demo = false)
                 target->armour = armour;
                 target->health = health;
                 dodamage(damage, target, actor, -1, type==SV_GIBDAMAGE, false);
+#ifdef OUTBREAK_BROWSER_SOLO
+                // Blackwood represents infected damage as a self-hit.
+                if(m_fourteam && ob_browser_map::checkpoint && !ob_browser_map::walkthrough && actor == target) break;
+#endif
                 actor->pstatdamage[gun]+=damage; //NEW
                 break;
             }

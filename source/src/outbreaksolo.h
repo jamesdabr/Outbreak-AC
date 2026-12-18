@@ -48,7 +48,7 @@ namespace solo
     struct brain
     {
         int think, shot, goal, next, retarget, check, sequence, loot = -1;
-        int hearduntil = 0;
+        int hearduntil = 0, sidestepUntil = 0;
         vec heard, previous;
         brain() : think(0), shot(0), goal(-1), next(-1), retarget(0), check(0), sequence(-1), previous(0,0,0) {}
     };
@@ -133,7 +133,7 @@ void sololoot::blast(const vec &origin)
     loopv(clients)
     {
         client *c = clients[i];
-        if(!solo::available(c)) continue;
+        if(!solo::attackable(c)) continue;
         vec body(c->state.o); body.z += 2;
         int amount = damage(body);
         if(amount) serverdamage(c,clients[0],amount,GUN_GRENADE,false);
@@ -155,6 +155,13 @@ namespace solo
         }
         if(k.doing == sololoot::READY)
         {
+            // Two exhausted firearms leave no free slot. Select a spent
+            // weapon at a cache so the normal ammo or swap action can run.
+            if(best == sololoot::KNIFE_SLOT && k.type(0) >= 0 && k.type(1) >= 0)
+            {
+                sololoot::firearm item;
+                if(sololoot::nearby(c,item) != -1) best = k.type(1) == item.type ? 1 : 0;
+            }
             if(best != k.active) sololoot::draw(c.clientnum, best);
             else if(best != sololoot::KNIFE_SLOT && !c.state.mag[k.type(best)]) sololoot::reload(c.clientnum);
         }
@@ -201,7 +208,7 @@ namespace solo
         b.shot = now + (gun == GUN_KNIFE ? 750 : 320 + rnd(360));
     }
 
-    static int supply(client &c, int gun, int now)
+    static int supply(client &c, int gun, int now, float radius)
     {
         int best = -1;
         float score = 170;
@@ -210,7 +217,7 @@ namespace solo
             const server_entity &item = sg->sents[i];
             if(!item.spawned || !c.state.canpickup(item.type)) continue;
             float distance = c.state.o.dist(vec(item.x,item.y,0));
-            if(distance > 160) continue;
+            if(distance > radius) continue;
             if(item.type == I_HEALTH && c.state.health < 80) distance *= c.state.health < 40 ? .2f : .65f;
             else if(sololoot::gun(item.type) >= 0)
             {
@@ -223,148 +230,129 @@ namespace solo
             if(now < 12000 && clients[0]->team == c.team &&
                clients[0]->state.o.dist(vec(item.x,item.y,0)) < 26) continue;
             for(int j = 1; j < SLOTS; ++j)
-                if(j != c.clientnum && minds[j].loot == i && clients[j]->team == c.team) distance += 120;
+                if(j != c.clientnum && minds[j].loot == i && clients[j]->team == c.team && available(clients[j])) distance += 120;
             if(distance < score) { best = i; score = distance; }
         }
         return best;
     }
 
+    #include "solotactics.h"
+
     static void think(client &c, playerent &d, brain &b, int now)
     {
         b.think = now + 130 + rnd(65);
-        const bool emergency = sololaststanding(c.clientnum);
-        client *frienddown = NULL, *enemy = NULL;
-        float rescue = 36, danger = 49;
+        b.loot = -1;
+        const bool blackwood = solo_director::enabled();
+        const bool run = now >= outbreak_round::PHASE_MS;
+        const bool exit = outbreak_round::exit_open(now);
+        const bool board = blackwood && exit && solo_director::canboard();
+        const bool defending = blackwood && exit && !board && inperimeter(c);
+        const squadplan &plan = plans[team_base(c.team)];
+        d.move = d.strafe = 0;
+        if(blackwood) d.jumpnext = false;
+        client *frienddown = NULL, *enemy = NULL, *finish = NULL;
+        float rescue = 36, danger = 49, finishRange = plan.style == OPPORTUNIST ? 26 : 14;
         loopv(clients)
         {
             client *other = clients[i];
-            if(&c == other || !outbreakfreshposition(other)) continue;
+            if(&c == other || !outbreakfreshposition(other) || (blackwood && !attackable(other))) continue;
             float distance = c.state.o.dist(other->state.o);
-            if(other->team == c.team || (emergency && other->life.bleedend))
+            if(other->team == c.team)
             {
                 if(other->life.bleedend && distance < rescue && (other->life.helper < 0 || other->life.helper == c.clientnum))
                 { frienddown = other; rescue = distance; }
             }
+            else if(blackwood && other->life.bleedend)
+            {
+                if(distance < finishRange && visible(d.o,bodypoint(*other))) { finish = other; finishRange = distance; }
+            }
             else if(!other->life.locked() && distance < danger && visible(d.o, getclient(i)->o))
             { enemy = other; danger = distance; }
         }
-        d.move = d.strafe = 0;
-        if(frienddown && canassist(c, *frienddown) && visible(d.o, getclient(frienddown->clientnum)->o))
-        {
-            c.life.intent = frienddown->clientnum;
-            return;
-        }
-        stopassisting(c);
-        const bool run = now >= outbreak_round::PHASE_MS;
-        const bool exit = outbreak_round::exit_open(now);
-        const int gun = sololoot::enabled() ? choosegun(c) : firearm(c.state);
         infected *threat = NULL;
-        if(solo_director::enabled()) loopi(POOL)
+        if(blackwood) loopi(POOL)
         {
             infected &w = zombie(i);
             if(!w.hp) continue;
             float distance = d.o.dist(w.o);
             if(distance < danger && distance < 32 && visible(d.o,w.o)) { threat = &w; danger = distance; }
         }
-        b.loot = -1;
-        const bool defending = exit && solo_director::enabled() && solo_director::boarding &&
-            now < solo_director::boarding && c.state.o.dist(sg->outbreakexit) <= 80;
-        if((threat || enemy) && !frienddown && (defending || (!run || danger < 18) && (!exit || danger < 8))
-           && (gun != GUN_KNIFE || danger < 3.5f))
+        // Protect the rescuer at close range. Other squad members remain
+        // free to defend when a teammate already has a helper.
+        bool immediate = blackwood && danger < 8;
+        if(frienddown && !immediate && canassist(c, *frienddown) && visible(d.o, getclient(frienddown->clientnum)->o))
         {
-            vec aim = threat ? threat->o : getclient(enemy->clientnum)->o;
-            aim.z -= .6f;
+            c.life.intent = frienddown->clientnum;
+            return;
+        }
+        stopassisting(c);
+        if(blackwood && sololoot::kits[c.clientnum].doing == sololoot::SWAP) return;
+        const int gun = blackwood ? choosegun(c) : firearm(c.state);
+        bool finishing = !frienddown && !threat && !enemy && finish && !board;
+        if(finishing) { enemy = finish; danger = finishRange; }
+        const float engagement[] = { 49, 18, 30, 24 };
+        bool engage = blackwood ? (defending || finishing || danger < (board ? 8 : threat ? 32 : engagement[plan.style]))
+                               : (!run || danger < 18) && (!exit || danger < 8);
+        if((threat || enemy) && (!frienddown || immediate) && engage && (gun != GUN_KNIFE || danger < 3.5f))
+        {
+            vec aim = finishing ? bodypoint(*enemy) : threat ? threat->o : getclient(enemy->clientnum)->o;
+            if(!finishing) aim.z -= .6f;
             vec delta = vec(aim).sub(d.o);
             d.yaw = atan2f(delta.y, delta.x)/RAD + 90;
             d.pitch = atan2f(delta.z, sqrtf(delta.sqrxy()))/RAD;
             fire(c, d, threat ? NULL : enemy, aim, gun, now);
-            if(danger > 15) d.move = 1;
-            else if(gun != GUN_KNIFE) d.strafe = (now/1300 + c.clientnum)%2 ? 1 : -1;
-            return;
-        }
-        // During Gather, regroup around the first standing squadmate.
-        // Combat and rescues take priority over formation.
-        client *leader = NULL;
-        if(solo_director::enabled() && !frienddown && !run)
-        {
-            for(int i = 0; i < c.clientnum; ++i)
-                if(clients[i]->team == c.team && available(clients[i])) { leader = clients[i]; break; }
-            b.loot = supply(c,gun,now);
-            if(leader && b.loot >= 0)
+            if(!board)
             {
-                const server_entity &item = sg->sents[b.loot];
-                if(vec(item.x,item.y,0).dist(leader->state.o) > 72) b.loot = -1;
+                if(!defending && danger > 15) d.move = 1;
+                else if(!defending && gun != GUN_KNIFE) d.strafe = (now/1300 + c.clientnum)%2 ? 1 : -1;
+                return;
             }
         }
-        // Patrol during Gather. Prefer a nearby rescue, then converge on the
-        // revealed exit. Do not route toward the secret site before reveal.
         int here = nearest(c.state.o);
         vec goal;
-        if(b.loot >= 0)
+        if(frienddown)
         {
-            const server_entity &item = sg->sents[b.loot];
-            goal = vec(item.x,item.y,0);
+            goal = frienddown->state.o;
             b.goal = nearest(goal);
             b.retarget = 0;
         }
-        else if(frienddown || run)
+        else if(blackwood) goal = squadgoal(c,b,gun,now,plan,here);
+        else if(run)
         {
-            goal = frienddown ? frienddown->state.o : sg->outbreakexit;
+            // Desert retains the original single revealed goal.
+            goal = sg->outbreakexit;
             b.goal = nearest(goal);
-            b.retarget = 0;
-        }
-        else if(now < b.hearduntil && gun != GUN_KNIFE &&
-                (!leader || leader->state.o.dist(b.heard) <= 72))
-        {
-            goal = b.heard;
-            b.goal = nearest(goal);
-            b.retarget = 0;
-        }
-        else if(leader)
-        {
-            // Spread out around the leader rather than stacking on one point.
-            if(now >= b.retarget || b.goal < 0 || nodes[b.goal].dist(leader->state.o) > 52)
-            {
-                float angle = (c.clientnum*137 + rnd(60))*RAD;
-                vec anchor = vec(leader->state.o).add(vec(cosf(angle)*22, sinf(angle)*22, 0));
-                b.goal = nearest(anchor);
-                b.retarget = now + 5000;
-            }
-            goal = nodes[b.goal]; goal.z -= 2;
         }
         else
         {
             if(now >= b.retarget || b.goal == here)
             {
-                if(solo_director::enabled())
-                {
-                    float angle = rnd(360)*RAD;
-                    b.goal = nearest(vec(c.state.o).add(vec(cosf(angle)*64, sinf(angle)*64, 0)));
-                }
-                else b.goal = rnd(nodecount);
+                b.goal = rnd(nodecount);
                 b.retarget = now + 12000;
             }
             goal = nodes[b.goal]; goal.z -= 2;
         }
-        b.next = (run && !frienddown ? extraction : patrol[c.clientnum]).step(here, b.goal);
+        b.next = ((!blackwood && run && !frienddown) ? extraction : patrol[c.clientnum]).step(here, b.goal);
         vec direct = vec(goal); direct.z += d.eyeheight;
         bool close = d.o.dist(direct) < 11 && visible(d.o, direct);
         vec aim = close || b.next < 0 || here == b.goal ? direct : nodes[b.next];
         vec delta = vec(aim).sub(d.o);
         d.yaw = atan2f(delta.y, delta.x)/RAD + 90;
         d.pitch = 0;
-        d.move = delta.sqrxy() > 1 ? 1 : 0;
+        float stop = blackwood && !board && !frienddown && b.loot < 0 && (close || here == b.goal) ? 3.f : 1.f;
+        d.move = delta.sqrxy() > stop*stop ? 1 : 0;
         if(now >= b.check)
         {
             if(d.move && d.o.dist(b.previous) < 1.5f)
             {
-                d.jumpnext = true;
-                d.strafe = rnd(2) ? -1 : 1;
+                if(blackwood) b.sidestepUntil = now + 450;
+                else { d.jumpnext = true; d.strafe = rnd(2) ? -1 : 1; }
                 b.retarget = 0;
             }
             b.check = now + 750;
             b.previous = d.o;
         }
+        if(blackwood && d.move && now < b.sidestepUntil) d.strafe = c.clientnum%2 ? 1 : -1;
     }
 
     static void movefarmhand(int now)
@@ -732,7 +720,11 @@ namespace solo
         }
         if(!ready) load();
         const int now = sg->gamemillis;
-        if(solo_director::enabled()) moveinfected(now);
+        if(solo_director::enabled())
+        {
+            assignsquads(now);
+            moveinfected(now);
+        }
         while(clients.length() < SLOTS)
         {
             client &cpu = addclient();
