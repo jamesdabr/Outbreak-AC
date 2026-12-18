@@ -861,6 +861,42 @@ static void putlife(packetbuf &p, const client &c)
     putint(p, c.state.health);
 }
 
+#ifdef OUTBREAK_BROWSER_SOLO
+// Count living participants even if their last position is stale. Range and
+// freshness are checked separately for both people during the entire hold.
+bool sololaststanding(int cn)
+{
+    if(!m_fourteam || !sololoot::enabled() || !clients.inrange(cn) ||
+       sg->gamemillis >= outbreak_round::DURATION_MS) return false;
+    bool standing = false;
+    loopv(clients)
+    {
+        const client &c = *clients[i];
+        if(c.type == ST_EMPTY || !c.isauthed || !team_isactive(c.team) || c.state.state != CS_ALIVE ||
+           c.life.locked() || c.outbreakextracted) continue;
+        if(i != cn) return false;
+        standing = true;
+    }
+    return standing;
+}
+
+int solorecovery(int cn)
+{
+    if(!m_fourteam || !sololoot::enabled() || !clients.inrange(cn)) return 0;
+    return max(0, clients[cn]->life.recoveruntil - sg->gamemillis);
+}
+#endif
+
+static bool rescueteam(const client &helper, const client &target)
+{
+    if(helper.team == target.team) return true;
+#ifdef OUTBREAK_BROWSER_SOLO
+    return sololaststanding(helper.clientnum);
+#else
+    return false;
+#endif
+}
+
 void putoutbreakround(packetbuf &p, const client *c)
 {
     putint(p, SV_OUTBREAKROUND);
@@ -875,7 +911,7 @@ void putoutbreakround(packetbuf &p, const client *c)
     {
         const client &other = *clients[i];
         if(other.type != ST_EMPTY && other.isauthed && other.life.locked() &&
-           (&other == c || (c && other.team == c->team && other.life.bleedend))) putlife(p, other);
+           (&other == c || (c && other.life.bleedend && rescueteam(*c, other)))) putlife(p, other);
     }
 }
 
@@ -915,9 +951,10 @@ bool setoutbreakexit(client *c)
 
 static bool canassist(const client &h, const client &target)
 {
-    return &h != &target && h.type != ST_EMPTY && h.isauthed && h.team == target.team &&
+    return &h != &target && h.type != ST_EMPTY && h.isauthed && rescueteam(h, target) &&
            !h.life.locked() && !h.outbreakextracted && outbreakfreshposition(&h) &&
-           target.life.bleedend > sg->gamemillis && outbreakfreshposition(&target) &&
+           !target.life.eliminated && !target.outbreakextracted && target.life.bleedend > sg->gamemillis &&
+           outbreakfreshposition(&target) &&
            h.state.o.dist(target.state.o) <= outbreak_round::REVIVE_RANGE;
 }
 
@@ -966,10 +1003,17 @@ static bool updatelives()
             changed = true;
         }
         if(helper < 0 || sg->gamemillis - t.life.started < outbreak_round::REVIVE_MS) continue;
+#ifdef OUTBREAK_BROWSER_SOLO
+        // Evaluate before the target stands up and ends the emergency.
+        const bool emergency = sololaststanding(helper);
+        t.life.recoveruntil = emergency ? sg->gamemillis + 3000 : 0;
+        t.state.health = emergency ? 30 : outbreak_round::REVIVE_HEALTH;
+#else
+        t.state.health = outbreak_round::REVIVE_HEALTH;
+#endif
         t.life.bleedend = 0;
         t.life.helper = -1;
         loopvj(clients) if(clients[j]->life.intent == i) clients[j]->life.intent = -1;
-        t.state.health = outbreak_round::REVIVE_HEALTH;
         t.state.armour = 0;
         packetbuf p(64, ENET_PACKET_FLAG_RELIABLE);
         putlife(p, t);
@@ -4069,7 +4113,7 @@ void process(ENetPacket *packet, int sender, int chan)
                 // The following position packet may bring the helper into range.
                 // updatelives validates both live positions on every server tick.
                 if(clients.inrange(cn) && cn != sender && !cl->life.locked() && !cl->outbreakextracted &&
-                   cl->team == clients[cn]->team && clients[cn]->life.bleedend) cl->life.intent = cn;
+                   rescueteam(*cl, *clients[cn]) && clients[cn]->life.bleedend) cl->life.intent = cn;
                 break;
             }
             case SV_OUTBREAKEXIT:

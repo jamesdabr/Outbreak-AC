@@ -36,6 +36,9 @@ void processevent(client *c, explodeevent &e)
 void processevent(client *c, shotevent &e)
 {
     clientstate &gs = c->state;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(solorecovery(c->clientnum)) return;
+#endif
     int wait = e.millis - gs.lastshot;
     if(!gs.isalive(sg->gamemillis) ||
        !valid_weapon(e.gun) ||

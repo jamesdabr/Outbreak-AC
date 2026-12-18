@@ -254,6 +254,9 @@ struct client                   // server side version of "dynent" type
     struct roundlife
     {
         int slot, bleedend, helper, started, intent;
+#ifdef OUTBREAK_BROWSER_SOLO
+        int recoveruntil = 0;
+#endif
         bool eliminated;
         roundlife() : slot(-1), bleedend(0), helper(-1), started(0), intent(-1), eliminated(false) {}
         bool locked() const { return eliminated || bleedend != 0; }

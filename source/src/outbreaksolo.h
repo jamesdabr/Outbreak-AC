@@ -105,7 +105,7 @@ namespace solo
     static void fire(client &c, playerent &d, client *enemy, vec end, int gun, int now)
     {
         brain &b = minds[c.clientnum];
-        if(now < b.shot) return;
+        if(now < b.shot || solorecovery(c.clientnum)) return;
         if(d.gunselect != gun) d.selectweapon(gun);
         if(!c.state.mag[gun])
         {
@@ -165,6 +165,7 @@ namespace solo
     static void think(client &c, playerent &d, brain &b, int now)
     {
         b.think = now + 130 + rnd(65);
+        const bool emergency = sololaststanding(c.clientnum);
         client *frienddown = NULL, *enemy = NULL;
         float rescue = 36, danger = 49;
         loopv(clients)
@@ -172,7 +173,7 @@ namespace solo
             client *other = clients[i];
             if(&c == other || !outbreakfreshposition(other)) continue;
             float distance = c.state.o.dist(other->state.o);
-            if(other->team == c.team)
+            if(other->team == c.team || (emergency && other->life.bleedend))
             {
                 if(other->life.bleedend && distance < rescue && (other->life.helper < 0 || other->life.helper == c.clientnum))
                 { frienddown = other; rescue = distance; }

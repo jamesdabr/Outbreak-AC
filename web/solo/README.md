@@ -20,7 +20,13 @@ Choose **Play solo** on Blackwood. All 16 survivors spawn with a knife, 100 heal
 - **1** selects the pistol, **2** the assault rifle and **3** the knife. Scroll up for the next available weapon or down for the previous one. The strip below the ammo count highlights the equipped weapon. Empty guns disappear from the strip once you switch away. The first firearm equips automatically. Pistol pickups give 20 rounds and rifles give 40, including the loaded magazine. Additional pickups replenish ammo.
 - Health packs immediately restore up to 33 health. Helmets add 25 armour and vests add 50. Both bars cap at 100. There is no stored medical inventory.
 - Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes hit harder and the rare Apex can strike multiple survivors nearby. Live special attacks use simplified timing and damage. The separate showcase encounters below demonstrate their longer ability sequences.
-- Lethal damage downs a survivor. Hold **F** nearby for five seconds to revive them with 40 health. Bleed-out takes 60, 30 or 15 seconds depending on the phase when downed. Bleeding out during Gather respawns you with a knife. After Gather, bleeding out eliminates you.
+- Lethal damage downs a survivor. Hold **F** near a downed teammate for five seconds to revive them with 40 health under normal conditions. Bleed-out takes 60, 30 or 15 seconds depending on the phase when downed. Bleeding out during Gather respawns you with a knife. After Gather, bleeding out eliminates you.
+
+### Last survivor
+
+When you are the only standing player in Blackwood Solo, hold **F** near any downed survivor for five uninterrupted seconds. The prompt marks opponents **ENEMY**. Release **F** or move out of range to cancel. CPU survivors can make the same rescue.
+
+An emergency revive restores 30 health and no armour. The survivor keeps their team, weapons and ammunition. They can take damage immediately and can attack after three seconds. There is no alliance or shared victory. Cross-team rescues stop as soon as a second survivor is standing. Eliminated and extracted players cannot be revived. The normal timer and extraction rules still apply.
 
 ## Explore Blackwood
 

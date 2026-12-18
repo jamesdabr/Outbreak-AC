@@ -90,7 +90,15 @@ static playerent *nearbydowned()
     loopv(players)
     {
         playerent *d = players[i];
-        if(!d || d->state != CS_ALIVE || !d->combat.downed || !isteam(player1->team, d->team)) continue;
+        if(!d || d->state != CS_ALIVE || !d->combat.downed) continue;
+        if(!isteam(player1->team, d->team))
+        {
+#ifdef OUTBREAK_BROWSER_SOLO
+            if(!sololaststanding(player1->clientnum)) continue;
+#else
+            continue;
+#endif
+        }
         vec delta = vec(d->o).sub(player1->o);
         delta.z += player1->eyeheight - d->eyeheight;
         float distance = delta.magnitude();
@@ -118,11 +126,21 @@ const char *outbreaklifehud()
     {
         int seconds = max(0, d->combat.downmillis - totalmillis + 999)/1000;
         formatstring(line)("%s | Bleed-out in %ds", d == player1 ? "DOWNED - crawl to a teammate" : d->name, seconds);
+        if(d != player1 && !isteam(player1->team, d->team)) concatstring(line, " | ENEMY");
         if(d->combat.helper >= 0)
             concatformatstring(line, " | Reviving %d%%", clamp(totalmillis - d->combat.revivemillis, 0, outbreak_round::REVIVE_MS)*100/outbreak_round::REVIVE_MS);
         else if(d != player1) concatstring(line, " | Hold F to revive");
         return line;
     }
+#ifdef OUTBREAK_BROWSER_SOLO
+    int remaining = solorecovery(player1->clientnum);
+    if(remaining > 0)
+    {
+        formatstring(line)("Weapon ready in %.1fs", (remaining + 99)/100 * .1f);
+        return line;
+    }
+    if(sololaststanding(player1->clientnum)) return "LAST SURVIVOR | Hold F near any downed player to revive";
+#endif
     if(!roundexitset || player1->state != CS_ALIVE) return NULL;
 #ifdef OUTBREAK_BROWSER_SOLO
     return NULL; // The browser projects the revealed exit onto the game view.

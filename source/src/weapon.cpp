@@ -1730,6 +1730,9 @@ COMMANDF(setscope, "i", (int *on) { setscope(*on != 0); });
 void shoot(playerent *p, vec &targ)
 {
     if(p->state!=CS_ALIVE || p->combat.downed || (p == player1 && outbreakactive() && outbreakreviving)) return;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(solorecovery(p->clientnum)) return;
+#endif
     weapon *weap = p->weaponsel, *bweap = p->weapons[GUN_GRENADE];
     if(bweap->busy()) bweap->attack(targ); // continue ongoing nade action
     else bweap = NULL;

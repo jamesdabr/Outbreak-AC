@@ -1335,3 +1335,7 @@ extern const char *outbreaklifehud();
 extern bool outbreakeliminated();
 extern const char *outbreakroundhud();
 extern bool outbreakroundlocked();
+#ifdef OUTBREAK_BROWSER_SOLO
+extern bool sololaststanding(int cn);
+extern int solorecovery(int cn);
+#endif
