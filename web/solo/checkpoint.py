@@ -653,6 +653,10 @@ class Site:
             self.entity(x, y, 1, PISTOL, 0)
 
     def shared_supplies(self):
+        # I_AMMO uses attr1 for elevation. Tag only these four public
+        # pickups with the engine shotgun ID in the unused attr2 field.
+        for x, y in [(518, 276), (512, 828), (188, 510), (836, 510)]:
+            self.entity(x, y, 1, RIFLE, 0, a=3)
         # Redistribute starter pickups across shared sites. Matching weapons
         # replenish reserves, so split rifles between both sides of each road.
         for x, y, kind in [

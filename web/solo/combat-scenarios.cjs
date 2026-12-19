@@ -66,4 +66,6 @@ c.event(18,'rogue',1,5,2,1);
 c.event(19,'down',1,0,1,6);
 assert.equal(lines()[4],'Rogue 01 downed You');
 assert.equal(feed.children[4].firstChild.dataset.team,'rogue');
+c.event(20,'down',3,1,-2,3);
+assert.match(feed.children[4].children[2].innerHTML,/Shotgun/);
 console.log('Confirmed hit markers, combat feed, reputation and radio selection passed.');

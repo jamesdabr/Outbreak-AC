@@ -127,7 +127,10 @@ namespace solo_director
         {
             client &c = *clients[i];
             if(c.type == ST_EMPTY || !c.isauthed || !team_isactive(c.team) ||
-               c.outbreakextracted || c.life.eliminated || c.life.redeployAt || c.state.state != CS_ALIVE) continue;
+               c.outbreakextracted || c.life.eliminated || c.life.redeployAt) continue;
+            // The local survivor can still be acknowledging the cutoff spawn.
+            // Count the issued life, but require a fresh position for defense.
+            if(c.state.state != CS_ALIVE && c.state.lastspawn < 0) continue;
             ++alive;
             int team = team_base(c.team);
             if(solorogue(i)) ++teams;
@@ -222,10 +225,10 @@ namespace solo_director
             }
             const sololoot::kit &kit = sololoot::kits[i];
             const int gun = kit.type(kit.active);
-            const bool firearm = gun == GUN_PISTOL || gun == GUN_ASSAULT || gun == GUN_SNIPER;
+            const bool firearm = kit.active < sololoot::KNIFE_SLOT;
             EM_ASM({
                 if(Module.onLoadout) Module.onLoadout(Module.extractionTime ?? $0,$1,$2,$3,$4,$5,$6,$7);
-            }, now, i, c.life.eliminated ? 0 : c.life.lives, life == 2 || life == 4 ? 0 : c.state.armour,
+            }, now, i, sololives(i), life == 2 || life == 4 ? 0 : c.state.armour,
                gun, firearm ? c.state.mag[gun] : 0, firearm ? c.state.ammo[gun] : 0, kit.grenades);
             // The equipped slot has live engine counters. Holstered guns
             // retain their own magazines, even when both are the same type.
@@ -238,7 +241,7 @@ namespace solo_director
             }
             EM_ASM({
                 Module.director.player($0,$1,$2,$3,$4,$5 ? [$6,$7,$8] : null,$9,$10,$11,!!$12);
-            }, i, soloFaction(c), life, c.state.health, c.life.helper, int(fresh), c.state.o.x, c.state.o.y, c.state.o.z, rounds, c.state.armour, c.life.lives, int(solo::protectedFromGrab(i)));
+            }, i, soloFaction(c), life, c.state.health, c.life.helper, int(fresh), c.state.o.x, c.state.o.y, c.state.o.z, rounds, c.state.armour, sololives(i), int(solo::protectedFromGrab(i)));
         }
         solo::directinfected();
     }

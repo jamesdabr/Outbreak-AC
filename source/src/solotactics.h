@@ -173,7 +173,7 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
         return c.state.o;
     }
     if(!exit && !leader && now >= 18000 && now < outbreak_round::PHASE_MS &&
-       !b.hubVisited && gun != GUN_ASSAULT && gun != GUN_SNIPER && !fleeing)
+       !b.hubVisited && gun != GUN_ASSAULT && gun != GUN_SNIPER && gun != GUN_SHOTGUN && !fleeing)
     {
         vec hub = hubgoal(c,plan);
         if(c.state.o.dist(hub) > 36)

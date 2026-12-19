@@ -285,7 +285,7 @@ director.finish();
 // Replay actual inventory, a rolling movement window and accepted wave history
 // through the same callbacks as the browser. No synthetic difficulty setting.
 const pacing = observe(r=>report=r,()=>1);
-function scene(time,{ammo=30,hp=100,lives=3,armor=0,size=2,loot=false,x=144,fire=0,
+function scene(time,{ammo=30,hp=100,lives=-2,armor=0,size=2,loot=false,x=144,fire=0,
                     phase=0,teams=1,accept=false,rescue=false}={}) {
   for(let n=0;n<fire;n++) pacing.activity(time,x,144,false);
   pacing.begin(time,phase,phase===2?[144,144,0]:null);
@@ -301,6 +301,17 @@ function scene(time,{ammo=30,hp=100,lives=3,armor=0,size=2,loot=false,x=144,fire
   assert.deepEqual(evaluate(report.state,report.world)[0].commands,d.commands);
   return d;
 }
+pacing.reset();
+pacing.begin(0,0,null);
+pacing.player(0,0,4,100,-1,null,0,0,-2);
+pacing.player(1,1,4,0,-1,null,0,0,-2);
+pacing.plan();
+pacing.finish();
+scene(1000,{ammo:0});
+assert.equal(report.state.players[0].returning,false);
+assert.equal(report.state.players[1].returning,true);
+scene(2000,{ammo:14});
+assert.equal(report.state.players[1].returning,false);
 pacing.reset();
 const scarce=scene(6000,{ammo:0,rescue:true});
 assert.equal(scarce.pace.beat,'Scavenge');

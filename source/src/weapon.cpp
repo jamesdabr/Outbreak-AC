@@ -1,6 +1,14 @@
 // weapon.cpp: all shooting and effects code
 
 #include "cube.h"
+
+struct sgray {
+    int ds; // damage flag: 0:outer, 1:medium, 2:center
+    vec rv; // ray vector
+};
+
+sgray sgr[SGRAYS*3];
+
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "sololoot.h"
 namespace solo { void converge(const vec &, vec &); }
@@ -8,23 +16,38 @@ namespace sololoot
 {
     // Keep the exact local ray until the matching embedded server event.
     // Network packets retain their normal format and precision.
-    struct Shot { int id = -1, gun = -1; vec from, to; };
+    struct Shot { int id = -1, gun = -1; vec from, to, pellets[3*SGRAYS]; };
     static Shot shots[16];
     static unsigned cursor = 0;
     static void rememberShot(int id, int gun, const vec &from, const vec &to)
     {
         Shot &s = shots[cursor++ % 16];
         s.id = id; s.gun = gun; s.from = from; s.to = to;
+        if(gun == GUN_SHOTGUN) loopi(3*SGRAYS) s.pellets[i] = sgr[i].rv;
     }
     bool takeShot(int id, int gun, float *from, float *to)
     {
         for(Shot &s : shots) if(s.id == id && s.gun == gun)
         {
             loopi(3) { from[i] = s.from[i]; to[i] = s.to[i]; }
-            s.id = -1;
+            if(gun != GUN_SHOTGUN) s.id = -1;
             return true;
         }
         return false;
+    }
+
+    // Preserve the local spread until the server resolves the shell. CPU
+    // shots have no client attackphysics pass, so roll their spread here.
+    void shotgunRays(int localId, const vec &from, const vec &to, vec *rays)
+    {
+        if(localId >= 0) for(Shot &s : shots) if(s.id == localId && s.gun == GUN_SHOTGUN)
+        {
+            loopi(3*SGRAYS) rays[i] = s.pellets[i];
+            s.id = -1;
+            return;
+        }
+        createrays(from,to);
+        loopi(3*SGRAYS) rays[i] = sgr[i].rv;
     }
 
     // Blackwood uses axis-aligned collision hulls for solid props and
@@ -84,13 +107,6 @@ namespace sololoot
 VARP(autoreload, 0, 1, 1);
 VARP(akimboautoswitch, 0, 1, 1);
 VARP(akimboendaction, 0, 3, 3); // 0: switch to knife, 1: stay with pistol (if has ammo), 2: switch to grenade (if possible), 3: switch to primary (if has ammo) - all fallback to previous one w/o ammo for target
-
-struct sgray {
-    int ds; // damage flag: 0:outer, 1:medium, 2:center
-    vec rv; // ray vector
-};
-
-sgray sgr[SGRAYS*3];
 
 int burstshotssettings[NUMGUNS] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, };
 
@@ -1263,7 +1279,7 @@ float weapon::dynrecoil() { return info.recoil; }
 bool weapon::selectable()
 {
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(sololoot::enabled() && (type == GUN_ASSAULT || type == GUN_PISTOL || type == GUN_SNIPER) && !mag && !ammo) return false;
+    if(sololoot::enabled() && (type == GUN_ASSAULT || type == GUN_PISTOL || type == GUN_SNIPER || type == GUN_SHOTGUN) && !mag && !ammo) return false;
 #endif
     return this != owner->weaponsel && owner->state == CS_ALIVE && !owner->weaponchanging;
 }
@@ -1660,7 +1676,11 @@ bool gun::attack(vec &targ)
     attackevent(owner, type);
 
     hits.setsize(0);
-    raydamage(from, to, owner);
+#ifdef OUTBREAK_BROWSER_SOLO
+    // Solo resolves every pellet against survivors and infected together.
+    if(!blackwood || type != GUN_SHOTGUN)
+#endif
+        raydamage(from, to, owner);
     attackfx(from, to, 0);
 
     gunwait = info.attackdelay;

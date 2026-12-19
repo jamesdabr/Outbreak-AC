@@ -9,6 +9,7 @@ const BlackwoodCombat = (() => {
   const icons={
     0:['Knife','M1 9h10V7h2l18-4-5 6-13 2v2h-2v-2H1z'],
     1:['Pistol','M7 3h19v5H15l-2 7H7l2-7H7z'],
+    3:['Shotgun','M1 7h6l3-2h21v2H20v1h7v2H14l-3-1-2 5H6l1-4-6 2z'],
     5:['Sniper','M1 7h10V5H9V2h10v3h-3v2h15v2H18v3h-4V9h-3l-2 5H6l1-4-6 2z'],
     6:['Rifle','M1 6h5l3 1V5h12v2h10v2H20l2 5-4 1-2-5h-4l-2 5H7l1-5-7 2z'],
     7:['Grenade','M13 1h6l4 5-2 1-3-4v2a5.5 5.5 0 1 1-5 0z']

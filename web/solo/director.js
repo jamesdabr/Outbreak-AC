@@ -488,7 +488,9 @@
             history.push({time:frame.time,position});
           movement.set(id,history);
         } else { movement.delete(id); anchors.delete(id); }
-        if(life===4 && livesLeft<3) returns.set(id,frame.time+20000);
+        // Waiting at zero health means a queued return. The initial spawn
+        // also waits for the client, with its starting health already set.
+        if(life===4 && health===0) returns.set(id,frame.time+20000);
         if(ammo>0 || life===2 || life===3) returns.delete(id);
         const returning=life===0 && returns.get(id)>frame.time;
         frame.players.push({id,team,life:lives[life],returning,health,helper:helper < 0 ? null : helper,position,ammo,armour,lives:livesLeft,moving,heading,stationaryMs,restrained});

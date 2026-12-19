@@ -226,6 +226,7 @@ namespace solo
     static int firearm(const clientstate &s)
     {
         if(s.mag[GUN_ASSAULT] || s.ammo[GUN_ASSAULT]) return GUN_ASSAULT;
+        if(s.mag[GUN_SHOTGUN] || s.ammo[GUN_SHOTGUN]) return GUN_SHOTGUN;
         if(s.mag[GUN_SNIPER] || s.ammo[GUN_SNIPER]) return GUN_SNIPER;
         if(s.mag[GUN_PISTOL] || s.ammo[GUN_PISTOL]) return GUN_PISTOL;
         return GUN_KNIFE;
@@ -285,7 +286,7 @@ namespace solo
         shotevent &e = c.addevent().shot;
         e.type = GE_SHOT; e.millis = e.id = now; e.gun = gun;
         loopi(3) { e.from[i] = d.o[i]; e.to[i] = end[i]; }
-        if(hit && enemy)
+        if(hit && enemy && gun != GUN_SHOTGUN)
         {
             hitevent &h = c.addevent().hit;
             h.type = GE_HIT; h.target = enemy->clientnum;
@@ -293,7 +294,7 @@ namespace solo
             vec dir = vec(end).sub(d.o).div(max(distance, .01f));
             loopi(3) h.dir[i] = dir[i];
         }
-        b.shot = now + (gun == GUN_KNIFE ? 750 : gun == GUN_SNIPER ? attackdelay(gun) : 320 + rnd(360));
+        b.shot = now + (gun == GUN_KNIFE ? 750 : gun == GUN_SNIPER || gun == GUN_SHOTGUN ? attackdelay(gun) : 320 + rnd(360));
     }
 
     static int supply(client &c, int gun, int now, float radius, bool dry, client *leader, float leash)
@@ -310,7 +311,7 @@ namespace solo
         {
             const server_entity &item = sg->sents[i];
             if(!item.spawned || !ents.inrange(i) || search.blocked(i,now)) continue;
-            const int weapon = sololoot::gun(item.type);
+            const int weapon = sololoot::gun(ents[i]);
             if(weapon < 0 && !c.state.canpickup(item.type)) continue;
             const vec foot(item.x,item.y,ents[i].z);
             float distance = c.state.o.dist(foot);
@@ -324,7 +325,7 @@ namespace solo
                 if(dry) distance *= .3f;
                 else if(gun == GUN_KNIFE) continue; // a loaded firearm is being drawn
                 else if(gun == GUN_PISTOL && weapon != GUN_PISTOL && sololoot::freehand(sololoot::kits[c.clientnum],weapon)>=0) distance *= .6f;
-                else if(c.state.mag[gun]+c.state.ammo[gun] >= (gun == GUN_SNIPER ? 4 : 12)) continue;
+                else if(c.state.mag[gun]+c.state.ammo[gun] >= (gun == GUN_SNIPER || gun == GUN_SHOTGUN ? 4 : 12)) continue;
             }
             else if((item.type != I_ARMOUR && item.type != I_HELMET) || c.state.armour > 0) continue;
             // Spread squadmates over different caches. Leave the local player's
@@ -410,7 +411,7 @@ namespace solo
         const bool urgent = local.distance < 8 || local.attacking >= 0;
         const float reach = threat ? d.o.dist(threat->o) : 33.f;
         const bool loud = b.noise[b.cursor] && now-b.noise[b.cursor] <= 4000;
-        const bool fragile = (c.state.health < 50 && !c.state.armour) || c.life.lives == 1;
+        const bool fragile = (c.state.health < 50 && !c.state.armour) || sololives(c.clientnum) == 1;
         if(local.count >= 6 || local.distance < 8 || (local.chasing && local.distance <= 15) ||
            (local.count >= 3 && (fragile || loud))) b.retreatUntil = now+1100;
         const bool losing = blackwood && !board && !defending && opponents &&
@@ -1026,7 +1027,7 @@ namespace solo
                     {
                         // Swap the empty spare first so we keep the last loaded gun.
                         int spare = 1-k.active;
-                        bool low = c.state.mag[c.state.gunselect]+c.state.ammo[c.state.gunselect] < (c.state.gunselect == GUN_SNIPER ? 4 : 12);
+                        bool low = c.state.mag[c.state.gunselect]+c.state.ammo[c.state.gunselect] < (c.state.gunselect == GUN_SNIPER || c.state.gunselect == GUN_SHOTGUN ? 4 : 12);
                         sololoot::firearm item;
                         if(low && sololoot::nearby(c,item) != -1 && item.mag+item.reserve > 0)
                         {

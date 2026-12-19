@@ -390,8 +390,30 @@ void converge(const vec &muzzle, vec &end)
     end = aim.normalize().mul(end.dist(muzzle)).add(muzzle);
 }
 
+static bool hitsHead(const infected &hit, const vec &from, const vec &ray, float best)
+{
+    // The existing body cylinder still decides the hit. Only a firearm ray
+    // passing through the central upper part of it can trigger a headshot.
+    vec head(hit.o);
+    head.z += hit.aboveeye*.55f;
+    if(hit.kind == CRAWLER)
+    {
+        head.x += sinf(hit.yaw*RAD);
+        head.y -= cosf(hit.yaw*RAD);
+    }
+    const float t = clamp(vec(head).sub(from).dot(ray)/max(ray.squaredlen(),.0001f), best, 1.f);
+    return vec(ray).mul(t).add(from).dist(head) <= hit.radius*.65f;
+}
+
+#include "soloshotgun.h"
+
 bool hitinfected(client &c, shotevent &shot)
 {
+    if(shot.gun == GUN_SHOTGUN)
+    {
+        if(available(&c)) fireShotgun(c,shot);
+        return true;
+    }
     if(shot.gun == GUN_GRENADE || !available(&c)) return false;
     vec from(shot.from), to(shot.to);
     intersectgeometry(from, to);
@@ -415,18 +437,7 @@ bool hitinfected(client &c, shotevent &shot)
     }
     vec ray = vec(to).sub(from);
     const vec impact = vec(ray).mul(best).add(from);
-    // The existing body cylinder still decides the hit. Only a firearm ray
-    // passing through the central upper part of it can trigger a headshot.
-    vec head(hit->o);
-    head.z += hit->aboveeye*.55f;
-    if(hit->kind == CRAWLER)
-    {
-        head.x += sinf(hit->yaw*RAD);
-        head.y -= cosf(hit->yaw*RAD);
-    }
-    const float t = clamp(vec(head).sub(from).dot(ray)/max(ray.squaredlen(),.0001f), best, 1.f);
-    const bool headshot = shot.gun != GUN_KNIFE &&
-        vec(ray).mul(t).add(from).dist(head) <= hit->radius*.65f;
+    const bool headshot = shot.gun != GUN_KNIFE && hitsHead(*hit,from,ray,best);
     int amount = guns[shot.gun].damage;
     if(headshot) amount *= 2;
     else if(hit->kind == BRUTE && shot.gun != GUN_KNIFE &&

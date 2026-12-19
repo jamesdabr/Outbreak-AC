@@ -51,9 +51,9 @@ void renderent(entity &e)
 {
     const char *mdlname = entmdlnames[isitem(e.type) && !(m_lss && e.type == I_GRENADE) ? e.type - I_CLIPS + 1 : 0];  // render double nades in lss
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(sololoot::enabled() && sololoot::gun(e.type) >= 0)
+    if(sololoot::enabled() && sololoot::gun(e) >= 0)
     {
-        rendermodel(sololoot::groundmodel(sololoot::gun(e.type)), ANIM_MAPMODEL, 0, 0,
+        rendermodel(sololoot::groundmodel(sololoot::gun(e)), ANIM_MAPMODEL, 0, 0,
                     vec(e.x, e.y, S(e.x, e.y)->floor + float(e.attr1)/ENTSCALE10), 0, 30, 0);
         return;
     }

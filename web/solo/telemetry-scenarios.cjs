@@ -11,7 +11,7 @@ const report=(timeMs,accepted=[],retired=[])=>t.report({
   accepted,caps
 });
 
-t.loadout(0,0,3,5,1,19,40,2);
+t.loadout(0,0,-2,5,1,19,40,2);
 t.event(0,'strategy',0,-1,3,320000);
 report(0,[{region:'NW',event:'HORDE',kind:'Walker',id:982,slot:0}]);
 report(1000,[{region:'NW',event:'HORDE',kind:'Redirect',id:2,slot:2}]);
@@ -34,8 +34,8 @@ t.event(3415,'damage',0,0,3,7);
 t.event(3420,'down',1,0,3,6);
 t.event(8420,'revive',4,0,40,3);
 t.event(8500,'death',1,0,2,0);
-t.event(8500,'queued',0,0,30000,2);
-t.event(38500,'redeploy',0,0,2,0);
+t.event(8500,'queued',0,0,20000,-2);
+t.event(28500,'redeploy',0,0,-2,0);
 t.event(39000,'death',-1,1,2,-10);
 t.event(39000,'wipe',-1,-1,1,0);
 t.event(39000,'out',1,1,0,0);
@@ -56,7 +56,7 @@ for(const text of [
   'Red objective · departure 5:20','Blue wiped','defense 60.0s in 2 visits',
   'PvP 1 encounter, 25 dealt / 28 taken'
 ]) assert.ok(result.text.includes(text),text);
-for(const text of ['pistol 19/40','Downed by CPU 01','Revived by CPU 04','Returned with 2 lives','Finished by CPU 01 (knife)','Extracted · seat 1/3'])
+for(const text of ['pistol 19/40','Downed by CPU 01','Revived by CPU 04','Redeployed · unlimited returns','Finished by CPU 01 (knife)','Extracted · seat 1/3'])
   assert.ok(result.histories[0].text.includes(text),text);
 assert.match(result.histories[1].text,/Bled out after down by infected #0/);
 assert.deepEqual(t.summary(),result);
@@ -112,7 +112,7 @@ assert.match(result2.text,/Gather · Build 1/);
 {
   const game=create();
   const snapshot=(timeMs,life='active')=>game.report({
-    state:{timeMs,phase:life==='extracted'?'Results':'Gather',regions:{},players:[{id:0,team:0,life,lives:3}]},
+    state:{timeMs,phase:life==='extracted'?'Results':'Gather',regions:{},players:[{id:0,team:0,life,lives:timeMs>=600000?1:-2}]},
     world:{walkers:0,predators:0},caps,accepted:[],decisions:[]
   });
   snapshot(0);

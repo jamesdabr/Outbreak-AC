@@ -9,6 +9,7 @@ const BlackwoodTelemetry = (() => {
   const name = id => id ? 'CPU '+String(id).padStart(2,'0') : 'You';
   const seconds = ms => (ms/1000).toFixed(1)+'s';
   const count = (n,word,plural=word+'s') => n+' '+(n===1?word:plural);
+  const lifeLabel = lives => lives===-2 ? 'unlimited returns' : count(lives,'life','lives');
   const clock = ms => Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
   const source = (actor,detail) => actor < 0 ? species[-detail-1]+' #'+(-actor-1) :
     name(actor)+' ('+weapons[detail]+')';
@@ -52,7 +53,7 @@ const BlackwoodTelemetry = (() => {
         const defense=p.defense+(p.entered===null?0:Math.max(0,(board ?? latest)-p.entered));
         const points={
           Survival:10*Math.floor(p.activeMs/60000)+p.milestones+
-            (escaped && !p.downs?100:0)+(escaped && p.lives===3?100:0),
+            (escaped && !p.downs?100:0)+(escaped && !p.deaths && p.team<4?100:0),
           Infected:p.kills.reduce((sum,n,i)=>sum+n*[5,25,35,50,200,5][i],0)+15*p.assists,
           Teamwork:100*(p.rescues+rescued)+(escaped && rescued===3?300:0),
           PvP:75*p.enemyDowns+50*p.enemyKills,
@@ -99,7 +100,7 @@ const BlackwoodTelemetry = (() => {
     }
     function loadout(time,id,lives,armour,gun,mag,reserve,grenades) {
       const p=player(id);
-      p.loadout=count(lives,'life','lives')+', '+armour+' armor, '+(weapons[gun] || 'unarmed')+
+      p.loadout=lifeLabel(lives)+', '+armour+' armor, '+(weapons[gun] || 'unarmed')+
         (gun>0 && gun!==7 ? ' '+mag+'/'+reserve : '')+', '+count(grenades,'grenade');
     }
 
@@ -183,7 +184,7 @@ const BlackwoodTelemetry = (() => {
       }
       if(kind==='rogue' || kind==='betrayal') {
         const p=player(actor);
-        if(kind==='rogue') { p.team=4+actor; p.lives=Math.min(p.lives,1); }
+        if(kind==='rogue') p.team=4+actor;
         const text=name(actor)+(kind==='rogue'?' declared Rogue':' received final warning')+' after losing '+name(target);
         objectives.push(clock(time)+' '+text);
         record(p,time,text);
@@ -380,7 +381,7 @@ const BlackwoodTelemetry = (() => {
         if(target>0) bot(target).firstGun.push(null);
         accountLife(p,time,'active');
         totals.returns++;
-        record(p,time,'Returned with '+count(value,'life','lives'));
+        record(p,time,'Redeployed · '+lifeLabel(value));
       }
       else if(kind==='out') record(p,time,'Eliminated');
       else if(kind==='presence') {
@@ -428,7 +429,6 @@ const BlackwoodTelemetry = (() => {
         const p=player(survivor.id);
         p.team=survivor.team;
         accountLife(p,time,survivor.life);
-        p.lives=survivor.lives;
         if(p.life!=='active') leave(p,time);
         if((p.life==='active' || p.life==='downed') && time-p.lastSample>=30000) {
           p.lastSample=time;

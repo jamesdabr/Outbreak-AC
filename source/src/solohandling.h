@@ -12,7 +12,7 @@ namespace sololoot
     static int serial;
     // A respawned map gun needs a new approach before it awards more ammo.
     static vector<int> collected[MAXCLIENTS];
-    static int capacity(int g) { return g == GUN_SNIPER ? magsize(g) : g == GUN_PISTOL ? 20 : 30; }
+    static int capacity(int g) { return g == GUN_SNIPER || g == GUN_SHOTGUN ? magsize(g) : g == GUN_PISTOL ? 20 : 30; }
     static firearm fresh(int g) { return firearm(g, capacity(g), 2*capacity(g)); }
     static const int MAX_DROPS = 96;
     static const float REACH = 4.0f;
@@ -109,7 +109,7 @@ namespace sololoot
         if(k.doing != READY || k.active >= KNIFE_SLOT) return false;
         firearm w = current(*clients[cn]);
         if(w.mag >= capacity(w.type) || w.reserve <= 0) return false;
-        k.begin(RELOAD, now(), w.type == GUN_SNIPER ? reloadtime(w.type) : w.type == GUN_PISTOL ? 1800 : 2500);
+        k.begin(RELOAD, now(), w.type == GUN_SNIPER || w.type == GUN_SHOTGUN ? reloadtime(w.type) : w.type == GUN_PISTOL ? 1800 : 2500);
         return true;
     }
 
@@ -169,9 +169,10 @@ namespace sololoot
         loopv(sg->sents)
         {
             const server_entity &e = sg->sents[i];
-            int g = gun(e.type);
+            if(!e.spawned || !ents.inrange(i)) continue;
+            int g = gun(ents[i]);
             if(e.type == I_GRENADE && !c.clientnum && kits[0].grenades < MAX_GRENADES) g = GUN_GRENADE;
-            if(g < 0 || carried(kits[c.clientnum],g) >= 0 || !e.spawned || !ents.inrange(i) || !reachable(c, vec(e.x,e.y,ents[i].z), best)) continue;
+            if(g < 0 || carried(kits[c.clientnum],g) >= 0 || !reachable(c, vec(e.x,e.y,ents[i].z), best)) continue;
             item = g == GUN_GRENADE ? firearm(g,1) : fresh(g);
             id = i;
         }
@@ -234,8 +235,9 @@ namespace sololoot
         loopv(sg->sents)
         {
             const server_entity &e = sg->sents[i];
-            int g = gun(e.type);
-            if(!e.spawned || g < 0 || !ents.inrange(i) || taken.find(i) >= 0) continue;
+            if(!e.spawned || !ents.inrange(i)) continue;
+            int g = gun(ents[i]);
+            if(g < 0 || taken.find(i) >= 0) continue;
             collect(i,vec(e.x,e.y,ents[i].z),g,fresh(g).reserve);
         }
         loopvrev(loose)
@@ -328,10 +330,11 @@ namespace sololoot
         {
             const server_entity &e = sg->sents[i];
             if(!e.spawned || !ents.inrange(i)) continue;
-            if(e.type == I_GRENADE ? kits[0].grenades >= MAX_GRENADES : gun(e.type) != GUN_SNIPER) continue;
+            const int g = gun(ents[i]);
+            if(e.type == I_GRENADE ? kits[0].grenades >= MAX_GRENADES : g != GUN_SNIPER && g != GUN_SHOTGUN) continue;
             if(e.type != I_GRENADE)
             {
-                const int slot = carried(kits[0],GUN_SNIPER);
+                const int slot = carried(kits[0],g);
                 if(slot >= 0 && (!room(c,slot) || collected[0].find(i) >= 0)) continue;
             }
             if(reachable(c,vec(e.x,e.y,ents[i].z),range)) nearest = i;
@@ -341,7 +344,7 @@ namespace sololoot
         const char *directions[] = {"ahead","ahead right","right","behind right","behind","behind left","left","ahead left"};
         float bearing = atan2f(e.y-c.state.o.y,e.x-c.state.o.x)/RAD+90-player1->yaw;
         static string cue;
-        formatstring(cue)("%s · %s · %d units", e.type == I_GRENADE ? "Grenade" : "Sniper",
+        formatstring(cue)("%s · %s · %d units", e.type == I_GRENADE ? "Grenade" : gun(ents[nearest]) == GUN_SHOTGUN ? "Shotgun" : "Sniper",
                          directions[int(floorf((bearing+22.5f)/45))&7],int(ceilf(range)));
         return cue;
     }

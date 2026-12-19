@@ -1,8 +1,9 @@
 // Blackwood's embedded server only. Resolve the entire squad against one
 // post-combat snapshot so a pending redeployment cannot prevent a wipe.
+#include "soloreturn.h"
 namespace solo_life
 {
-    enum { DOWN_HEALTH = 50, REDEPLOY_MS = 30000, BLEED = -10, WIPE = -11 };
+    enum { DOWN_HEALTH = 50, BLEED = -10, WIPE = -11 };
 
     static void retire(client &c)
     {
@@ -23,7 +24,7 @@ namespace solo_life
         // the executioner. Bleed, wipe and infected finishes retain the downer.
         const int responsible = friendlyDown[cn];
         friendlyDown[cn] = -1;
-        solo_event("death", actor, cn, --c.life.lives, cause);
+        solo_event("death", actor, cn, wiped || sololives(cn) == 1 ? 0 : sololives(cn), cause);
         if(responsible >= 0 && (!finished || actor < 0) && !solorogue(responsible))
         {
             client &offender = *clients[responsible];
@@ -32,7 +33,6 @@ namespace solo_life
             if(count == 2)
             {
                 stopassisting(offender);
-                offender.life.lives = min(offender.life.lives,1);
                 loopv(clients) if(clients[i]->life.intent == responsible) clients[i]->life.intent = -1;
             }
             solo_event(count == 2 ? "rogue" : "betrayal",responsible,cn,count,team_base(offender.team));
@@ -47,12 +47,12 @@ namespace solo_life
         forcedeath(&c);
         c.state.health = 0;
         sololoot::kits[cn] = sololoot::kit();
-        const int due = sg->gamemillis + REDEPLOY_MS;
-        if(solorogue(cn) || wiped || !c.life.lives || due >= 2*outbreak_round::PHASE_MS) retire(c);
+        const int due = solo_return::deadline(sg->gamemillis);
+        if(solorogue(cn) || wiped || !due) retire(c);
         else
         {
             c.life.redeployAt = due;
-            solo_event("queued", cn, cn, REDEPLOY_MS, c.life.lives);
+            solo_event("queued", cn, cn, due - sg->gamemillis, sololives(cn));
         }
     }
 
@@ -68,47 +68,42 @@ namespace solo_life
             sendpacket(c.clientnum,1,p.finalize());
         }
         sendspawn(&c);
-        solo_event("redeploy", c.clientnum, c.clientnum, c.life.lives, 0);
+        solo_event("redeploy", c.clientnum, c.clientnum, sololives(c.clientnum), 0);
     }
 
     static bool update()
     {
-        bool standing[OUTBREAK_TEAM_COUNT] = {}, wiped[OUTBREAK_TEAM_COUNT] = {};
-        loopv(clients)
+        bool changed = false, wiped[OUTBREAK_TEAM_COUNT] = {};
+        // Resolve deaths before releasing any queued survivor. A finish can
+        // turn the last standing teammate Rogue in this very tick.
+        for(int pass = 0; pass < 2; ++pass)
         {
-            const client &c = *clients[i];
-            if(!solorogue(i) && c.type != ST_EMPTY && c.isauthed && team_isactive(c.team) && !c.outbreakextracted &&
-               !c.life.locked() && c.state.state == CS_ALIVE) standing[team_base(c.team)] = true;
-        }
-        bool changed = false;
-        loopv(clients)
-        {
-            client &c = *clients[i];
-            if(c.type == ST_EMPTY || !c.isauthed || !team_isactive(c.team) ||
-               (!c.life.bleedend && !c.life.redeployAt)) continue;
-            int team = team_base(c.team);
-            if(solorogue(i))
+            bool standing[OUTBREAK_TEAM_COUNT] = {};
+            loopv(clients)
             {
-                if(c.life.redeployAt) retire(c);
-                else die(c,true);
-                changed = true;
-                continue;
+                const client &c = *clients[i];
+                if(!solorogue(i) && c.type != ST_EMPTY && c.isauthed && team_isactive(c.team) && !c.outbreakextracted &&
+                   !c.life.locked() && c.state.state == CS_ALIVE) standing[team_base(c.team)] = true;
             }
-            if(!standing[team] && !wiped[team])
+            loopv(clients)
             {
-                solo_event("wipe", -1, -1, team, 0);
-                wiped[team] = true;
-            }
-            if(c.life.redeployAt)
-            {
-                if(wiped[team] || outbreak_round::exit_open(sg->gamemillis)) retire(c);
-                else if(sg->gamemillis >= c.life.redeployAt) redeploy(c);
+                client &c = *clients[i];
+                if(c.type == ST_EMPTY || !c.isauthed || !team_isactive(c.team) ||
+                   (!c.life.bleedend && !c.life.redeployAt)) continue;
+                const int team = team_base(c.team);
+                const bool lost = solorogue(i) || !standing[team];
+                if(!solorogue(i) && lost && !wiped[team])
+                {
+                    solo_event("wipe", -1, -1, team, 0);
+                    wiped[team] = true;
+                }
+                if(c.life.bleedend && (lost || c.state.health <= 0 || sg->gamemillis >= c.life.bleedend))
+                    die(c,lost);
+                else if(c.life.redeployAt && lost) retire(c);
+                else if(pass && c.life.redeployAt && sg->gamemillis >= c.life.redeployAt) redeploy(c);
                 else continue;
+                changed = true;
             }
-            else if(wiped[team] || c.state.health <= 0 || sg->gamemillis >= c.life.bleedend)
-                die(c, wiped[team]);
-            else continue;
-            changed = true;
         }
         return changed;
     }

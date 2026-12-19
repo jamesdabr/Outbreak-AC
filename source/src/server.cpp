@@ -893,7 +893,9 @@ int sololives(int cn)
 {
     if(!m_fourteam || !sololoot::enabled() || !clients.inrange(cn)) return 0;
     const client &c = *clients[cn];
-    return c.life.eliminated ? 0 : c.life.lives;
+    // Browser HUD and Director share this value. -1 is reserved for a hidden HUD.
+    if(c.life.eliminated) return 0;
+    return solorogue(cn) || outbreak_round::phase(sg->gamemillis) >= outbreak_round::EXIT ? 1 : -2;
 }
 
 int soloredeploy(int cn)
@@ -1038,7 +1040,7 @@ static bool updatelives()
         {
             sololoot::kits[i].begin(sololoot::RISE, sg->gamemillis, sololoot::RISE_MS);
             friendlyDown[i] = -1;
-            solo_event("revive", helper, i, outbreak_round::REVIVE_HEALTH, t.life.lives);
+            solo_event("revive", helper, i, outbreak_round::REVIVE_HEALTH, sololives(i));
         }
 #endif
         t.state.health = outbreak_round::REVIVE_HEALTH;
@@ -2311,7 +2313,7 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
             friendlyDown[target->clientnum] = actor && actor != target && rescueteam(*actor,*target) ? attacker : -1;
             if(friendlyDown[target->clientnum] >= 0)
                 solo_director::incident(attacker,target->clientnum,false);
-            solo_event("down", attacker, target->clientnum, target->life.lives, source);
+            solo_event("down", attacker, target->clientnum, sololives(target->clientnum), source);
         }
     }
     else

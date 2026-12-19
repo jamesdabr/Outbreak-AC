@@ -197,7 +197,7 @@ dialog button+button{margin-left:2em}
 <div>
 <div class="tag">Solo play &nbsp; / &nbsp; 15 min</div>
 <h1>Solo<br>extraction</h1>
-<p id="briefing">Three lives. Start with a knife. Press E to take a gun, then select its slot. Keep a teammate standing to redeploy. Defend the final exit for 60 seconds.</p>
+<p id="briefing">Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.</p>
 <button id="start">Play solo <span>⟶</span></button>
 <div id="tour"><label for="site">Walkthrough start</label>
 <select id="site"><option value="0">A · Highway gate</option><option value="1">B · Emergency helipad</option><option value="2">C · Railway yard</option>
@@ -623,8 +623,8 @@ var Module = {
       el.nextElementSibling.style.setProperty('--fill', Math.max(0, Math.min(100, value)) + '%');
     }
     const lifeLabel = byId('lives');
-    lifeLabel.hidden = lives < 0;
-    const lifeText = time >= 600000 ? 'Final life' : lives + (lives === 1 ? ' life' : ' lives');
+    lifeLabel.hidden = lives === -1;
+    const lifeText = lives === -2 ? 'Returns open' : 'Final life';
     if(lifeLabel.textContent !== lifeText) lifeLabel.textContent = lifeText;
     setText(byId('weapon'), weapon);
     setText(byId('ammo'), magazine < 0 ? '' : magazine + ' / ' + reserve);
@@ -633,8 +633,8 @@ var Module = {
     strip.hidden = !slots;
     byId('wheelHint').hidden = !(slots & (slots - 1));
     strip.querySelectorAll('span').forEach((el, i) => {
-      if(i < 2) el.lastChild.nodeValue = ({1:'Pistol',5:'Sniper',6:'Rifle'})[i ? second : first] || '';
-      const emptyFrag = i===3 && lives>=0 && !(slots & 8);
+      if(i < 2) el.lastChild.nodeValue = ({1:'Pistol',3:'Shotgun',5:'Sniper',6:'Rifle'})[i ? second : first] || '';
+      const emptyFrag = i===3 && lives!==-1 && !(slots & 8);
       el.hidden = !emptyFrag && !(slots & (1 << i));
       el.classList.toggle('empty',emptyFrag);
       el.classList.toggle('active', equipped === (1 << i));
@@ -649,7 +649,7 @@ const map = byId('map');
 map.onchange = () => {
   byId('menu').classList.toggle('checkpoint', map.value === 'checkpoint');
   byId('briefing').textContent = map.value === 'checkpoint'
-    ? 'Three lives. Start with a knife. Press E to take a gun, then select its slot. Keep a teammate standing to redeploy. Defend the final exit for 60 seconds.'
+    ? 'Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.'
     : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';
   byId('mapKey').hidden = byId('tour').hidden = byId('plan').hidden = map.value !== 'checkpoint';
   byId('destination').textContent = map.value === 'checkpoint' ? '3 at 10:00 · 2 at 07:00' : 'Revealed at 10:00';

@@ -14,7 +14,7 @@ const BlackwoodRadio = (() => {
     "gather": [9519, [180, "All surviving units, this is Command. Extraction is inbound."], [4106, "Location remains unconfirmed. Scavenge what you can and stay alive. Command out."]],
     "three": [7128, [180, "All units, be advised. We've identified three possible extraction sites."], [4927, "Check your map. Ten minutes remaining."]],
     "two": [5963, [180, "Update from Command. We've lost one of the extraction sites."], [3803, "Two remain. Start moving, people."]],
-    "confirmed": [9192, [180, "Extraction location confirmed. Coordinates transmitted."], [3701, "All surviving units, converge on the marked location. Five minutes until we pull out."]],
+    "confirmed": [11209, [180, "All units, evacuation is confirmed. Converge on the marked exit."], [4503, "Redeployment is no longer available. If you go down, your squad is your only way back. Good luck out there."]],
     "defend": [2947, [180, "Hold that position. We need sixty seconds."]],
     "board": [2183, [180, "We're on the ground! Move, move, move!"]],
     "minute": [3987, [180, "One minute until departure. We're leaving with or without you."]],

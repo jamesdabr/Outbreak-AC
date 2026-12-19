@@ -40,7 +40,7 @@ Hold **Tab** for your points, infected kills and revives alongside the alive cou
 
 | Category | First playtest rules |
 | --- | --- |
-| Survival | 10 per full active minute. Be active at the end of Gather for 50 and Make the Run for 100. Earn another 150 for reaching the latter milestone without dying. Escape without being downed for 100 and with three lives for another 100. |
+| Survival | 10 per full active minute. Be active at the end of Gather for 50 and Make the Run for 100. Earn another 150 for reaching the latter milestone without dying. Escape without being downed for 100 and earn another 100 for escaping without dying while still part of your squad. |
 | Infected | Walker or Crawler 5, Stalker 25, Screamer 35, Brute 50, Apex 200. Each other player who damaged a slain predator gets 15 once. Fatal headshots are counted separately with no extra points. |
 | Teamwork | 100 per teammate revived, limited to once per rescuer and recipient per minute. Each teammate who escapes earns you 100. A full squad escape earns each member another 300. |
 | PvP | 75 for downing an opponent and 50 for an opponent's death credited to you. Friendly fire and self-damage earn nothing. |
@@ -97,7 +97,7 @@ After a round, open **Settings → Director logs → Make the Run** to review lo
 | 07:00 | Everyone sees the same two remaining sites. |
 | 05:00 | The final site is confirmed and the directional marker appears. Redeployments close. |
 
-At 05:00 remaining the Director counts survivors and represented squads, including downed players who can still be revived. The seat count stays fixed until the round ends. These are the starting playtest values.
+At 05:00 remaining, pending returns complete first. The Director then counts survivors and represented squads, including downed players who can still be revived. The seat count stays fixed until the round ends. These are the starting playtest values.
 
 | Squads left | Share of survivors | Example |
 | --- | --- | --- |
@@ -145,7 +145,7 @@ Gunfire from opposing squads in the same region adds up over 15 seconds. A loude
 
 Periodic hordes aim for 15–25 Walkers. A seeded surprise can escalate a firefight during Make the run. A single update can request up to 16 new infected and redirect up to 16 idle Walkers. The engine rechecks visibility, clearance and routes before accepting each order. Spawn restrictions can leave waves below target. Revives and downs do not suppress reinforcements.
 
-The table gives base targets. The Director considers both firearm slots, health, armour, remaining lives, movement, nearby map pickups and recent PvP damage. Ordinary targets can fall by up to three Walkers or rise by up to two. A pickup within 80 units may still require a detour. Sustained gunfire can trigger a horde even during relief. The final defense keeps its own population target.
+The table gives base targets. The Director considers both firearm slots, health, armour, return eligibility, movement, nearby map pickups and recent PvP damage. Ordinary targets can fall by up to three Walkers or rise by up to two. A pickup within 80 units may still require a detour. Sustained gunfire can trigger a horde even during relief. The final defense keeps its own population target.
 
 ### Match pacing
 
@@ -197,20 +197,21 @@ In **Settings → Director logs**, choose **CPU decisions** to see roles, leader
 
 ## Blackwood survival round
 
-Choose **Play solo** on Blackwood. All 16 survivors spawn with a knife, 100 health and no armour. Look for pistols around your starting district. For assault rifles, snipers, vests and more grenades, travel to School & clinic in the north, Market Square in the south, Pine Trail in the west or Freight Road in the east. Walk over medicine and armour to collect them. Press **E** to take a new weapon. CPUs look for supplies too.
+Choose **Play solo** on Blackwood. All 16 survivors spawn with a knife, 100 health and no armour. Look for pistols around your starting district. For assault rifles, shotguns, snipers, vests and more grenades, travel to School & clinic in the north, Market Square in the south, Pine Trail in the west or Freight Road in the east. Walk over medicine and armour to collect them. Press **E** to take a new weapon. CPUs look for supplies too.
 
 When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators look for a short path around it using their own body size. They still follow the map routes around larger obstacles.
 
 - Press **E** near a firearm to stow it. The HUD shows its loaded and spare rounds. You keep your current weapon in hand. A fresh pistol starts with **20 loaded / 40 spare**. An assault rifle starts with **30 loaded / 60 spare**.
 - Each shared supply destination has one **AD-81 sniper rifle** with **5 loaded / 10 spare**. It uses a normal firearm slot. Hold **right click** to zoom, let the scope settle and left-click to fire. Release right click to return to third person. Shots are 1.5 seconds apart.
-- A direction and distance hint appears for the nearest unobstructed grenade or sniper pickup within 22 map units. Move within four units for the **E** prompt.
-- Walk over a gun matching **either firearm slot** to collect reserve ammo automatically, even with your knife or a grenade out. Pistols give up to **40** rounds (120 spare max), assault rifles **60** (180 max), and snipers **10** (30 max). Loaded rounds are separate. The pickup fills only the remaining space. If your reserve is full, the gun stays available to others.
+- Each shared supply destination also has one **V-19 CS shotgun** with **7 loaded / 14 spare**. Click once per shell. Shots are 0.88 seconds apart. The spread can catch several targets, including teammates. Get close to deal the most damage.
+- A direction and distance hint appears for the nearest unobstructed grenade, shotgun or sniper pickup within 22 map units. Move within four units for the **E** prompt.
+- Walk over a gun matching **either firearm slot** to collect reserve ammo automatically, even with your knife or a grenade out. Pistols give up to **40** rounds (120 spare max), assault rifles **60** (180 max), shotguns **14** (42 max), and snipers **10** (30 max). Loaded rounds are separate. The pickup fills only the remaining space. If your reserve is full, the gun stays available to others.
 - A matching gun supplies ammo instead of occupying a second slot. Map guns respawn on their normal timer. Leave the pickup radius and return to collect again. A dropped gun gives at most the rounds it still contains, up to the usual pickup amount, and does not respawn.
-- **1** and **2** select firearm slots. **3** always selects the knife. Scroll to cycle occupied slots. A draw takes 0.3 seconds for the knife, 0.5 for a pistol and 0.8 for a rifle.
+- **1** and **2** select firearm slots. **3** always selects the knife. Scroll to cycle occupied slots. A draw takes 0.3 seconds for the knife, 0.5 for a pistol and 0.8 for a rifle or shotgun.
 - Press **E** to take a grenade. Follow the pistols away from spawn for about 43 units from your starting point. Each district has one grenade on that approach. Others are at the four shared supply destinations, along the checkpoint road and in the freight shed. Carry up to two separately from both guns and the knife. **4** or the **mouse wheel** equips a grenade. Hold **left click** to start the three-second fuse. Release to throw and automatically draw your previous weapon. The countdown starts in your hand, so a quick click gives you the most time to get clear.
 - Explosions can hurt you, teammates, rivals and infected within ten map units. Solid cover blocks damage. The blast alerts the Director and draws nearby idle infected to the explosion. CPUs do not collect or throw grenades.
 - With both slots full, select a firearm and hold **E** for 0.75 seconds to exchange it with the nearby gun. Releasing early or leaving the pickup cancels the swap. **G** drops the equipped firearm and returns you to the knife. Dropped weapons keep their magazine and spare ammo. The oldest drop is removed if there are more than 96 loose guns.
-- Press **R** to reload. A pistol takes 1.8 seconds, an AD-81 takes 1.95 seconds and an assault rifle takes 2.5 seconds. You cannot fire while reloading or drawing. Switching before the reload finishes cancels it without transferring rounds. Empty firearms stay in their slot.
+- Press **R** to reload. A pistol takes 1.8 seconds, an AD-81 takes 1.95 seconds, a V-19 takes 2.4 seconds and an assault rifle takes 2.5 seconds. You cannot fire while reloading or drawing. Switching before the reload finishes cancels it without transferring rounds. Empty firearms stay in their slot.
 - Health packs immediately restore up to 33 health. Helmets add 25 armour and vests add 50. Both bars cap at 100. There is no stored medical inventory.
 - Walkers start at **5.2 map units per second**, including those in hordes. Wounded Walkers run at **8.32** with 19–53 HP and sprint at **10.4** with 1–18 HP. A knife hit leaves a healthy Walker at 4 HP.
 - A Walker that hears **two different Walkers** take damage within four seconds runs at **8.32** for six seconds. Each hit must be within 48 units of the listener. Lethal hits count. More hits on different Walkers can extend the run. Walkers with no visible target investigate the disturbance. Those already attacking keep their target and swing timing. Wound speed persists after the alarm ends.
@@ -219,9 +220,10 @@ When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators 
 
 ### Lives, revives and squad wipes
 
-- Each survivor has **three total lives**, including the current one. Lethal damage leaves you downed with 50 HP. Opponents and infected can finish you. The bleed-out timer starts at 60, 30 or 15 seconds depending on the phase.
-- Hold **F** beside a downed teammate for three seconds to revive them with 40 HP. A successful revive costs no life. You cannot revive opponents.
-- A finish or bleed-out costs one life. If a teammate remains standing and you have lives left, you can return after 30 seconds with 100 HP, no armour and only a knife. The return must happen before the final five minutes. With 05:30 or less left on the clock, there is no time for another return.
+- Lethal damage leaves you downed with 50 HP. Opponents and infected can finish you. The bleed-out timer starts at 60, 30 or 15 seconds depending on the phase.
+- Hold **F** beside a downed teammate for three seconds to revive them with 40 HP. Revives work in all three phases and preserve your gear. You cannot revive opponents.
+- Before **05:00** you can return any number of times while a teammate remains standing. After a finish or bleed-out, wait **20 seconds** during Gather or **30 seconds** during Make the Run. You return to your starting district with 100 HP, no armour and only a knife.
+- At **05:00**, anyone still waiting on a surviving squad returns immediately. Command confirms the exit over the radio. From here on, a finish or bleed-out is permanent. Rogues never redeploy.
 - When nobody on a squad is standing, all its downed and waiting players are permanently out. If every squad is wiped, the round ends immediately. The last standing player still has to extract to win.
 
 ## Explore Blackwood
