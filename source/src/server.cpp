@@ -4993,10 +4993,24 @@ int soloroster(int &ours, int &alive)
         if(!i || c.team != clients[0]->team) continue;
         const char *status = c.outbreakextracted ? "Extracted" : c.life.eliminated ? "Out" :
                              c.life.redeployAt ? "Returning" : c.life.bleedend ? "Down" : "Active";
-        bool located = outbreakfreshposition(&c) && !c.life.eliminated && !c.outbreakextracted;
+        const bool located = outbreakfreshposition(&c) && !c.life.eliminated && !c.outbreakextracted && !c.life.redeployAt;
+        const int returning = max(0, c.life.redeployAt - sg->gamemillis + 999)/1000;
+        vec4 clip(0,0,0,0);
+        bool blocked = false;
+        if(located && solo_director::enabled() && camera1)
+        {
+            const playerent *mate = getclient(i);
+            vec marker(c.state.o);
+            marker.z += mate ? mate->eyeheight + mate->aboveeye : 6.f;
+            mvpmatrix.transform(marker, clip);
+            if(!c.life.bleedend && clip.w > .01f && fabsf(clip.x) < clip.w && fabsf(clip.y) < clip.w)
+                blocked = !solo::visible(camera1->o, solo::bodypoint(c));
+        }
         EM_ASM({
-            if(Module.onSquad) Module.onSquad($0, UTF8ToString($1), $2, UTF8ToString($3), $4 ? [$5,$6] : null);
-        }, squad, c.name, c.state.health, status, int(located), c.state.o.x, c.state.o.y);
+            if(Module.onSquad) Module.onSquad($0, UTF8ToString($1), UTF8ToString($2), $3,
+                $4 ? [$5,$6] : null, $7, $8, $9, !!$10);
+        }, squad, c.name, status, returning, int(located), c.state.o.x, c.state.o.y,
+           clip.x, clip.y, clip.w, int(blocked));
         ++squad;
     }
     return count;

@@ -59,14 +59,31 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #hud{inset:0;color:#eeeedd;font:400 clamp(11px,1.38cqw,26px)/1.4 "Courier New",monospace;
   letter-spacing:.035em;text-shadow:0 1px 2px #090d08,0 0 3px #090d08;--signal:#d9e9ae}
 #hud>div{position:absolute}
-#squad{top:3%;left:2.4%;color:var(--signal)}
-#squad>div{display:grid;grid-template-columns:8ch 7.5em auto;align-items:center;gap:.6em}
-#squad span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#squad{top:3%;left:2.4%;color:var(--signal);font-size:clamp(12px,1.04cqw,19px);line-height:1.35}
+#squad>div{display:flex;align-items:center;gap:.5em;white-space:nowrap}
+#squad>div+div{margin-top:.2em}
+#squad span{max-width:12ch;overflow:hidden;text-overflow:ellipsis}
+#squad small{font:inherit;text-transform:uppercase}
+#squad small:empty{display:none}
+#squad [data-state=Returning]{color:#d2dfeb}
+#squad [data-state=Out],#squad [data-state=Extracted]{opacity:.6}
+#squad b,.squadPin b,.pip.friend{display:grid;place-items:center;color:#111811;background:var(--signal,#d9e9ae);
+  width:1.2em;aspect-ratio:1;border-radius:50%;font:700 1em/1 monospace;text-shadow:none;box-shadow:0 0 0 1px #121816bb}
+#squad [data-state=Down] b,.squadPin.down b,.pip.friend.down{background:#ff987a;outline:0}
+#squad [data-state=Returning] b{background:#d2dfeb}
+#squadPins{inset:0;font-size:clamp(11px,1cqw,18px);color:var(--signal)}
+.squadPin{position:absolute;display:flex;align-items:center;gap:.35em;transform:translate(-50%,-50%);white-space:nowrap}
+.squadPin.faint{opacity:.48}
+.squadPin.down{color:#ff987a;font-weight:bold}
+.squadPin:after{content:"";position:absolute;top:calc(100% + 2px);left:calc(50% - .35em);
+  border:.35em solid transparent;border-top:.45em solid currentColor;filter:drop-shadow(0 1px 1px #111)}
+.squadPin.edge:after{top:50%;left:50%;transform:translate(-50%,-50%) rotate(var(--turn)) translateY(1.22em)}
+.squadPin.down.edge:after{display:none}
+.squadPin.down.edge span:before{content:var(--arrow);margin-right:.3em}
+#stage:has(#world:not([hidden])) #squadPins,#stage:has(#roster:not([hidden])) #squadPins{display:none}
 #hud i{display:block;width:10em;height:2px;background:#eeeedc50;box-shadow:0 1px 2px #000a}
 #hud i:before{content:"";display:block;width:var(--fill,0%);height:100%;background:currentColor}
-#squad i{width:100%;height:.48em;mask:repeating-linear-gradient(90deg,#000 0 2px,transparent 2px 10%)}
-#squad small{grid-column:3;font:inherit;text-transform:uppercase}
-#squad small:empty{display:none}
+
 #boarding{top:3%;left:50%;transform:translateX(-50%);text-align:center;text-transform:uppercase;color:var(--signal);white-space:pre-line}
 #fpsMeter{top:6.5%;right:2.4%;font-size:.79em;background:#080d0cb8;padding:.2em .5em}
 #clock{right:2.4%;top:3%;text-align:right;text-transform:uppercase;color:var(--signal)}
@@ -119,6 +136,13 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #radar #heading{position:absolute;left:calc(50% - .45em);top:calc(50% - .55em);width:.9em;height:1.1em;background:white;clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%);z-index:1}
 #radar:after{content:'N';position:absolute;left:48%;top:0}
 .pip{position:absolute;transform:translate(-50%,-50%);width:.65em;aspect-ratio:1;border-radius:50%;background:#c9ff81;box-shadow:0 0 0 1px #101a13}
+#radar,#world{container-type:inline-size}
+.pip.friend{font-size:clamp(10px,.6em,15px);z-index:2}
+.pip.shifted:before,.pip.shifted:after{content:"";position:absolute;bottom:100%;width:1px;
+  height:calc(var(--line) - .6em);background:inherit;box-shadow:0 0 1px #000}
+.pip.shifted:after{bottom:calc(50% + var(--line) - 1.5px);width:3px;height:3px;border-radius:50%}
+.pip.shifted.above:before{top:100%;bottom:auto}
+.pip.shifted.above:after{top:calc(50% + var(--line) - 1.5px);bottom:auto}
 .pip.candidate{font:700 1em/1.5 monospace;text-align:center;width:1.5em;background:#171912ee;color:#ffdb8d;border:1px dashed currentColor;border-radius:2px}
 /* The defense circle spans 64 units on the 240-unit radar and 1024-unit map. */
 .pip.confirmed{display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;background:#c5ee5d15;color:#d5fa6b;box-shadow:0 0 2px #111}
@@ -210,7 +234,7 @@ dialog button+button{margin-left:2em}
 <div id="stage">
 <canvas id="canvas" width="960" height="540" tabindex="0" aria-label="Outbreak solo match"></canvas>
 <div id="hud" hidden>
-  <div id="squad"></div>
+  <div id="squadPins" aria-hidden="true"></div><div id="squad"></div>
   <div id="field" hidden><div id="radar"><img id="terrain" src="blackwood.svg" alt=""><i id="heading"></i></div><span id="zone"></span></div>
   <div id="radioCaption" role="status" hidden></div><div id="clock"></div><div id="fpsMeter" hidden></div><div id="boarding" hidden></div><div id="action"></div>
   <div id="aim"></div><div id="exitMarker" hidden></div>
@@ -457,20 +481,21 @@ var Module = {
   onCpuDecision: Field.cpu,
   onLoadout: Field.loadout,
   onExitOptions(mask,sites) { Module.exitMask=mask; Field.options(mask,sites); },
-  onSquad(index, name, health, state, position) {
+  onSquad(index, name, state, seconds, position, x, y, w, blocked) {
     const list = byId('squad');
     let row = list.children[index];
     if(!row) {
       row = document.createElement('div');
-      row.innerHTML = '<span></span><i></i><small></small>';
+      row.innerHTML = '<b></b><span></span><small></small>';
+      row.firstChild.textContent = index+1;
       list.append(row);
     }
-    row.dataset.state = state;
-    setText(row.firstChild, name);
-    row.children[1].hidden = state !== 'Active';
-    row.children[1].style.setProperty('--fill', Math.max(0, Math.min(100, health)) + '%');
-    if(Module.director) Field.mate(row,position,state);
-    else row.lastChild.textContent = state === 'Active' ? '' : state;
+    if(row.dataset.state !== state) row.dataset.state = state;
+    setText(row.children[1], name);
+    const status = state === 'Active' ? '' : state === 'Down' ? '+ Downed' :
+      state === 'Returning' ? 'Returning '+seconds+'s' : state;
+    setText(row.lastChild, status);
+    if(Module.director) Field.mate(row,position,state,x,y,w,blocked);
   },
   onExitMarker(x, y, distance) {
     const el = byId('exitMarker');

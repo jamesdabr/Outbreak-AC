@@ -47,20 +47,94 @@ const Field = (() => {
   function shot(time,x,y,id) {
     Object.assign(point(shots,id,'shot'),{time,pos:[x,y]});
   }
-  function mate(row,pos,state) {
-    Object.assign(point(mates,row,'friend'),{pos,state});
+  function mate(row,pos,state,cx,cy,w,blocked) {
+    const p=point(mates,row,'friend');
+    if(!p.pin) {
+      const number=row.firstChild.textContent;
+      p.mini.textContent=p.full.textContent=number;
+      p.pin=document.createElement('div');
+      p.pin.className='squadPin';
+      p.pin.innerHTML='<b></b><span hidden></span>';
+      p.pin.firstChild.textContent=number;
+      el('squadPins').append(p.pin);
+    }
+    Object.assign(p,{pos,state,cx,cy,w,blocked});
   }
   function place(p,x,y) {
     p.full.hidden = !p.pos;
-    if(!p.pos) { p.mini.hidden=true; return ''; }
-    const [a,b] = p.pos, dx=a-x, dy=b-y, distance=Math.hypot(dx,dy);
+    if(!p.pos) { p.mini.hidden=true; return; }
+    const [a,b] = p.pos, dx=a-x, dy=b-y;
     p.mini.hidden = Math.abs(dx)>120 || Math.abs(dy)>120;
     p.mini.style.left = (50+dx*100/240)+'%';
     p.mini.style.top = (50+dy*100/240)+'%';
     p.full.style.left = a*100/1024+'%';
     p.full.style.top = b*100/1024+'%';
-    const dir = ['N','NE','E','SE','S','SW','W','NW'][(8+Math.round(Math.atan2(dx,-dy)*4/Math.PI))%8];
-    return dir+' '+Math.round(distance)+' u';
+  }
+
+  // Keep the three small identifiers separate, including when the squad
+  // stacks on the same doorway or is behind the camera.
+  function separate(used,x,y,gapX,gapY,origin=50,overhead=false) {
+    const side=y<origin?-1:1;
+    const offsets=overhead ? [0,-1,-2,-3,1,2,3] : [0,side,-side,2*side,-2*side,3*side,-3*side];
+    for(const offset of offsets) {
+      const next=y+offset*gapY;
+      if(next<4 || next>96 || used.some(q=>Math.abs(x-q.x)<gapX && Math.abs(next-q.y)<gapY-.01)) continue;
+      y=next;
+      break;
+    }
+    used.push({x,y});
+    return y;
+  }
+  // A short leader preserves the actual map location when nearby badges overlap.
+  function badge(dot,used,x,y,gap,origin) {
+    const top=separate(used,x,y,gap,gap,origin);
+    dot.style.top=top+'%';
+    dot.classList.toggle('shifted',top!==y);
+    if(top!==y) {
+      dot.style.setProperty('--line',Math.abs(top-y)+'cqw');
+      dot.classList.toggle('above',top<y);
+    }
+  }
+  function locate(p,x,y,pins,radar,map) {
+    place(p,x,y);
+    const {pin,pos,state,cx,cy,w,blocked}=p;
+    pin.hidden=!pos;
+    if(!pos) return;
+    const down=state==='Down';
+    for(const dot of [p.mini,p.full,pin]) dot.classList.toggle('down',down);
+    const dx=pos[0]-x, dy=pos[1]-y;
+    if(!p.mini.hidden) badge(p.mini,radar,50+dx/2.4,50+dy/2.4,8,50);
+    badge(p.full,map,pos[0]/10.24,pos[1]/10.24,2.6,y/10.24);
+
+    const front=w>.01, nx=front?cx/w:0, ny=front?cy/w:0;
+    const edge=!front || Math.abs(nx)>.93 || Math.abs(ny)>.89;
+    let left=50+50*nx, top=50-50*ny-2.4;
+    if(edge) {
+      // Behind the camera the perspective divide mirrors left and right.
+      // Use the sign of clip X and guide the turn along the bottom edge.
+      const angle=front?Math.atan2(-cy,cx):Math.atan2(-w,cx);
+      const horizontal=Math.cos(angle), vertical=Math.sin(angle);
+      const scale=1/Math.max(Math.abs(horizontal),Math.abs(vertical),.001);
+      left=50+horizontal*scale*(down?44:47);
+      top=50+vertical*scale*40;
+      if(left>80 && top<43) top=43;
+      if(left<22 && top<15) top=15;
+      if((left<23 || left>77) && top>80) top=80;
+      pin.style.setProperty('--turn',(angle*180/Math.PI-90)+'deg');
+      if(down) pin.style.setProperty('--arrow','"'+['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(angle*4/Math.PI)+8)%8]+'"');
+    }
+    pin.classList.toggle('edge',edge);
+    pin.classList.toggle('faint',blocked && !down && !edge);
+    const label=pin.lastChild;
+    label.hidden=!down;
+    if(down) {
+      const text='+ '+Math.round(Math.hypot(dx,dy))+' u';
+      if(label.textContent!==text) label.textContent=text;
+    }
+    left=Math.min(down?94:98,Math.max(down?6:2,left));
+    top=separate(pins,left,Math.max(5,Math.min(93,top)),down?9:4,4.5,50,!edge);
+    pin.style.left=left+'%';
+    pin.style.top=top+'%';
   }
   function update(x,y,yaw,time) {
     roundTime=time;
@@ -71,11 +145,8 @@ const Field = (() => {
     const name=zone(x,y);
     if(el('zone').textContent!==name) el('zone').textContent=name;
     for(const p of exits.values()) place(p,x,y);
-    for(const [row,p] of mates) {
-      const label = (p.state==='Active'?'':p.state+' ')+place(p,x,y);
-      if(row.lastChild.textContent!==label) row.lastChild.textContent=label;
-      for(const dot of [p.mini,p.full]) dot.classList.toggle('down',p.state==='Down');
-    }
+    const pins=[{x:50,y:50}], radar=[{x:50,y:50}], map=[{x:x/10.24,y:y/10.24}];
+    for(const p of mates.values()) locate(p,x,y,pins,radar,map);
     for(const [id,p] of shots) {
       if(time-p.time>=4000) {
         p.full.remove();
