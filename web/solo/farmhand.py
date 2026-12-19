@@ -128,12 +128,14 @@ PREDATORS = ('stalker', 'screamer', 'brute', 'apex')
 
 
 def rig(name):
-    if name in PREDATORS:
+    if name == 'crawler' or name in PREDATORS:
         return import_module((f'{__package__}.' if __package__ else '') + name)
     return None
 
 
 def skin_path(name):
+    if name == 'crawler':
+        name = 'farmhand'
     if name in PREDATORS:
         return Path(__file__).with_name(name + '.png')
     if name == 'farmhand':

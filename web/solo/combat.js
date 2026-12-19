@@ -3,7 +3,7 @@
 const BlackwoodCombat = (() => {
   const teams=['Red','Blue','Green','Gold'];
   const levels=['Unknown','Suspicious','Hostile','Ruthless'];
-  const infected=['Walker','Stalker','Screamer','Brute','Apex'];
+  const infected=['Walker','Stalker','Screamer','Brute','Apex','Crawler'];
 
   // Only weapon IDs present in the Solo loadout carry a silhouette.
   const icons={
@@ -85,7 +85,7 @@ const BlackwoodCombat = (() => {
           post([name(target),detail===-10?'bled out':'was lost']);
         else if(actor===target) post([name(target),kind==='down'?'went down':'died']);
         else post([...cause(actor,detail),kind==='down'?'downed':'killed',name(target)]);
-      } else if(kind==='zombieKill' && detail>0 && infected[detail]) {
+      } else if(kind==='zombieKill' && detail>0 && detail<=4) {
         post([name(actor),'killed the',infected[detail]],detail===4?2:0);
       } else if(kind==='wipe') {
         post([label(teams[value],value),'squad eliminated']);

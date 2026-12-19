@@ -474,6 +474,16 @@ void moveplayer(physent *pl, int moveres, bool local, int curtime)
         pl->vel.div(fpsfric);
         d = pl->vel;
         d.mul(speed);
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(m_fourteam && !editfly && pl->type == ENT_PLAYER)
+        {
+            extern float solomovement(playerent *);
+            const float factor = solomovement(static_cast<playerent *>(pl));
+            d.x *= factor;
+            d.y *= factor;
+            if(factor == 0) pl->jumpnext = false;
+        }
+#endif
 
         if(editfly)                // just apply velocity
         {

@@ -1,7 +1,11 @@
 // Included in namespace solo after the Blackwood navigation helpers.
-enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, WALKER_HP = 54, WALKER_CAP = 96, PREDATOR_CAP = 3, POOL = WALKER_CAP+PREDATOR_CAP };
+enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, CRAWLER, WALKER_HP = 54, WALKER_CAP = 96, PREDATOR_CAP = 3, POOL = WALKER_CAP+PREDATOR_CAP };
 struct infected : farmhand_actor
 {
+    int retreatUntil = 0, lurkUntil = 0;
+    int held = -1, recover = 0, nextLeap = 0, rampage = 0, lastFocus = -1;
+    bool spit = false, leaping = false;
+    float travel = 0;
     int hp = 0, kind = WALKER, variant = 0, focus = -1;
     int think = 0, strike = 0, cooldown = 0, forget = 0, distantSince = 0;
     int removeAt = 0, flinchUntil = 0, dodgeUntil = 0, nextDodge = 0;
@@ -39,12 +43,36 @@ static int pathstep(int here, int goal)
     return paths[nextpath].step(here,goal);
 }
 
+static bool available(client *);
+static bool inreach(const infected &,const client &,float);
+static void investigate(infected &,const vec &,int);
+#include "solocontrol.h"
+
+bool protectedFromGrab(int cn)
+{
+    return cn>=0 && cn<SLOTS && (control[cn].slot>=0 || control[cn].immune>sg->gamemillis);
+}
+
+static bool common(int kind) { return kind == WALKER || kind == CRAWLER; }
+
+static bool belowLimit(int kind, int now)
+{
+    if(kind == WALKER) return true;
+    const int phase = clamp(int(outbreak_round::phase(now)),0,2);
+    const int limits[][3] = {{96,96,96},{1,2,2},{1,2,2},{0,1,2},{0,0,1},{5,10,14}};
+    int count = 0;
+    loopi(POOL) if(zombie(i).hp && zombie(i).kind == kind) ++count;
+    return count < limits[kind][phase];
+}
+
 void resetinfected()
 {
     loopi(SLOTS) { minds[i].hearduntil = 0; downSince[i] = 0; }
     loopi(SLOTS) paths[i].target = -1;
     nextpath = 0;
     loopi(POOL) zombie(i).hp = zombie(i).removeAt = 0;
+    loopi(SLOTS) control[i] = restraint();
+    loopi(PREDATOR_CAP) pools[i] = acidpool();
     apexused = false;
     nextscan = laststep = firstMover = 0;
 }
@@ -105,23 +133,29 @@ static int deploy(int kind, int id, int owner, int now)
     {
         if(id < 0 || id >= WALKER_CAP) return -1;
         infected &w = zombie(id);
-        if(!w.hp || w.forget > now || w.strike) return -1;
+        if(!w.hp || w.forget > now || w.strike || w.held>=0) return -1;
         investigate(w, clients[owner]->state.o, now);
         return id;
     }
-    if(kind < WALKER || kind > APEX || (kind == APEX && (apexused || !outbreak_round::exit_open(now)))) return -1;
-    int slot = kind == WALKER ? 0 : WALKER_CAP;
-    const int end = kind == WALKER ? WALKER_CAP : POOL;
-    while(slot < end && (zombie(slot).hp || zombie(slot).falling())) ++slot;
+    if(kind < WALKER || kind > CRAWLER || !belowLimit(kind,now) || (kind == APEX && (apexused || !outbreak_round::exit_open(now)))) return -1;
+    int slot = common(kind) ? 0 : WALKER_CAP;
+    const int end = common(kind) ? WALKER_CAP : POOL;
+    while(slot < end && (zombie(slot).hp || zombie(slot).falling() || (slot >= WALKER_CAP && pools[slot-WALKER_CAP].until > now))) ++slot;
     if(slot == end) return -1;
     infected &w = zombie(slot);
-    w.eyeheight = w.maxeyeheight = kind == APEX ? 8 : kind == BRUTE ? 6.1f : 4.5f;
-    w.radius = kind == APEX ? 1.65f : kind == BRUTE ? 1.4f : 1.f;
+    w.aboveeye = kind == CRAWLER ? .65f : 1.45f;
+    w.eyeheight = w.maxeyeheight = kind == CRAWLER ? 1.1f : kind == APEX ? 8 : kind == BRUTE ? 6.1f : 4.5f;
+    w.radius = kind == APEX ? 1.65f : kind == BRUTE ? 1.4f : kind == CRAWLER ? 1.3f : 1.f;
     if(!safesite(id, owner, w.eyeheight + w.aboveeye)) return -1;
     w.o = nodes[id]; w.o.z = w.eyeheight;
     w.vel = vec(0,0,0);
     if(collide(&w, true) || pathstep(id, nearest(clients[owner]->state.o)) < 0) return -1;
-    static const int health[] = {WALKER_HP, 120, 160, 350, 1200};
+    static const int health[] = {WALKER_HP, 120, 160, 350, 1200, 35};
+    w.retreatUntil = 0;
+    w.lurkUntil = kind == CRAWLER && slot%2 ? now+7000 : 0;
+    w.held = w.lastFocus = -1;
+    w.nextLeap = w.rampage = w.recover = 0;
+    w.spit = w.leaping = false;
     w.kind = kind;
     w.hp = health[kind];
     w.resetanim();
@@ -145,7 +179,7 @@ static int deploy(int kind, int id, int owner, int now)
 // slot outside perception range, subject to the normal visibility checks.
 static bool abandoned(const infected &w, int now)
 {
-    if(w.kind == WALKER || w.forget > now) return false;
+    if(common(w.kind) || w.forget > now) return false;
     loopv(clients)
     {
         client *c = clients[i];
@@ -157,7 +191,7 @@ static bool abandoned(const infected &w, int now)
 
 static bool reclaim(infected &w, int id, int now)
 {
-    if(w.strike || w.focus >= 0 || (!abandoned(w,now) && !EM_ASM_INT({
+    if(w.held >= 0 || w.strike || w.focus >= 0 || (!abandoned(w,now) && !EM_ASM_INT({
         return Module.director.distant($0,$1);
     }, w.o.x, w.o.y)))
     {
@@ -259,20 +293,33 @@ static void hurtinfected(infected &w, int damage, const vec &noise, int shooter 
     if(w.hp && impact)
     {
         const int now = sg->gamemillis;
+        if(w.kind == STALKER && w.held < 0 && !w.strike && now < w.nextDodge && w.hp <= 60)
+        {
+            w.retreatUntil = now+950;
+            w.cooldown = max(w.cooldown,w.retreatUntil);
+        }
         if(w.kind == STALKER && !w.strike && now >= w.nextDodge)
         {
             w.dodgeUntil = now+300;
             w.nextDodge = now+1600;
         }
-        if(w.kind == SCREAMER && w.strike && (headshot || damage >= 30))
+        if(w.kind == CRAWLER && w.held < 0 && !w.strike && now >= w.recover)
+        {
+            w.animate(ANIM_PAIN);
+            w.recover = now+220;
+        }
+        if(w.kind == SCREAMER && w.strike && (headshot || damage >= 30 ||
+           (impact->z >= w.o.z-.3f && impact->z <= w.o.z+.8f)))
         {
             w.strike = w.think = 0;
             w.cooldown = now+1400;
+            solo_event("interrupt",shooter,target,1,w.kind);
             w.animate(ANIM_IDLE);
         }
     }
     if(!w.hp)
     {
+        if(w.held >= 0) releasehold(w.held,sg->gamemillis);
         if(headshot)
         {
             solo_event("headshot", shooter, target, 1, w.kind);
@@ -283,7 +330,7 @@ static void hurtinfected(infected &w, int damage, const vec &noise, int shooter 
         w.animate(ANIM_DEATH);
         w.removeAt = lastmillis + 4000;
     }
-    else if(!w.strike && w.bruteState == infected::HUNT) investigate(w, noise, sg->gamemillis);
+    else if(w.held < 0 && !w.strike && w.bruteState == infected::HUNT) investigate(w, noise, sg->gamemillis);
 }
 
 // The camera ray already ends at the nearest map surface. Only adjust
@@ -344,6 +391,11 @@ bool hitinfected(client &c, shotevent &shot)
     // passing through the central upper part of it can trigger a headshot.
     vec head(hit->o);
     head.z += hit->aboveeye*.55f;
+    if(hit->kind == CRAWLER)
+    {
+        head.x += sinf(hit->yaw*RAD);
+        head.y -= cosf(hit->yaw*RAD);
+    }
     const float t = clamp(vec(head).sub(from).dot(ray)/max(ray.squaredlen(),.0001f), best, 1.f);
     const bool headshot = shot.gun != GUN_KNIFE &&
         vec(ray).mul(t).add(from).dist(head) <= hit->radius*.65f;
@@ -352,8 +404,23 @@ bool hitinfected(client &c, shotevent &shot)
     else if(hit->kind == BRUTE && shot.gun != GUN_KNIFE &&
             ray.x*sinf(hit->yaw*RAD)-ray.y*cosf(hit->yaw*RAD) < 0) amount = amount*3/4;
     if(c.clientnum == 0) solo_event("confirm",0,-1,int(headshot),shot.gun);
+    const bool leg = hit->kind == WALKER && shot.gun != GUN_KNIFE &&
+        impact.z < hit->o.z-hit->eyeheight+1.7f;
     hurtinfected(*hit, amount, c.state.o, c.clientnum,
                  shot.gun == GUN_KNIFE ? NULL : &impact, headshot);
+    if(leg && hit->hp && belowLimit(CRAWLER,sg->gamemillis) && rnd(100)<35)
+    {
+        hit->kind = CRAWLER;
+        hit->hp = min(hit->hp,35);
+        hit->o.z += 1.1f-hit->eyeheight;
+        hit->eyeheight = hit->maxeyeheight = 1.1f;
+        hit->aboveeye = .65f;
+        hit->radius = 1.3f;
+        hit->strike = 0;
+        hit->recover = sg->gamemillis+900;
+        hit->animate(ANIM_JUMP);
+        solo_event("crawl",c.clientnum,-int(hit-&zombie(0))-1,hit->hp,CRAWLER);
+    }
     return true;
 }
 
@@ -372,6 +439,13 @@ static void track(infected &w, int now)
         // Draw pressure toward standing defenders, especially immediately
         // after a down. An abandoned casualty remains a valid target.
         float priority = distance;
+        if(w.kind == APEX && i == w.lastFocus) priority += 16;
+        if(w.kind == STALKER)
+        {
+            if(control[i].slot>=0 || control[i].immune>now) priority += 32;
+            loopvj(clients) if(j!=i && available(clients[j]) && rescueteam(*clients[i],*clients[j]) &&
+                clients[i]->state.o.dist(clients[j]->state.o)<24) { priority += 14; break; }
+        }
         if(clients[i]->life.bleedend)
             priority += i < SLOTS && now-downSince[i] < 7000 ? 24.f : 8.f;
         if(priority >= best || !visible(w.o,eye)) continue;
@@ -381,6 +455,21 @@ static void track(infected &w, int now)
         w.forget = now + 7000;
     }
     w.aim = w.target;
+    if(w.kind==STALKER && w.focus>=0 && w.waypoint<0)
+    {
+        vec offset = vec(w.target).sub(w.o);
+        offset.z = 0;
+        const float gap = offset.magnitude();
+        if(gap>.01f && now<w.retreatUntil)
+            w.aim = vec(w.o).sub(offset.mul(9.f/gap));
+        else if(gap>13)
+        {
+            // Approach from one side, abandoning the flank at blocked corners.
+            const float side = (&w-&zombie(0))%2 ? 1.f : -1.f;
+            vec flank = vec(w.target).add(vec(-offset.y,offset.x,0).mul(side*9.f/gap));
+            if(visible(w.o,flank)) w.aim=flank;
+        }
+    }
     // Follow the graph all the way to each corner. Cutting diagonally to
     // the next nearest node can trap a body against a building or crate.
     if(now < w.forget && (w.waypoint >= 0 || !visible(w.o,w.target)))
@@ -405,6 +494,9 @@ struct pursuit
 
 static pursuit gait(const infected &w)
 {
+    if(w.kind == CRAWLER) return w.focus>=0 && w.o.dist(w.target)<10 ?
+        pursuit{7.5f,ANIM_CROUCH_WALK} : pursuit{3.5f,ANIM_RUN};
+    if(w.kind == APEX && w.rampage > sg->gamemillis) return {10.f,ANIM_RUN};
     if(w.kind != WALKER) return {w.kind == STALKER ? 12.f : 7.f, ANIM_RUN};
     if(w.hp <= WALKER_HP/3) return {10.4f, ANIM_JUMP};
     if(w.hp < WALKER_HP) return {8.32f, ANIM_PAIN};
@@ -559,6 +651,7 @@ static void moveinfected(int now)
 {
     const int elapsed = clamp(now-laststep,0,250);
     laststep = now;
+    updatecontrol(now);
     for(int i = 0; i < SLOTS && i < clients.length(); ++i)
     {
         if(!clients[i]->life.bleedend) downSince[i] = 0;
@@ -573,6 +666,7 @@ static void moveinfected(int now)
         const int i = (first + offset) % POOL;
         infected &w = zombie(i);
         if(!w.hp) continue;
+        if(w.held >= 0 || w.recover > now || pounce(w,i,now,elapsed)) continue;
         if(w.kind == BRUTE)
         {
             if(bruteAction(w,i,now,elapsed)) continue;
@@ -583,45 +677,95 @@ static void moveinfected(int now)
             }
         }
         const bool ranged = w.kind == SCREAMER;
-        const float reach = ranged ? 24 : w.kind == APEX ? 7 : w.kind == BRUTE ? 4 : 3.2f;
+        const float reach = ranged ? 24 : w.kind == APEX ? 9 : w.kind == BRUTE ? 4 : 3.2f;
         if(w.strike)
         {
-            if(now < w.strike) continue;
-            w.strike = 0;
-            w.think = 0;
-            static const int damage[] = {14, 20, 12, 28, 40};
+            if(now < w.strike)
+            {
+                if(w.kind == APEX && w.strike-now <= 600) w.animate(ANIM_ATTACK);
+                continue;
+            }
+            w.strike = w.think = 0;
+            if(ranged)
+            {
+                if(w.spit)
+                {
+                    acidpool &pool = pools[i-WALKER_CAP];
+                    pool.foot = w.target;
+                    pool.foot.z -= 3;
+                    pool.until = now+4200;
+                    w.animate(ANIM_JUMP);
+                }
+                else { rally(w,now); w.animate(ANIM_ATTACK); }
+                w.spit = !w.spit;
+                w.recover = now+800;
+                w.cooldown = now+2600;
+                continue;
+            }
+            if(w.kind == APEX)
+            {
+                rally(w,now);
+                w.lastFocus = w.focus;
+                w.rampage = now+4600;
+            }
+            static const int damage[] = {14,20,0,28,40,10};
             loopvj(clients)
             {
-                if((w.kind != APEX && j != w.focus) || !attackable(clients[j])) continue;
-                if(!inreach(w,*clients[j],reach) || (ranged && w.target.dist(bodypoint(*clients[j])) >= 3)) continue;
-                solo_attacker = -(i+1);
-                solo_attackkind = -(w.kind+1);
-                serverdamage(clients[j], NULL, damage[w.kind], GUN_PISTOL, false);
-                solo_attacker = solo_attackkind = 0;
+                if((w.kind != APEX && j != w.focus) || !attackable(clients[j]) || !inreach(w,*clients[j],reach)) continue;
+                if(w.kind == APEX)
+                {
+                    vec away = vec(clients[j]->state.o).sub(w.o);
+                    away.z = 0;
+                    if(away.squaredlen()>.001f) away.normalize();
+                    away.z = .55f;
+                    if(playerent *d = getclient(j)) d->vel.add(away.mul(2.6f));
+                }
+                infectedhit(i,j,damage[w.kind]);
+                if(w.kind == CRAWLER) restrain(i,j,now);
             }
-            w.cooldown = now + (w.kind == WALKER ? 1050 : 1700);
+            w.cooldown = now+(common(w.kind) ? 1050 : w.kind==APEX ? 1150 : 1700);
+            if(w.held >= 0) continue;
         }
-        if(now >= w.think) track(w, now);
+        if(now >= w.think) track(w,now);
         if(now >= w.forget)
         {
             w.turns = w.movingSince = 0;
             w.animate(ANIM_IDLE);
             continue;
         }
-        if(clients.inrange(w.focus) && attackable(clients[w.focus]) && inreach(w,*clients[w.focus],reach-.35f))
+        if(w.lurkUntil > now)
         {
-            w.turns = w.movingSince = 0;
-            w.target = bodypoint(*clients[w.focus]);
-            vec facing = vec(w.target).sub(w.o);
-            w.yaw = atan2f(facing.y,facing.x)/RAD + 90;
-            if(w.kind != BRUTE && now >= w.cooldown)
+            if(w.focus<0 || w.o.dist(w.target)>12) { w.animate(ANIM_IDLE); continue; }
+            w.lurkUntil = 0;
+        }
+        if(now >= w.retreatUntil && clients.inrange(w.focus) && attackable(clients[w.focus]))
+        {
+            const int cn = w.focus;
+            const bool leap = w.kind==STALKER && now>=w.nextLeap && now>=w.cooldown &&
+                available(clients[cn]) && control[cn].slot<0 && now>=control[cn].immune;
+            if(inreach(w,*clients[cn],leap ? 13.f : reach-.35f))
             {
-                w.strike = now + (w.kind == APEX ? 900 : ranged ? 650 : 400);
-                w.animate(ranged ? ANIM_JUMP : ANIM_ATTACK);
-                solo_event("attempt", -(i+1), w.focus, 1, w.kind);
+                w.turns = w.movingSince = 0;
+                w.target = bodypoint(*clients[cn]);
+                vec facing = vec(w.target).sub(w.o);
+                facing.z = 0;
+                w.yaw = atan2f(facing.y,facing.x)/RAD + 90;
+                if(w.kind != BRUTE && now >= w.cooldown)
+                {
+                    if(leap)
+                    {
+                        w.leaping = true;
+                        w.travel = max(0.f,facing.magnitude()-2.7f);
+                        if(w.travel>0) w.heading = facing.normalize();
+                    }
+                    const bool windup = ranged || leap || w.kind==APEX;
+                    w.strike = now+(w.kind==APEX ? (now<w.rampage ? 1150 : 2000) : ranged ? 1000 : leap ? 900 : 400);
+                    w.animate(windup ? ANIM_CROUCH_IDLE : ANIM_ATTACK);
+                    warning(w,cn,i,now);
+                }
+                else w.animate(ANIM_IDLE);
+                continue;
             }
-            else w.animate(ANIM_IDLE);
-            continue;
         }
         // A normal corner, attack or completed investigation is not a stall.
         // Measure net displacement to catch repeated back-and-forth retries.
@@ -660,7 +804,7 @@ static void moveinfected(int now)
             w.yaw = atan2f(delta.y,delta.x)/RAD + 90;
             const float step = min(left, min(dist, pace.speed*.025f));
             delta.div(dist);
-            if(w.kind == STALKER && now < w.dodgeUntil && !w.turns)
+            if(w.kind == STALKER && now >= w.retreatUntil && now < w.dodgeUntil && !w.turns)
             {
                 vec sidestep(-delta.y,delta.x,0);
                 if(i & 1) sidestep.mul(-1);
@@ -685,4 +829,5 @@ static void moveinfected(int now)
             left -= step;
         }
     }
+    showcontrol(now);
 }

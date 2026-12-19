@@ -359,7 +359,7 @@ namespace solo
         if(aiming)
         {
             vec aim = finishing ? bodypoint(*enemy) : threat ? threat->o : getclient(enemy->clientnum)->o;
-            if(!finishing) aim.z -= .6f;
+            if(!finishing) aim.z -= threat && threat->kind==CRAWLER ? .2f : .6f;
             vec delta = vec(aim).sub(d.o);
             d.yaw = atan2f(delta.y, delta.x)/RAD + 90;
             d.pitch = atan2f(delta.z, sqrtf(delta.sqrxy()))/RAD;
@@ -441,7 +441,7 @@ namespace solo
                 aiming ? "cover" : local.count ? "avoid" : b.waiting ? "wait for squad" : b.regroup ? "regroup" :
                 b.loot >= 0 ? "supply" : defending ? "defend" : exit ? "approach exit" : "route";
             decide(c,b,now,action,local,ammo);
-            if(!board && (aiming || retreat || ((local.count || now < b.flankUntil) && d.move)))
+            if(control[c.clientnum].acid>=0 || (!board && (aiming || retreat || ((local.count || now < b.flankUntil) && d.move))))
             {
                 evade(d,b,local,delta,retreat,now);
                 return;
@@ -895,18 +895,61 @@ namespace solo
     }
 }
 
+float solomovement(playerent *d)
+{
+    const int cn = d->clientnum;
+    return solo_director::enabled() && cn >= 0 && cn < solo::SLOTS && getclient(cn)==d ?
+        solo::control[cn].speed : 1.f;
+}
+
+void renderinfectionzones(void (*ring)(const vec &,float,float))
+{
+    using namespace solo;
+    if(!solo_director::enabled()) return;
+    int now = sg->gamemillis;
+    loopi(PREDATOR_CAP)
+    {
+        const infected &w = zombie(WALKER_CAP+i);
+        const acidpool &pool = pools[i];
+        if(pool.until>now)
+        {
+            vec center(pool.foot);
+            center.z += .08f;
+            glColor4f(.58f,.94f,.08f,.42f);
+            ring(center,0,4);
+            glColor4f(.82f,1,.25f,.8f);
+            ring(center,3.8f,4);
+        }
+        if(!w.hp || !w.strike) continue;
+        if(w.kind == SCREAMER && w.spit)
+        {
+            vec center(w.target);
+            center.z -= 2.92f;
+            glColor4f(.85f,1,.22f,.85f);
+            ring(center,3.8f,4);
+        }
+        if(w.kind == APEX)
+        {
+            vec center(w.o);
+            center.z += .08f-w.eyeheight;
+            glColor4f(1,.21f,.05f,.85f);
+            ring(center,8.6f,9);
+        }
+    }
+}
+
 void renderinfected()
 {
     using namespace solo;
-    static const char *models[] = { NULL, "outbreak/stalker", "outbreak/screamer", "outbreak/brute", "outbreak/apex" };
+    static const char *models[] = { NULL, "outbreak/stalker", "outbreak/screamer", "outbreak/brute", "outbreak/apex", "outbreak/crawler" };
     loopi(POOL)
     {
         infected &w = zombie(i);
         if(!w.hp && (!w.falling() || w.nocorpse)) continue;
         vec foot(w.o); foot.z -= w.eyeheight;
         const char *name = w.kind ? models[w.kind] : outbreak_layout::walker_models[w.variant];
-        const bool oneshot = w.strike || !w.hp || w.bruteState == infected::BRACE || w.bruteState == infected::RECOVER;
-        const int level = solo_render::detail(camera1->o.dist(w.o), w.kind != WALKER,
+        const bool oneshot = w.strike || w.recover>sg->gamemillis || !w.hp || w.bruteState == infected::BRACE || w.bruteState == infected::RECOVER;
+        const int level = solo_render::detail(camera1->o.dist(w.o), !common(w.kind),
                                               w.kind == APEX || oneshot || player1->scoping);
         string path;
         solo_render::infectedModel(path, name, level);

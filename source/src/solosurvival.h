@@ -81,6 +81,18 @@ static void evade(playerent &d, brain &b, const pressure &p, const vec &route, b
             worst = min(worst,gain);
             sum += gain;
         }
+        // Escape the marked impact point, even while facing a different enemy.
+        loopi(PREDATOR_CAP)
+        {
+            const infected &w = zombie(WALKER_CAP+i);
+            const acidpool &pool = pools[i];
+            const bool windup = w.hp && w.strike && ((w.kind==SCREAMER && w.spit) || w.kind==APEX);
+            if(!windup && now>=pool.until) continue;
+            vec away = vec(d.o).sub(windup ? (w.kind==APEX ? w.o : w.target) : pool.foot);
+            float dist = sqrtf(away.sqrxy());
+            if(dist < (windup && w.kind==APEX ? 10 : 6))
+                score += 5.f*step.dot(away)/max(.1f,dist);
+        }
         const bool flank = now < b.flankUntil && p.distance >= 8;
         if(flank) score += 1.65f*step.dot(b.flank);
         score += 2.f*worst + (retreat && !flank ? 3.f : .65f)*sum/max(1,p.count);

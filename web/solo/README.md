@@ -22,10 +22,15 @@ A pale X confirms a hit. A larger orange-red X confirms a headshot. Your firearm
 | Infected | HP | Combat behavior |
 | --- | ---: | --- |
 | Walker | 54 | Speeds up when injured |
-| Stalker | 120 | Can sidestep for 0.3 seconds after a hit, once per 1.6 seconds |
-| Screamer | 160 | A headshot or a hit for at least 30 damage interrupts its windup |
+| Crawler | 35 | Grabs an ankle for 10 damage and halves speed for up to two seconds |
+| Stalker | 120 | Flanks isolated survivors, crouches for 0.9 seconds and pounces in a committed direction |
+| Screamer | 160 | Alternates between rallying nearby infected and spitting acid. A throat hit, headshot or hit for at least 30 damage interrupts the windup |
 | Brute | 350 | Takes 25% less frontal firearm body damage, rounded down |
-| Apex | 1,200 | Highest health of the five |
+| Apex | 1,200 | Calls in nearby infected, knocks survivors back for 40 damage within nine units and speeds up after a slam |
+
+**Breaking free.** Dodge sideways when the Stalker crouches. If pinned, tap **E four times** to escape early. The pin lasts up to four seconds. CPUs struggle automatically. Killing either attacker frees the victim. After release, you have 3.5 seconds of protection from another pin or ankle grab. You can still take damage.
+
+**Watch the ground.** A Walker that survives a firearm hit to the legs has a 35% chance of becoming a Crawler if there is room under the phase cap. It keeps at most 35 HP. A Screamer locks onto your position during its windup. Leave the green pool to avoid a 35% slowdown and six damage per second. Pools last 4.2 seconds. Only the strongest movement restriction applies.
 
 **Brute in regular rounds.** Listen for heavy steps and a roar. From 5–20 units away the Brute lowers a shoulder for 1.15 seconds, then charges in a straight line. Sidestep after it commits. A miss or obstacle leaves it staggered for 2.3 seconds. Up close it raises both fists for a 0.7-second slam. A charge impact or slam knocks back visible survivors within six units and deals 28 damage before armour. Its frontal protection and 350 HP stay the same.
 
@@ -36,7 +41,7 @@ Hold **Tab** for your points, infected kills and revives alongside the alive cou
 | Category | First playtest rules |
 | --- | --- |
 | Survival | 10 per full active minute. Be active at the end of Gather for 50 and Make the Run for 100. Earn another 150 for reaching the latter milestone without dying. Escape without being downed for 100 and with three lives for another 100. |
-| Infected | Walker 5, Stalker 25, Screamer 35, Brute 50, Apex 200. Each other player who damaged a slain predator gets 15 once. Fatal headshots are counted separately with no extra points. |
+| Infected | Walker or Crawler 5, Stalker 25, Screamer 35, Brute 50, Apex 200. Each other player who damaged a slain predator gets 15 once. Fatal headshots are counted separately with no extra points. |
 | Teamwork | 100 per teammate revived, limited to once per rescuer and recipient per minute. Each teammate who escapes earns you 100. A full squad escape earns each member another 300. |
 | PvP | 75 for downing an opponent and 50 for an opponent's death credited to you. Friendly fire and self-damage earn nothing. |
 | Objective | 100 for entering the confirmed defense area once. Earn 5 per full second defending before boarding opens, up to 60 seconds across all visits. |
@@ -119,6 +124,12 @@ Periodic hordes aim for 15–25 Walkers. A seeded surprise can escalate a firefi
 
 The table gives base targets. The Director considers both firearm slots, health, armour, remaining lives, movement, nearby map pickups and recent PvP damage. Ordinary targets can fall by up to three Walkers or rise by up to two. A pickup within 80 units may still require a detour. Sustained gunfire can trigger a horde even during relief. The final defense keeps its own population target.
 
+### Infected tactics in Blackwood
+
+The Director favors Stalkers against isolated runners, Screamers against stationary survivors and Brutes against clustered squads after Gather. It can direct the first approach. Each infected then tracks survivors independently. The Apex has a 20% chance to be eligible at extraction and needs a free Predator slot and a safe spawn site.
+
+Crawlers share the 96 common slots with Walkers. The Director aims for about 5%, 10% and 15% Crawlers across the three phases, favoring hidden sites ahead of moving survivors. The engine caps them at 5, 10 and 14 respectively. Only three Predators can be active in total. Check **Settings → Director logs** for movement restrictions, conversions, interrupts and how many infected responded to calls.
+
 ### Squad decisions and rivalries
 
 You lead Red while standing. CPU squads select a standing leader, assign support to a healthy teammate, choose a rear guard by weapon and let the scout range ahead. Leaders can briefly wait for separated teammates. When someone falls, one CPU can approach to revive and others cover. A dangerous approach can be abandoned. Infected favor nearby standing targets for the first seven seconds after a down. A downed player can still be finished.
@@ -131,7 +142,7 @@ Hold **Tab** to check each squad’s reputation. Squads start each round **Unkno
 
 At one point a squad becomes **Suspicious**, at two **Hostile**, and at four **Ruthless** if it has targeted multiple squads or finished a rival. CPUs weigh that reputation when deciding whether to engage or move away. Command can warn you once per hostile rival squad, with at least 30 seconds between warnings and none in the final minute.
 
-The feed below your squad shows the five newest survivor downs and deaths, special infected kills, squad eliminations, reputation changes and revives on your team. Each line lasts eight seconds and fades over the last two. Weapon icons identify reported player attacks. Walker kills stay out of the feed. Director logs include reputation changes and CPU responses.
+The feed below your squad shows the five newest survivor downs and deaths, special infected kills, squad eliminations, reputation changes and revives on your team. Each line lasts eight seconds and fades over the last two. Weapon icons identify reported player attacks. Walker and Crawler kills stay out of the feed. Director logs include reputation changes and CPU responses.
 
 Rival squads can pass each other. Aggressive and opportunistic squads can initiate fights over shared supplies during Gather and at close encounters during Make the run. Damaging another squad gives it a minute to retaliate. Once the exit is confirmed, even cautious squads may fight nearby when seats are scarce. You can choose when to engage throughout.
 
@@ -154,7 +165,7 @@ When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators 
 - Press **R** to reload. A pistol takes 1.8 seconds, an AD-81 takes 1.95 seconds and an assault rifle takes 2.5 seconds. You cannot fire while reloading or drawing. Switching before the reload finishes cancels it without transferring rounds. Empty firearms stay in their slot.
 - Health packs immediately restore up to 33 health. Helmets add 25 armour and vests add 50. Both bars cap at 100. There is no stored medical inventory.
 - Wounding a Walker speeds up its pursuit. At full health (54 HP) it moves at 5.2 units per second. At 19–53 HP it moves at 8.32, and at 1–18 HP it sprints at 10.4. The change lasts for the rest of that Walker’s life, even if it switches targets. A single knife hit leaves it at 4 HP. Its swipe timing stays the same.
-- Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes charge and slam and the rare Apex can strike multiple survivors nearby. Live special attacks use simplified timing and damage. The separate showcase encounters below demonstrate their longer ability sequences.
+- Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes charge and slam and the rare Apex can strike multiple survivors nearby. The separate showcase encounters below use their own tuning.
 
 ### Lives, revives and squad wipes
 
@@ -238,7 +249,7 @@ Start a normal **Blackwood** solo round with `./play-browser.sh`. In the browser
 
 - `state` includes time in milliseconds, phase, revealed exit or null, team and life records, and a 3 × 3 regional summary. Positions are server foot coordinates. Missing or stale positions are null. Shots and downs cover the previous 15 seconds. Reloads do not count.
 - `world` describes the population used for this evaluation. Its actor list is captured before each decision. The embedded server checks distance, visibility, collision, route and population before committing a spawn.
-- `decisions` records recommendations and reasons by region. Check `accepted` for orders the engine actually executed. The 96 Walker and three Predator caps apply across all regions, including pending allocations. The Apex uses one Predator slot and can appear at most once per round. These are provisional policy limits, not measured browser capacity.
+- `decisions` records recommendations and reasons by region. Check `accepted` for orders the engine actually executed. The 96 combined Walker and Crawler slots and three Predator slots apply across all regions, including pending allocations. The Apex uses one Predator slot and can appear at most once per round. These are provisional policy limits, not measured browser capacity.
 
 Run the generated scenarios from the repository root with Node.js. No package installation is needed.
 

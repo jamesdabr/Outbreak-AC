@@ -90,6 +90,8 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #clock{right:2.4%;top:3%;text-align:right;text-transform:uppercase;color:var(--signal)}
 #action,#bar{left:50%;transform:translateX(-50%);text-align:center;width:90%}
 #action{bottom:17%}
+#controlCue{top:56%;left:50%;transform:translateX(-50%);color:#ffca93;font-weight:bold;
+  white-space:nowrap;text-shadow:0 1px 3px #000,0 0 6px #000;font-size:.92em}
 #radioCaption{bottom:24%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(62%,52ch);
   text-align:center;font-size:.94em;line-height:1.35;background:#080d0cb8;padding:.32em .7em}
 #radioCaption:before{content:"CMD  //  ";color:var(--signal);letter-spacing:.09em}
@@ -257,7 +259,7 @@ dialog button+button{margin-left:2em}
 <div id="hud" hidden>
   <div id="squadPins" aria-hidden="true"></div><div id="squadColumn"><span id="rogueStatus" hidden>ROGUE</span><div id="squad"></div><div id="combatFeed"></div></div>
   <div id="field" hidden><div id="radar"><img id="terrain" src="blackwood.svg" alt=""><i id="heading"></i></div><span id="zone"></span></div>
-  <div id="radioCaption" role="status" hidden></div><div id="clock"></div><div id="fpsMeter" hidden></div><div id="boarding" hidden></div><div id="action"></div>
+  <div id="radioCaption" role="status" hidden></div><div id="clock"></div><div id="fpsMeter" hidden></div><div id="boarding" hidden></div><div id="action"></div><div id="controlCue" hidden></div>
   <div id="hitMarker" hidden></div><div id="aim"></div><div id="exitMarker" hidden></div>
   <div id="vitals">
     <small id="lives" hidden></small>
@@ -367,7 +369,7 @@ function showPosition() {
 }
 function toggleOverlay(e) {
   if(!ready || failed || document.pointerLockElement !== canvas) return;
-  if(Module.stalkerState === 3 && e.code === 'KeyE') {
+  if((Module.stalkerState === 3 || Module.pinned) && e.code === 'KeyE') {
     e.preventDefault();
     e.stopImmediatePropagation();
     if(e.type === 'keydown' && !e.repeat) Module.shakes++;
@@ -446,7 +448,7 @@ function predatorCue(name, stage, volume=1) {
   const roar = name === 'Apex' && stage === 1;
   const step = name==='Brute' && stage===0;
   const impact = (name==='Apex' || name==='Brute') && stage===5 || step;
-  const grunt = name === 'Brute' && stage === 1;
+  const grunt = (name === 'Brute' || name==='Crawler' || name==='Stalker') && stage === 1;
   if(!scream && !roar && !impact && !grunt) return;
   const duration = step ? .21 : scream ? 1.15 : roar ? 1.45 : grunt ? .85 : .48;
   const rate = cueAudio.sampleRate;
@@ -497,6 +499,24 @@ var Module = {
       'Pinned • Tap E to escape  ' + taps + '/4', 'Staggered • Shoot now', 'Stalker defeated • Esc to leave'];
     byId('action').textContent = messages[state];
     byId('clock').textContent = 'Stalker   ' + (3-hits) + ' / 3 HP';
+  },
+  onInfectedCue(kind,target,volume,spit,duration) {
+    const name=['','Stalker','Screamer','','Apex','Crawler'][kind];
+    predatorCue(name,kind===2?2:1,volume);
+    if(target!==0 && kind!==4) return;
+    if(kind===4 && volume<.65) return;
+    this.cueUntil=performance.now()+duration;
+    this.cueText=kind===1?(duration>400?'POUNCE  /  SIDESTEP':'STALKER  /  MOVE'):
+      kind===2?(spit?'ACID  /  MOVE':'SCREAM  /  SHOOT THROAT'):
+      kind===4?'SLAM  /  LEAVE THE RING':'CRAWLER  /  STEP BACK';
+  },
+  onControl(kind,taps,remaining) {
+    this.pinned=kind===1;
+    const el=byId('controlCue');
+    const text=this.pinned?'PINNED  /  TAP E  '+taps+'/4':
+      kind===5?'ANKLE GRAB  /  '+(remaining/1000).toFixed(1)+'s':
+      kind===2?'ACID  /  MOVE OUT':performance.now()<this.cueUntil?this.cueText:'';
+    if(el.textContent!==text) { el.textContent=text; el.hidden=!text; }
   },
   onBrute(cue,volume) {
     predatorCue('Brute',[0,1,5][cue],volume);

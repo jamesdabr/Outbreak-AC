@@ -81,7 +81,7 @@ def assets(pack, overview):
     for file in ['packages/maps/official/ac_desert.cgz', 'config/default_map_settings.cfg']:
         (pack / file).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / file, pack / file)
-    for variant in (*farmhand.VARIANTS, *farmhand.PREDATORS):
+    for variant in (*farmhand.VARIANTS, *farmhand.PREDATORS, 'crawler'):
         farmhand.build(pack / 'packages/models/outbreak' / variant, variant)
     survivor.build(pack / "packages/models")
     routes(pack / 'desert.routes')
@@ -99,7 +99,7 @@ def current(out):
     stamp = min(p.stat().st_mtime_ns for p in outputs)
     inputs = [*sources(), *SRC.rglob('*.h'), *(ROOT / 'source/enet/include').rglob('*.h'),
               SRC / 'Makefile', HERE / 'controls.cfg', HERE / 'checkpoint.py', HERE / 'build.py',
-              HERE / 'farmhand.py', HERE / 'survivor.py', *(HERE / (name + ext) for name in farmhand.PREDATORS for ext in ('.py', '.png')),
+              HERE / 'farmhand.py', HERE / 'crawler.py', HERE / 'survivor.py', *(HERE / (name + ext) for name in farmhand.PREDATORS for ext in ('.py', '.png')),
               *(farmhand.skin_path(name) for name in farmhand.VARIANTS),
               HERE / 'walkers/civic.py', HERE / 'walkers/industrial.py', ROOT / 'web/build/client-config.json',
               ROOT / 'config/default_map_settings.cfg', ROOT / 'bot/waypoints/ac_desert.wpt',

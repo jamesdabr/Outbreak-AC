@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   const caps = Object.freeze({walkers: 96, predators: 3, apexPerRound: 1});
+  const common = kind => kind==='Walker' || kind==='Crawler';
+  const limits = {Stalker:[1,2,2],Screamer:[1,2,2],Brute:[0,1,2],Apex:[0,0,1]};
   const phases = ['Gather', 'Make the run', 'Attempt to exit', 'Results'];
   const lives = ['active', 'downed', 'eliminated', 'extracted', 'waiting'];
   const sectors = ['NW','N','NE','W','Central','E','SW','S','SE'];
@@ -137,6 +139,10 @@
     const actors = new Map(world.actors?.map(a => [a.id,a]));
     const positions = new Map(state.players.map(p => [p.id,p.position]));
     const now = state.timeMs;
+    const phase = phases.indexOf(state.phase);
+    const used = {};
+    for(const a of actors.values()) used[a.kind]=(used[a.kind]||0)+1;
+    let population=walkers, crawlers=used.Crawler||0;
     // Keep the cost of a single server update bounded even during an overrun.
     // Large waves continue across subsequent scans until filled or expired.
     let spawnBudget = 16, redirectBudget = 16;
@@ -157,14 +163,16 @@
       const nearby = world.local[key] || 0;
       const prior = world.responses?.[key];
       const noise = pressure(r);
+      const called = world.calls?.includes(key);
+      if(called && noise.level<3) Object.assign(noise,{level:3,event:'HORDE',goal:19+r.active.length});
       const rising = prior && noise.level > prior.level;
-      if(recoveryUntil[key] > now && !rising) return decision('HOLD','Regional recovery');
+      if(recoveryUntil[key] > now && !rising && !called) return decision('HOLD','Regional recovery');
       const continuing = !atExit && prior && prior.event !== 'HUNT' && prior.until > now && prior.remaining > 0 &&
         nearby < prior.goal && (!rising || noise.goal < prior.goal);
       const build = !pace || pace.goalDelta>=0;
       const periodic = !continuing && hordeDue && build && !atExit && noise.level < 3 && r.active.length >= 2 && nearby < 15;
       const target = r.active.length === 1 && state.players.find(p => p.id === r.active[0]);
-      const isolated = state.phase === 'Make the run' && target &&
+      const isolated = state.phase === 'Make the run' && target && !target.restrained &&
         state.players.every(p => p.id === r.active[0] || p.life !== 'active' ||
           (p.position && distance(p.position, target.position) > 48));
       let {level,event,goal} = noise;
@@ -197,6 +205,7 @@
       const blocked = [];
       function spawn(kind, count) {
         if(!count) return;
+        if(limits[kind] && (used[kind]||0)>=limits[kind][phase]) { blocked.push(kind+' phase limit'); return; }
         const slots = kind === 'Walker' ? free : special;
         const reserve = kind === 'Walker' ? reserved : specialReserve;
         const budget = atExit ? slots : Math.max(0,slots-reserve);
@@ -218,7 +227,26 @@
         }
         if(selected.length < allowed) blocked.push('Insufficient safe sites');
         if(!selected.length) return;
-        commands.push({type:'SPAWN', kind, sites:selected});
+        if(kind==='Walker' && world.live) {
+          population+=selected.length;
+          const quota=Math.round(population*[.05,.10,.15][phase]);
+          const count=Math.min(selected.length,Math.max(0,quota-crawlers));
+          if(count) {
+            // Favor safe sites ahead of moving survivors. The engine checks
+            // visibility, reachability and clearance again before committing.
+            const ranked=selected.map(id=>{
+              const site=sites.find(s=>s.id===id), p=state.players.find(p=>p.id===site.owner);
+              const ahead=p?.moving && p.heading ?
+                (site.x-p.position[0])*p.heading[0]+(site.y-p.position[1])*p.heading[1] : 0;
+              return {id,ahead};
+            }).sort((a,b)=>b.ahead-a.ahead);
+            const crawl=new Set(ranked.slice(0,count).map(s=>s.id));
+            crawlers+=count;
+            commands.push({type:'SPAWN',kind:'Crawler',sites:[...crawl]});
+            if(count<selected.length) commands.push({type:'SPAWN',kind,sites:selected.filter(id=>!crawl.has(id))});
+          } else commands.push({type:'SPAWN',kind,sites:selected});
+        } else commands.push({type:'SPAWN',kind,sites:selected});
+        used[kind]=(used[kind]||0)+selected.length;
         spawnBudget -= selected.length;
         if(kind === 'Walker') free -= selected.length;
         else {
@@ -228,10 +256,33 @@
       }
       const predatorsHere = world.localPredators?.[key] || 0;
       const apex = atExit && !apexUsed && state.rolls.apex <= 20;
+      const group = state.players.filter(p=>r.active.includes(p.id));
+      const clustered = !!r.resources && group.some(p=>group.filter(q=>p.team===q.team &&
+        distance(p.position,q.position)<16).length>=3);
+      const camping = group.some(p=>p.stationaryMs>=15000);
+      const lone = group.find(p=>p.moving && !p.restrained &&
+        state.players.every(q=>p.id===q.id || q.life!=='active' ||
+          (q.position && distance(p.position,q.position)>48)));
+      let tactic=called?'Screamer call':'';
       if(apex) spawn('Apex',1);
+      else if(atExit && predatorsHere && !used.Screamer && !used.Apex && (camping || clustered)) {
+        spawn('Screamer',1);
+        tactic='Displace defenders';
+      }
       else if(atExit && predatorsHere < Math.min(3,r.squads.length)) spawn('Brute',1);
       else if(!atExit && !predatorsHere && (level >= 4 || event === 'OVERRUN')) spawn('Screamer',1);
-      else if(event === 'HUNT') {
+      else if(!predatorsHere && build && phase>0 && clustered) {
+        spawn('Brute',1);
+        tactic='Break formation';
+      } else if(!predatorsHere && build && camping && now>=45000) {
+        spawn('Screamer',1);
+        tactic='Displace stationary survivors';
+      } else if(!predatorsHere && build && lone && !atExit && now>=45000) {
+        spawn('Stalker',1);
+        tactic='Intercept isolated runner';
+        if(commands.length) commands.push({type:'HUNT',initialTarget:lone.id,
+          lastKnownPosition:[...lone.position],expiresMs:now+30000});
+      } else if(event === 'HUNT' && target && !target.restrained) {
         if(!predatorsHere) spawn('Stalker',1);
         if(commands.length) commands.push({type:'HUNT', initialTarget:target.id, lastKnownPosition:[...target.position],
                                           expiresMs:now+30000});
@@ -253,7 +304,7 @@
       redirectBudget -= redirected.length;
       if(redirected.length) commands.push({type:atExit ? 'CONVERGE' : 'INVESTIGATE', walkers:redirected});
       spawn('Walker',need-redirected.length);
-      const added = redirected.length + commands.reduce((n,c) => n+(c.kind === 'Walker' ? c.sites.length : 0),0);
+      const added = redirected.length + commands.reduce((n,c) => n+(common(c.kind) ? c.sites.length : 0),0);
       if(event === 'OVERRUN' && added) surge = false;
       if(atExit) reserved = Math.max(0,reserved-added);
       if(added && (periodic || level >= 3)) hordeDue = false;
@@ -261,6 +312,7 @@
         continuing ? 'Wave in progress' : periodic ? 'Periodic horde' : level ? 'Gunfire' :
         event === 'HUNT' ? 'Isolated survivor' : 'Occupied district');
       const result = decision(commands.length ? event : 'HOLD',reason);
+      if(tactic && commands.length) result.tactic=tactic;
       result.goal = goal;
       if(commands.length) {
         result.response = {level,event,goal,remaining:need,until:continuing ? prior.until : now+18000};
@@ -273,14 +325,16 @@
 
   function observe(publish, newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]) {
     let events, frame, seed, extraction, nextHorde, world, recoveryUntil, responses, apexUsed, overrunUsed, orders, report;
-    let fights, movement, reliefUntil;
-    const kinds = ['Walker','Stalker','Screamer','Brute','Apex'];
+    let fights, movement, reliefUntil, calls, anchors;
+    const kinds = ['Walker','Stalker','Screamer','Brute','Apex','Crawler'];
     return {
       reset() {
         recoveryUntil = {};
         reliefUntil = {};
         fights = new Map();
         movement = new Map();
+        anchors = new Map();
+        calls = [];
         responses = {};
         extraction = null;
         nextHorde = 45000;
@@ -297,6 +351,9 @@
       defend(boarding, remainingMs, paused) {
         if(extraction) Object.assign(extraction,{boarding,remainingMs,paused:!!paused});
       },
+      scream(time,x,y) {
+        calls.push({time,position:[x,y]});
+      },
       activity(time,x,y,down) {
         events.push({time,position:[x,y],down:!!down});
       },
@@ -311,6 +368,7 @@
       begin(time,phase,exit) {
         events = events.filter(e => e.time > time-15000);
         for(const [key,f] of fights) if(f.time<=time-15000) fights.delete(key);
+        calls=calls.filter(c=>time-c.time<=6000);
         frame = {time,phase,exit,players:[],events,seed,supplies:[],fights:[...fights.values()],extraction:extraction && {...extraction}};
         world = {live:true,nextHorde,walkers:0,predators:0,pendingWalkers:0,pendingPredators:0,local:{},localPredators:{},responses:{...responses},
           available:[],sites:[],recoveryUntil:{...recoveryUntil},reliefUntil:{...reliefUntil},apexUsed,overrunUsed,actors:[],retired:[]};
@@ -318,18 +376,22 @@
       supply(x,y,kind) {
         frame.supplies.push({position:[x,y],kind});
       },
-      player(id,team,life,health,helper,position,ammo,armour,livesLeft) {
-        let moving=null;
+      player(id,team,life,health,helper,position,ammo,armour,livesLeft,restrained=false) {
+        let moving=null,heading=null,stationaryMs=0;
         if(life===0 && position) {
+          const anchor=anchors.get(id);
+          if(!anchor || distance(anchor.position,position)>9) anchors.set(id,{time:frame.time,position});
+          else stationaryMs=frame.time-anchor.time;
           const history=movement.get(id) || [];
           while(history.length && frame.time-history[0].time>9000) history.shift();
           if(history.length && frame.time-history[0].time>=6000)
             moving=distance(position,history[0].position)>=20;
+          if(moving) heading=[position[0]-history[0].position[0],position[1]-history[0].position[1]];
           if(!history.length || frame.time-history[history.length-1].time>=1000)
             history.push({time:frame.time,position});
           movement.set(id,history);
-        } else movement.delete(id);
-        frame.players.push({id,team,life:lives[life],health,helper:helper < 0 ? null : helper,position,ammo,armour,lives:livesLeft,moving});
+        } else { movement.delete(id); anchors.delete(id); }
+        frame.players.push({id,team,life:lives[life],health,helper:helper < 0 ? null : helper,position,ammo,armour,lives:livesLeft,moving,heading,stationaryMs,restrained});
       },
       distant(x,y) {
         const living = frame.players.filter(p=>p.life==='active' || p.life==='downed');
@@ -338,7 +400,7 @@
       retired(id,kind) { world.retired.push({id,kind:kinds[kind]}); },
       actor(id, kind, x, y, hp, idle) {
         world.actors.push({id,kind:kinds[kind],x,y,hp,idle});
-        if(kind) world.predators++;
+        if(!common(kinds[kind])) world.predators++;
         else world.walkers++;
       },
       site(id, x, y, owner) {
@@ -350,17 +412,18 @@
         // Charge each Walker to at most one nearby group. A distant pursuit
         // still consumes a global slot until the engine can safely retire it.
         for(const a of world.actors) {
-          if(a.kind === 'Walker' && a.idle) { world.available.push(a.id); continue; }
+          if(common(a.kind) && a.idle) { world.available.push(a.id); continue; }
           let closest = null, best = 96;
           for(const p of active) {
             const d = distance(p.position,[a.x,a.y]);
             if(d < best) { closest=p; best=d; }
           }
-          const counts = a.kind === 'Walker' ? world.local : world.localPredators;
+          const counts = common(a.kind) ? world.local : world.localPredators;
           if(closest) counts[closest.region] = (counts[closest.region] || 0)+1;
         }
         for(const site of world.sites)
           site.region = active.find(p=>p.id===site.owner)?.region;
+        world.calls=calls.map(c=>state.exit && distance(c.position,state.exit)<=80?'Exit':region(c.position));
         const decisions = evaluate(state,world);
         orders = [];
         for(const d of decisions) {
@@ -368,7 +431,7 @@
           for(const c of d.commands) {
             if(c.type === 'SPAWN') for(const id of c.sites) {
               const site = world.sites.find(s => s.id === id && s.region === d.region);
-              orders.push({d,kind:kinds.indexOf(c.kind),id,owner:hunt?.initialTarget ?? site.owner});
+              orders.push({d,kind:kinds.indexOf(c.kind),id,owner:c.kind==='Stalker' && hunt ? hunt.initialTarget : site.owner});
             }
             if(c.walkers) for(const id of c.walkers)
               orders.push({d,kind:-1,id,owner:state.regions[d.region].active.reduce((best,cn) => {
@@ -386,13 +449,15 @@
         const {d,kind,id,owner} = orders[i];
         // The server may reject individual sites after planning. Carry only
         // the unfilled part of a committed wave and never extend its lifetime.
-        d.acceptedWalkers = (d.acceptedWalkers || 0) + Number(kind <= 0);
+        if(world.calls.includes(d.region)) calls=calls.filter(c=>
+          (report.state.exit && distance(c.position,report.state.exit)<=80?'Exit':region(c.position))!==d.region);
+        d.acceptedWalkers = (d.acceptedWalkers || 0) + Number(kind <= 0 || kind===5);
         const wave = {...d.response,remaining:d.response.remaining-d.acceptedWalkers};
         responses[d.region] = wave;
         recoveryUntil[d.region] = frame.time + (wave.remaining ? 3000 : d.recoveryMs);
         if(kind === 4) apexUsed = true;
-        if(kind <= 0 && d.event === 'OVERRUN') overrunUsed = true;
-        if(kind <= 0 && d.startsHorde) {
+        if((kind <= 0 || kind===5) && d.event === 'OVERRUN') overrunUsed = true;
+        if((kind <= 0 || kind===5) && d.startsHorde) {
           nextHorde = frame.time + 75000;
           reliefUntil[d.region] = frame.time + 32000;
         }

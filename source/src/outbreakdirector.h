@@ -6,6 +6,7 @@ namespace solo
 {
     void hearshot(const client &shooter);
     void resetinfected();
+    bool protectedFromGrab(int cn);
     void directinfected();
     bool hitinfected(client &c, shotevent &shot);
 }
@@ -206,8 +207,8 @@ namespace solo_director
                 rounds += j == kit.active ? c.state.mag[slot.type]+c.state.ammo[slot.type] : slot.mag+slot.reserve;
             }
             EM_ASM({
-                Module.director.player($0,$1,$2,$3,$4,$5 ? [$6,$7,$8] : null,$9,$10,$11);
-            }, i, soloFaction(c), life, c.state.health, c.life.helper, int(fresh), c.state.o.x, c.state.o.y, c.state.o.z, rounds, c.state.armour, c.life.lives);
+                Module.director.player($0,$1,$2,$3,$4,$5 ? [$6,$7,$8] : null,$9,$10,$11,!!$12);
+            }, i, soloFaction(c), life, c.state.health, c.life.helper, int(fresh), c.state.o.x, c.state.o.y, c.state.o.z, rounds, c.state.armour, c.life.lives, int(solo::protectedFromGrab(i)));
         }
         solo::directinfected();
     }

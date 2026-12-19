@@ -1110,7 +1110,8 @@ static void predatoreffects()
 {
     typedef predator_actor P;
     P &p = predator();
-    if(!p.pool && !p.wave && p.stage != P::WINDUP && p.stage != P::SPIT && p.stage != P::SCREAM && p.stage != P::SLAM) return;
+    const bool live = !ob_browser_map::walkthrough;
+    if(!live && !p.pool && !p.wave && p.stage != P::WINDUP && p.stage != P::SPIT && p.stage != P::SCREAM && p.stage != P::SLAM) return;
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
@@ -1126,6 +1127,11 @@ static void predatoreffects()
         }
         glEnd();
     };
+    if(live)
+    {
+        extern void renderinfectionzones(void (*)(const vec &,float,float));
+        renderinfectionzones(ring);
+    }
     vec base(p.o);
     base.z += .08f-p.eyeheight;
     if(p.pool)
@@ -1323,7 +1329,7 @@ void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
     glDisable(GL_FOG);
     glDisable(GL_TEXTURE_2D);
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(ob_browser_map::predator_fight()) predatoreffects();
+    if(ob_browser_map::predator_fight() || (ob_browser_map::checkpoint && !ob_browser_map::walkthrough)) predatoreffects();
 #endif
 
     if(editmode)

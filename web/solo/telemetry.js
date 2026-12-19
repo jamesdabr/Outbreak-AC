@@ -2,7 +2,7 @@
 // Combat callbacks are synchronous with the embedded server, before its next snapshot.
 const BlackwoodTelemetry = (() => {
   'use strict';
-  const species = ['Walker','Stalker','Screamer','Brute','Apex'];
+  const species = ['Walker','Stalker','Screamer','Brute','Apex','Crawler'];
   const weapons = ['knife','pistol','carbine','shotgun','SMG','sniper','rifle','grenade','akimbo'];
   const teams = ['Red','Blue','Green','Gold'];
   const strategies = ['aggressive','cautious','opportunistic','objective'];
@@ -16,6 +16,7 @@ const BlackwoodTelemetry = (() => {
   function create() {
     const hunters = new Map();
     const players = new Map(), waves = [], slots = new Map(), regions = new Map();
+    const control={converted:0,grabs:0,pins:0,grabMs:0,pinMs:0,acid:0,interrupts:0,calls:0,rallied:0};
     const counts = species.map(()=>({spawn:0,attempt:0,hit:0,damage:0,down:0,killed:0,stall:0,longest:0}));
     const totals = {pvp:0,friendly:0,self:0,infected:0,downs:0,deaths:0,finishes:0,revives:0,returns:0};
     const squad = [], periods = new Map(), objectives = [];
@@ -51,7 +52,7 @@ const BlackwoodTelemetry = (() => {
         const points={
           Survival:10*Math.floor(p.activeMs/60000)+p.milestones+
             (escaped && !p.downs?100:0)+(escaped && p.lives===3?100:0),
-          Infected:p.kills.reduce((sum,n,i)=>sum+n*[5,25,35,50,200][i],0)+15*p.assists,
+          Infected:p.kills.reduce((sum,n,i)=>sum+n*[5,25,35,50,200,5][i],0)+15*p.assists,
           Teamwork:100*(p.rescues+rescued)+(escaped && rescued===3?300:0),
           PvP:75*p.enemyDowns+50*p.enemyKills,
           Objective:(p.visits?100:0)+5*Math.min(60,Math.floor(defense/1000)),
@@ -164,6 +165,17 @@ const BlackwoodTelemetry = (() => {
     function event(time,kind,actor,target,value,detail) {
       latest=Math.max(latest,time);
       if(kind==='confirm') return;
+      if(kind==='crawl') { control.converted++; return; }
+      if(kind==='rally') { control.calls++; control.rallied+=value; return; }
+      if(kind==='interrupt') { control.interrupts++; return; }
+      if(kind==='restrained' || kind==='released' || kind==='acid') {
+        if(kind==='acid') control.acid++;
+        else if(kind==='restrained') control[detail===1?'pins':'grabs']++;
+        else control[detail===1?'pinMs':'grabMs']+=value;
+        record(player(target),time,kind==='acid'?'Entered acid':species[detail]+
+          (kind==='released'?' released after '+seconds(value):' restraint'));
+        return;
+      }
       if(kind==='rogue' || kind==='betrayal') {
         const p=player(actor);
         if(kind==='rogue') { p.team=4+actor; p.lives=Math.min(p.lives,1); }
@@ -228,7 +240,7 @@ const BlackwoodTelemetry = (() => {
         const p=player(actor);
         if(kind==='zombieHit') {
           p.hunted+=value; contact(p,time,species[detail]);
-          if(detail>0) {
+          if(detail>0 && detail<5) {
             if(!hunters.has(target)) hunters.set(target,new Set());
             hunters.get(target).add(actor);
           }
@@ -236,7 +248,7 @@ const BlackwoodTelemetry = (() => {
         else {
           counts[detail].killed++;
           p.kills[detail]++;
-          if(detail>0) for(const helper of hunters.get(target)||[]) {
+          if(detail>0 && detail<5) for(const helper of hunters.get(target)||[]) {
             if(helper!==actor) player(helper).assists++;
           }
           hunters.delete(target);
@@ -379,7 +391,7 @@ const BlackwoodTelemetry = (() => {
         if(a.kind==='Redirect') redirects++;
         else {
           counts[species.indexOf(a.kind)].spawn++;
-          if(a.kind==='Walker') period.spawn++;
+          if(a.kind==='Walker' || a.kind==='Crawler') period.spawn++;
         }
         // A spawn id identifies a map node. Attribution follows the engine slot
         // until its next accepted assignment, removal or death.
@@ -417,7 +429,11 @@ const BlackwoodTelemetry = (() => {
         '', 'SQUADS AND EXTRACTION', ...squad.filter(Boolean),...objectives,
         ...(beats.size ? ['', 'DIRECTOR PACING · regional decisions',...[...beats].map(([k,n])=>k+' '+n)] : []),
         ...(stances.length ? ['', 'RECENT SQUAD STANCES · sightings, not confirmed hits',...stances] : []),
-        '', 'INFECTED · hits count victims, so one Apex attack can hit several',
+        '', 'INFECTED · hits count victims, so slams can hit several',
+        'Movement · '+count(control.grabs,'ankle grab')+' ('+seconds(control.grabMs)+' completed) | '+
+          count(control.pins,'pin')+' ('+seconds(control.pinMs)+' completed) | '+count(control.acid,'acid entry','acid entries'),
+        'Abilities · '+count(control.converted,'Walker conversion')+' | '+count(control.interrupts,'Screamer interrupt')+' | '+
+          count(control.calls,'call')+' redirected '+control.rallied+' common infected',
         ...counts.map((c,i)=>species[i]+' · '+c.spawn+' spawned, '+c.killed+' killed, '+count(c.attempt,'attempt')+', '+count(c.hit,'hit')+', '+c.damage+' HP dealt, '+count(c.down,'down')+', '+count(c.stall,'stall')+' (longest '+seconds(c.longest)+')'),
         '', 'SURVIVORS · encounters reset after 15s without damage per PvP pair or against any infected'
       ];

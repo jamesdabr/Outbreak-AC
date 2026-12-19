@@ -275,7 +275,7 @@ const Field = (() => {
       const p=d.pace;
       const pace=p ? p.beat+' ('+p.reason+') '+p.armed+'/'+p.total+' armed, '+p.lowAmmo+' low ammo, '+
         p.moving+' moving, '+p.caches+' pickups, '+p.pvp+' PvP damage, target bias '+p.goalDelta+' · ' : '';
-      return context+pace+(d.goal ? 'target '+d.goal+' ' : '')+d.event+' ('+d.reason+')'+(plan?' planned '+plan+' accepted '+(counts.join(', ')||'none'):'');
+      return context+pace+(d.tactic?d.tactic+' · ':'')+(d.goal ? 'target '+d.goal+' ' : '')+d.event+' ('+d.reason+')'+(plan?' planned '+plan+' accepted '+(counts.join(', ')||'none'):'');
     });
     append(state.timeMs+'ms '+state.phase+' | '+world.walkers+' walkers, '+world.predators+' predators | '+details.concat(lines).join(' | '));
     if(state.phase==='Results') {
