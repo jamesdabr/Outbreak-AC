@@ -12,7 +12,12 @@ namespace outbreak_round
     const int PHASE_MS = 5 * 60 * 1000;
 #endif
     const int DURATION_MS = 3 * PHASE_MS;
-    const int REVIVE_MS = 5000, REVIVE_HEALTH = 40;
+#ifdef OUTBREAK_BROWSER_SOLO
+    const int REVIVE_MS = 3000;
+#else
+    const int REVIVE_MS = 5000;
+#endif
+    const int REVIVE_HEALTH = 40;
     const float REVIVE_RANGE = 6.0f;
     inline int bleedtime(int stage) { return stage == GATHER ? 60000 : stage == RUN ? 30000 : 15000; }
     inline int elapsed(int millis) { return millis < 0 ? 0 : millis > DURATION_MS ? DURATION_MS : millis; }

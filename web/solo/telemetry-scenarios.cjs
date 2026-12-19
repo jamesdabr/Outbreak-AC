@@ -1,13 +1,14 @@
 // node web/solo/telemetry-scenarios.cjs
 const assert = require('node:assert/strict');
 const {create} = require('./telemetry.js');
+const {caps} = require('./director.js');
 const t=create();
 const report=(timeMs,accepted=[],retired=[])=>t.report({
   state:{timeMs,phase:'Gather',regions:{NW:{shots15s:72}},
     players:[0,1,4].map(id=>({id,team:id%4,life:'active',health:100,region:'NW'}))},
-  world:{walkers:96,predators:3,retired},
+  world:{walkers:caps.walkers,predators:3,retired},
   decisions:[{region:'NW',response:{until:18000}}],
-  accepted,caps:{walkers:96}
+  accepted,caps
 });
 
 t.loadout(0,0,3,5,1,19,40,2);
@@ -23,9 +24,9 @@ report(2000,[],[{id:2,kind:'Walker'}]);
 // Reused slots cannot inflate an earlier horde's hits.
 t.event(2200,'damage',-1,0,14,-1);
 t.event(2350,'damage',-3,1,14,-1);
-t.event(2400,'attempt',-99,1,1,4);
-t.event(3300,'damage',-99,1,40,-5);
-t.event(3300,'damage',-99,0,40,-5);
+t.event(2400,'attempt',-caps.walkers-3,1,1,4);
+t.event(3300,'damage',-caps.walkers-3,1,40,-5);
+t.event(3300,'damage',-caps.walkers-3,0,40,-5);
 t.event(3350,'damage',0,1,25,1);
 t.event(3400,'damage',1,0,28,6);
 t.event(3410,'damage',4,0,4,7);
@@ -100,7 +101,7 @@ squads.event(5700,'rescue',4,0,1,0);
 squads.event(5750,'hub',4,0,2,0);
 squads.event(5800,'stance',0,1,4,12);
 squads.report({state:{timeMs:6000,phase:'Gather',regions:{},players:[]},
-  decisions:[{pace:{beat:'Build'}}],world:{walkers:0,predators:0},caps:{walkers:96},accepted:[]});
+  decisions:[{pace:{beat:'Build'}}],world:{walkers:0,predators:0},caps,accepted:[]});
 const result2=squads.summary();
 assert.match(result2.cpu,/Roles support, lead · last leader CPU 04 · over 42 units 1\/2 follower samples · max gap 70/);
 assert.match(result2.cpu,/Rescue assignments 1 · interrupted 1 · cover 0/);
@@ -112,13 +113,13 @@ assert.match(result2.text,/Gather · Build 1/);
   const game=create();
   const snapshot=(timeMs,life='active')=>game.report({
     state:{timeMs,phase:life==='extracted'?'Results':'Gather',regions:{},players:[{id:0,team:0,life,lives:3}]},
-    world:{walkers:0,predators:0},caps:{walkers:96},accepted:[],decisions:[]
+    world:{walkers:0,predators:0},caps,accepted:[],decisions:[]
   });
   snapshot(0);
   for(let i=1;i<=45;i++) game.event(i*1000,'zombieKill',0,-i,10,0);
-  game.event(50000,'zombieKill',0,-97,10,1);
-  game.event(60000,'headshot',0,-98,1,3);
-  game.event(60000,'zombieKill',0,-98,10,3);
+  game.event(50000,'zombieKill',0,-caps.walkers-1,10,1);
+  game.event(60000,'headshot',0,-caps.walkers-2,1,3);
+  game.event(60000,'zombieKill',0,-caps.walkers-2,10,3);
   game.event(605000,'presence',0,0,1,60000);
   game.event(620000,'presence',0,0,0,45000);
   game.event(650000,'presence',0,0,1,45000);
@@ -138,14 +139,14 @@ assert.match(result2.text,/Gather · Build 1/);
   const snapshot=(timeMs,escaped=[])=>game.report({
     state:{timeMs,phase:'Gather',regions:{},players:[0,1,4,8,12].map(id=>({
       id,team:id%4,life:escaped.includes(id)?'extracted':'active',lives:3}))},
-    world:{walkers:0,predators:0},caps:{walkers:96},accepted:[],decisions:[]
+    world:{walkers:0,predators:0},caps,accepted:[],decisions:[]
   });
   snapshot(0);
   const me=()=>game.scores().rows.find(r=>r.id===0);
-  game.event(1,'zombieHit',0,-97,5,1);
-  game.event(2,'zombieHit',0,-97,5,1);
-  game.event(3,'zombieKill',4,-97,5,1);
-  game.event(4,'zombieKill',4,-97,5,1);
+  game.event(1,'zombieHit',0,-caps.walkers-1,5,1);
+  game.event(2,'zombieHit',0,-caps.walkers-1,5,1);
+  game.event(3,'zombieKill',4,-caps.walkers-1,5,1);
+  game.event(4,'zombieKill',4,-caps.walkers-1,5,1);
   assert.equal(me().points.Infected,15);
   for(const time of [100,200]) {
     game.event(time,'down',-1,4,3,-1);
@@ -171,10 +172,10 @@ assert.match(result2.text,/Gather · Build 1/);
 // A high-scoring player who missed extraction cannot take MVP. Ties share it.
 {
   const game=create();
-  for(let i=0;i<8;i++) game.event(i,'zombieKill',0,-97,10,4);
+  for(let i=0;i<8;i++) game.event(i,'zombieKill',0,-caps.walkers-1,10,4);
   game.report({state:{timeMs:900000,phase:'Results',regions:{},players:[0,1,2].map(id=>({
     id,team:id,life:id?'extracted':'eliminated',lives:1}))},
-    world:{walkers:0,predators:0},caps:{walkers:96},accepted:[],decisions:[]});
+    world:{walkers:0,predators:0},caps,accepted:[],decisions:[]});
   const result=game.scores();
   assert.equal(result.rows[0].id,0);
   assert.equal(result.mvp,'CPU 01 / CPU 02');
@@ -185,7 +186,7 @@ assert.match(result2.text,/Gather · Build 1/);
   const report=(timeMs,escaped)=>game.report({
     state:{timeMs,phase:'Gather',regions:{},players:[0,4,8].map(id=>({
       id,team:escaped && !id?4:0,life:escaped?'extracted':'active',lives:escaped?1:3}))},
-    world:{walkers:0,predators:0},caps:{walkers:96},accepted:[],decisions:[]
+    world:{walkers:0,predators:0},caps,accepted:[],decisions:[]
   });
   report(0,false);
   game.event(100,'down',0,4,3,6);
@@ -206,7 +207,7 @@ assert.match(result2.text,/Gather · Build 1/);
   const game=create();
   game.report({state:{timeMs:290000,phase:'Gather',regions:{},
     players:[0,1,4,8,12].map(id=>({id,team:id%4,life:'active',lives:3}))},
-    world:{walkers:0,predators:0},caps:{walkers:96},accepted:[],decisions:[]});
+    world:{walkers:0,predators:0},caps,accepted:[],decisions:[]});
   game.event(292000,'down',0,12,3,5);
   game.event(298000,'revive',4,12,40,3);
   game.event(301000,'down',0,12,3,5);

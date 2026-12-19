@@ -1,5 +1,5 @@
 // Included in namespace solo after the Blackwood navigation helpers.
-enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, CRAWLER, WALKER_HP = 54, WALKER_CAP = 96, PREDATOR_CAP = 3, POOL = WALKER_CAP+PREDATOR_CAP };
+enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, CRAWLER, WALKER_HP = 54, WALKER_CAP = 384, PREDATOR_CAP = 3, POOL = WALKER_CAP+PREDATOR_CAP };
 struct infected : farmhand_actor
 {
     int retreatUntil = 0, lurkUntil = 0;
@@ -60,7 +60,7 @@ static bool belowLimit(int kind, int now)
 {
     if(kind == WALKER) return true;
     const int phase = clamp(int(outbreak_round::phase(now)),0,2);
-    const int limits[][3] = {{96,96,96},{1,2,2},{1,2,2},{0,1,2},{0,0,1},{5,10,14}};
+    const int limits[][3] = {{WALKER_CAP,WALKER_CAP,WALKER_CAP},{1,2,2},{1,2,2},{0,1,2},{0,0,1},{5,10,14}};
     int count = 0;
     loopi(POOL) if(zombie(i).hp && zombie(i).kind == kind) ++count;
     return count < limits[kind][phase];

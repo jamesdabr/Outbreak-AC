@@ -1,6 +1,6 @@
 // node web/solo/finale-scenarios.cjs
 const assert=require('node:assert/strict');
-const {observe}=require('./director.js');
+const {observe,caps}=require('./director.js');
 const telemetry=require('./telemetry.js').create();
 let frame;
 const d=observe(r=>frame=r,()=>1);
@@ -66,7 +66,7 @@ telemetry.report(frame);
 const squad=roster(3);
 squad.forEach(p=>p.team=0);
 squad[2].life=1;
-decision=scan(620000,squad,{remaining:40000,actors:[[96,3]]});
+decision=scan(620000,squad,{remaining:40000,actors:[[caps.walkers,3]]});
 assert.equal(frame.state.match.mode,'Squad');
 assert(d.intercepting());
 assert.equal(decision.goal,31);
@@ -97,6 +97,6 @@ for(const phrase of ['Contested · Approach','Squad · Pressure','Solo · Last p
 d.reset();
 scan(600000,last,{blocked:true,commit:true});
 assert.equal(frame.accepted.length,0);
-scan(605000,last,{actors:[[96,3],[97,2],[98,1]],commit:true});
+scan(605000,last,{actors:[[caps.walkers,3],[caps.walkers+1,2],[caps.walkers+2,1]],commit:true});
 assert(frame.accepted.every(a=>['Walker','Crawler'].includes(a.kind)));
 console.log('PASS squad losses, rearming, three extraction scenarios, locked seats, caps and logs');

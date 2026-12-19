@@ -9,7 +9,7 @@ The first launch needs internet access and can take several minutes. The script 
 3. Hold **Tab** to see squad alive | total alive (initially **4 | 16**). Downed players still count. Players waiting to redeploy rejoin the count when they return. You play on Red with three CPU teammates against twelve CPU opponents.
 4. Press **Esc** to release the mouse. **Back to menu** discards the match. Press **Ctrl+C** in Terminal to stop the launcher.
 
-Move with **WASD**, aim with the mouse, fire with left click, reload with **R** and jump with **Space**. Tap **C** to crouch and tap it again to stand. Releasing the mouse with **Esc** clears crouch. Hold **F** near a downed teammate for five seconds to revive them.
+Move with **WASD**, aim with the mouse, fire with left click, reload with **R** and jump with **Space**. Tap **C** to crouch and tap it again to stand. Releasing the mouse with **Esc** clears crouch. Hold **F** near a downed teammate for three seconds to revive them.
 
 Each phase lasts five minutes. During Gather, scavenge and keep a squadmate standing. During Make the run, hold **M** to scout the remaining options. In the final five minutes, reach the confirmed exit and defend it to open boarding.
 
@@ -144,7 +144,7 @@ The Director counts everyone still in contention, including downed players and t
 
 The Director favors Stalkers against isolated runners, Screamers against stationary survivors and Brutes against clustered squads after Gather. It can direct the first approach. Each infected then tracks survivors independently. The Apex has a 20% chance to be eligible at extraction and needs a free Predator slot and a safe spawn site.
 
-Crawlers share the 96 common slots with Walkers. The Director aims for about 5%, 10% and 15% Crawlers across the three phases, favoring hidden sites ahead of moving survivors. The engine caps them at 5, 10 and 14 respectively. Only three Predators can be active in total. Check **Settings → Director logs** for movement restrictions, conversions, interrupts and how many infected responded to calls.
+Crawlers share the 384 common slots with Walkers. The Director aims for about 5%, 10% and 15% Crawlers across the three phases, favoring hidden sites ahead of moving survivors. The engine caps them at 5, 10 and 14 respectively. Only three Predators can be active in total. Check **Settings → Director logs** for movement restrictions, conversions, interrupts and how many infected responded to calls.
 
 ### Squad decisions and rivalries
 
@@ -205,7 +205,7 @@ When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators 
 ### Lives, revives and squad wipes
 
 - Each survivor has **three total lives**, including the current one. Lethal damage leaves you downed with 50 HP. Opponents and infected can finish you. The bleed-out timer starts at 60, 30 or 15 seconds depending on the phase.
-- Hold **F** beside a downed teammate for five seconds to revive them with 40 HP. A successful revive costs no life. You cannot revive opponents.
+- Hold **F** beside a downed teammate for three seconds to revive them with 40 HP. A successful revive costs no life. You cannot revive opponents.
 - A finish or bleed-out costs one life. If a teammate remains standing and you have lives left, you can return after 30 seconds with 100 HP, no armour and only a knife. The return must happen before the final five minutes. With 05:30 or less left on the clock, there is no time for another return.
 - When nobody on a squad is standing, all its downed and waiting players are permanently out. If every squad is wiped, the round ends immediately. The last standing player still has to extract to win.
 
@@ -284,7 +284,7 @@ Start a normal **Blackwood** solo round with `./play-browser.sh`. In the browser
 
 - `state` includes time in milliseconds, phase, revealed exit or null, team and life records, and a 3 × 3 regional summary. Positions are server foot coordinates. Missing or stale positions are null. Shots and downs cover the previous 15 seconds. Reloads do not count.
 - `world` describes the population used for this evaluation. Its actor list is captured before each decision. The embedded server checks distance, visibility, collision, route and population before committing a spawn.
-- `decisions` records recommendations and reasons by region. Check `accepted` for orders the engine actually executed. The 96 combined Walker and Crawler slots and three Predator slots apply across all regions, including pending allocations. The Apex uses one Predator slot and can appear at most once per round. These are provisional policy limits, not measured browser capacity.
+- `decisions` records recommendations and reasons by region. Check `accepted` for orders the engine actually executed. The 384 combined Walker and Crawler slots and three Predator slots apply across all regions, including pending allocations. The Apex uses one Predator slot and can appear at most once per round. These are provisional policy limits, not measured browser capacity.
 
 Run the generated scenarios from the repository root with Node.js. No package installation is needed.
 

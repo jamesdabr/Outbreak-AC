@@ -1,7 +1,7 @@
 // Blackwood solo policy. The embedded server validates and commits each order.
 (function () {
   'use strict';
-  const caps = Object.freeze({walkers: 96, predators: 3, apexPerRound: 1});
+  const caps = Object.freeze({walkers: 384, predators: 3, apexPerRound: 1});
   const common = kind => kind==='Walker' || kind==='Crawler';
   const limits = {Stalker:[1,2,2],Screamer:[1,2,2],Brute:[0,1,2],Apex:[0,0,1]};
   const phases = ['Gather', 'Make the run', 'Attempt to exit', 'Results'];

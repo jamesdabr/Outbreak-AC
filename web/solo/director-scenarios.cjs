@@ -83,7 +83,7 @@ check('Predators pending',late,{pendingPredators:3},['EXIT HORDE',4,16,0]);
 check('Both rolls eligible',{...late,seed:1972,shots:31},{},['EXIT HORDE',4,15,1]);
 check('Results',{time:900000},{},hold);
 
-assert.deepEqual(caps,{walkers:96,predators:3,apexPerRound:1});
+assert.deepEqual(caps,{walkers:384,predators:3,apexPerRound:1});
 assert.equal(generate({time:299999}).exit,null);
 assert.equal(generate({time:300000}).exit,null);
 assert.equal(generate({time:599999}).exit,null);
