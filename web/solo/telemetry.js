@@ -108,7 +108,7 @@ const BlackwoodTelemetry = (() => {
     const attitudes=['pass','retaliate','supplies','encounter','seats','threat','avoid'];
     const withdrawals=new Set(['flank','escape crowd','escape close','break noise','withdraw']);
     function bot(id) {
-      if(!bots.has(id)) bots.set(id,{shots:0,elapsed:new Map(),last:null,downs:[],changes:[],
+      if(!bots.has(id)) bots.set(id,{shots:0,aims:new Map(),elapsed:new Map(),last:null,downs:[],changes:[],
         formation:{samples:0,far:0,max:0,roles:new Set()}, rescue:[0,0,0],
         rescues:0,retreats:0,clear:0,caught:0,retreating:false,quietSince:null});
       return bots.get(id);
@@ -147,12 +147,15 @@ const BlackwoodTelemetry = (() => {
       const lines=['CPU DECISIONS · elapsed time',
         'Near counts visible infected within 25 units. Chasing counts those targeting this CPU. Closest checks 32 units.',
         'A retreat clears after 3 seconds without a pursuer or infected closer than 15 units. A down before that counts as caught.',
+        'Aimed attempts are firearm decisions before accuracy, cover and interception. Return fire follows direct damage within four seconds.',
         'Ammo includes reserve for the selected gun. Leader is distance to the standing leader. Shots exclude melee and grenades.'];
       for(const [id,b] of [...bots].sort(([a],[b])=>a-b)) {
         const times=new Map(b.elapsed);
         if(b.last) times.set(b.last.action,(times.get(b.last.action)||0)+Math.max(0,latest-b.last.at));
         const f=b.formation;
         lines.push('',name(id)+' · '+count(b.shots,'shot')+' · '+count(b.rescues,'revive attempt'),
+          ...[...b.aims].map(([target,a])=>'Aimed at '+name(target)+' · '+count(a.attempts,'attempt')+
+            ' · '+a.returns+' returning fire · mean range '+Math.round(a.range/a.attempts)),
           ...(f.roles.size ? ['Roles '+[...f.roles].join(', ')+' · last leader '+name(f.leader)+
             (f.samples ? ' · over 42 units '+f.far+'/'+f.samples+' follower samples · max gap '+f.max : ''),
             'Rescue assignments '+b.rescue[0]+' · interrupted '+b.rescue[1]+' · cover '+b.rescue[2]] : []),
@@ -213,6 +216,15 @@ const BlackwoodTelemetry = (() => {
       if(kind==='stance') {
         if(stances.length===24) stances.shift();
         stances.push(clock(time)+' '+teams[actor]+' sees '+teams[target]+' · '+attitudes[value]+' at '+detail+' units');
+        return;
+      }
+      if(kind==='cpuAim') {
+        const aims=bot(actor).aims;
+        const a=aims.get(target) || {attempts:0,returns:0,range:0};
+        a.attempts++;
+        a.returns+=detail;
+        a.range+=value;
+        aims.set(target,a);
         return;
       }
       if(kind==='cpuShot') { bot(actor).shots++; return; }

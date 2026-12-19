@@ -4,6 +4,7 @@
 // Only the embedded Blackwood server owns the infected pool.
 namespace solo
 {
+    void underfire(int victim, int attacker);
     void hearshot(const client &shooter);
     void resetinfected();
     bool protectedFromGrab(int cn);
@@ -36,6 +37,8 @@ namespace solo_director
     static void opponentHit(const client &target, const client &actor, int damage)
     {
         if(damage <= 0 || !team_isactive(target.team) || !team_isactive(actor.team)) return;
+        if(&target != &actor && !rescueteam(target,actor) && !target.life.locked())
+            solo::underfire(target.clientnum,actor.clientnum);
         int victim = team_base(target.team), attacker = team_base(actor.team);
         if(victim == attacker || solorogue(target.clientnum) || solorogue(actor.clientnum)) return;
         recordAggression(attacker,victim,false);

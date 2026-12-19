@@ -2,7 +2,7 @@
 // Keep the bot's route intact while choosing a short, walkable step in aim space.
 struct pressure
 {
-    int ids[POOL], count = 0, chasing = 0, closest = -1;
+    int ids[POOL], count = 0, chasing = 0, closest = -1, attacking = -1;
     float distance = 33;
 
     void observe(const playerent &d, int cn)
@@ -14,6 +14,9 @@ struct pressure
             float range = d.o.dist(w.o);
             if(range > 32 || !visible(d.o,w.o)) continue;
             if(range < distance) { distance = range; closest = i; }
+            if(w.focus == cn && (w.strike || w.leaping || w.bruteState == infected::BRACE ||
+               w.bruteState == infected::RUSH) && (attacking < 0 || range < d.o.dist(zombie(attacking).o)))
+                attacking = i;
             if(range > 25) continue;
             ids[count++] = i;
             if(w.focus == cn) ++chasing;
@@ -56,7 +59,7 @@ static void chooseflank(const playerent &d, brain &b, const pressure &p, const v
     b.flankUntil = now+1600;
 }
 
-static void evade(playerent &d, brain &b, const pressure &p, const vec &route, bool retreat, int now)
+static void evade(playerent &d, brain &b, const pressure &p, const vec &route, bool retreat, int now, const playerent *shooter = NULL)
 {
     const float yaw = (d.yaw-90)*RAD;
     const vec forward(cosf(yaw),sinf(yaw),0), left(forward.y,-forward.x,0);
@@ -96,7 +99,10 @@ static void evade(playerent &d, brain &b, const pressure &p, const vec &route, b
         const bool flank = now < b.flankUntil && p.distance >= 8;
         if(flank) score += 1.65f*step.dot(b.flank);
         score += 2.f*worst + (retreat && !flank ? 3.f : .65f)*sum/max(1,p.count);
-        if(score <= best) continue;
+        // Only spend extra visibility checks during an exposed firefight.
+        // Lateral movement helps when no nearby step breaks line of sight.
+        if(shooter) score += .8f*fabsf(step.dot(left));
+        if(score + (shooter ? 2.f : 0.f) <= best) continue;
         physent probe;
         probe.type = ENT_CAMERA; // skip player collisions, still check props and terrain
         probe.radius = d.radius;
@@ -109,6 +115,8 @@ static void evade(playerent &d, brain &b, const pressure &p, const vec &route, b
             if(collide(&probe,true) || fabsf(probe.o.z-d.o.z) > 1.25f) { blocked = true; break; }
         }
         if(blocked) continue;
+        if(shooter && !visible(shooter->o,probe.o)) score += 2.f;
+        if(score <= best) continue;
         best = score;
         chosen = step;
         d.move = move;

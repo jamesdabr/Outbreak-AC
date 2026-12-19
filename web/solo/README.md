@@ -146,6 +146,10 @@ The feed below your squad shows the five newest survivor downs and deaths, speci
 
 Rival squads can pass each other. Aggressive and opportunistic squads can initiate fights over shared supplies during Gather and at close encounters during Make the run. Damaging another squad gives it a minute to retaliate. Once the exit is confirmed, even cautious squads may fight nearby when seats are scarce. You can choose when to engage throughout.
 
+For four seconds after a direct hit, a CPU prioritizes the visible attacker within its 49-unit scan range. A nearby idle Walker no longer blocks a shot at a hostile survivor. Infected inside eight units and visible attacks aimed at the CPU can take priority. Under fire, CPUs can interrupt a rescue and sidestep toward cover while facing the shooter. A CPU with only a knife can back away from a distant attacker. Boarding keeps its close-range engagement rule.
+
+In **CPU decisions**, each **Aimed at** line counts firearm attempts toward one survivor, including attempts to finish a downed opponent. It lists how often the target had recently hit that CPU and the mean range in map units. These are decisions before accuracy, obstruction and interception. Check the survivor history for damage taken.
+
 Every new **Director logs** export includes the engine revision at compile time, a short WebAssembly fingerprint and the web revision at page load. A cached engine can have an earlier revision than the web scripts. `+local` means the corresponding source had uncommitted changes. Older rounds show **Build · not recorded**. Crash downloads also include the available build IDs.
 
 For a friendly-fire review, check the shooter's history for downs and revives that cleared them. **Round review → Squads and extraction** records the cause of death after a friendly down. Warnings and Rogue declarations appear separately when the server sends them.
