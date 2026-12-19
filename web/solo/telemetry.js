@@ -66,6 +66,7 @@ const BlackwoodTelemetry = (() => {
         const members=rows.filter(r=>r.team===i);
         return {name,escapes:members.filter(r=>r.escaped).length,total:members.reduce((n,r)=>n+r.total,0)};
       }).filter(s=>s.escapes).sort((a,b)=>b.total-a.total);
+      for(const r of winners) if(r.team>=4) squads.push({name:'Rogue '+r.name,escapes:1,total:r.total});
       return {rows,mvp,squads};
     }
     function record(p,time,text) {
@@ -163,6 +164,14 @@ const BlackwoodTelemetry = (() => {
     function event(time,kind,actor,target,value,detail) {
       latest=Math.max(latest,time);
       if(kind==='confirm') return;
+      if(kind==='rogue' || kind==='betrayal') {
+        const p=player(actor);
+        if(kind==='rogue') { p.team=4+actor; p.lives=Math.min(p.lives,1); }
+        const text=name(actor)+(kind==='rogue'?' declared Rogue':' received final warning')+' after losing '+name(target);
+        objectives.push(clock(time)+' '+text);
+        record(p,time,text);
+        return;
+      }
       if(kind==='reputation') {
         objectives.push(clock(time)+' '+teams[actor]+' became '+['unknown','suspicious','hostile','ruthless'][value]+
           ' after '+(detail?'finishing':'engaging')+' '+teams[target]);
@@ -284,6 +293,7 @@ const BlackwoodTelemetry = (() => {
         }
       } else if(kind==='down') {
         accountLife(p,time,'downed');
+        p.friendlyDown=actor>=0 && actor!==target && !opponent ? actor : null;
         if(opponent) player(actor).enemyDowns++;
         totals.downs++; p.downs++;
         if(actor<0) counts[-detail-1].down++;
@@ -291,7 +301,9 @@ const BlackwoodTelemetry = (() => {
         record(p,time,'Downed by '+source(actor,detail));
       } else if(kind==='death') {
         accountLife(p,time,'waiting');
-        if(opponent) player(actor).enemyKills++;
+        // A delayed bleed-out can resolve after the downer has gone Rogue.
+        if(opponent && p.friendlyDown!==actor) player(actor).enemyKills++;
+        p.friendlyDown=null;
         totals.deaths++; p.deaths++;
         const attr=actor<0 ? 'infected #'+(-actor-1) : name(actor);
         const cause=detail===-10 ? 'Bled out after down by '+attr :
@@ -306,6 +318,7 @@ const BlackwoodTelemetry = (() => {
         record(p,time,cause);
         leave(p,time);
       } else if(kind==='revive') {
+        p.friendlyDown=null;
         const helper=player(actor);
         if(p.life==='downed' && actor!==target && p.team!==undefined && p.team===helper.team &&
            time-(helper.rescuedAt.get(target) ?? -Infinity)>=60000) {
@@ -412,7 +425,7 @@ const BlackwoodTelemetry = (() => {
       for(const p of [...players.values()].sort((a,b)=>a.id-b.id)) {
         const duration=p.defense+(p.entered===null?0:Math.max(0,(board ?? latest)-p.entered));
         const kills=p.kills.map((n,i)=>n?species[i]+' '+n:'').filter(Boolean).join(', ') || 'none';
-        const label=name(p.id)+' · '+(teams[p.team] || 'Unassigned')+' · '+(p.life || 'waiting');
+        const label=name(p.id)+' · '+(p.team>=4?'Rogue':teams[p.team] || 'Unassigned')+' · '+(p.life || 'waiting');
         const stats=label+' | PvP '+count(p.fights,'encounter')+', '+p.dealt+' dealt / '+p.received+' taken | infected '+count(p.swarms,'encounter')+', '+p.hunted+' dealt / '+p.infected+' taken | kills '+kills+
           ' | '+count(p.downs,'down')+', '+count(p.deaths,'death')+', '+count(p.finishes,'finish','finishes')+', '+count(p.revives,'revive')+
           ' | defense '+seconds(duration)+' in '+count(p.visits,'visit');

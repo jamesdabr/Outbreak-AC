@@ -1,6 +1,8 @@
 // Local Command transmissions. Each recording has a duration and timed captions in ms.
 const BlackwoodRadio = (() => {
   const calls = {
+    "betrayal": [5312, [180, "Watch your fire, soldier. Another friendly casualty and you are out of the squad."]],
+  "rogue": [6357, [180, "All units, be advised. A survivor has gone rogue. Gray identification. Consider them hostile."]],
     "threatRed": [5297, [180, "All units, Command here. Red squad has engaged survivors. Approach with caution."]],
   "threatBlue": [5322, [180, "All units, Command here. Blue squad has engaged survivors. Approach with caution."]],
   "threatGreen": [5418, [180, "All units, Command here. Green squad has engaged survivors. Approach with caution."]],
@@ -72,6 +74,11 @@ const BlackwoodRadio = (() => {
       },at));
       current.timers.push(setTimeout(done,duration+(current.source?250:0)));
     }
+    function rogue() {
+      if(ended || active?.id==='rogue' || queue.includes('rogue')) return;
+      queue.push('rogue');
+      play();
+    }
     function send(id) {
       if(ended || sent.has(id)) return;
       sent.add(id);
@@ -115,7 +122,7 @@ const BlackwoodRadio = (() => {
         sent.delete('defend');
       }
     }
-    return {init,level,stop,clock,report,warn};
+    return {init,level,stop,clock,report,warn,rogue,betrayal:()=>send('betrayal')};
   }
   return {create,calls};
 })();

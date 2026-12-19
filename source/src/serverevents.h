@@ -118,7 +118,7 @@ void processevent(client *c, shotevent &e)
                     if(head && e.gun != GUN_SNIPER) damage *= 2;
                     const int before = target->state.health;
                     serverdamage(target,c,damage,e.gun,gib,h.dir);
-                    if(target->team != c->team && target->state.health < before)
+                    if(target != c && !rescueteam(*target,*c) && target->state.health < before)
                         solo_event("confirm",0,h.target,int(head),e.gun);
                     continue;
                 }

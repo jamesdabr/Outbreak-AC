@@ -17,9 +17,25 @@ namespace solo_life
         const bool finished = c.state.health <= 0;
         const int actor = finished ? c.life.finisher : c.life.downer;
         const int cause = finished ? c.life.finishSource : wiped ? WIPE : BLEED;
-        if(finished && clients.inrange(actor) && team_isactive(clients[actor]->team) && team_isactive(c.team))
+        if(finished && !solorogue(cn) && !solorogue(actor) && clients.inrange(actor) && team_isactive(clients[actor]->team) && team_isactive(c.team))
             solo_director::recordAggression(team_base(clients[actor]->team),team_base(c.team),true);
+        // Capture membership at the down. An enemy execution belongs to
+        // the executioner. Bleed, wipe and infected finishes retain the downer.
+        const int responsible = friendlyDown[cn];
+        friendlyDown[cn] = -1;
         solo_event("death", actor, cn, --c.life.lives, cause);
+        if(responsible >= 0 && (!finished || actor < 0) && !solorogue(responsible))
+        {
+            client &offender = *clients[responsible];
+            const int count = ++betrayals[responsible];
+            if(count == 2)
+            {
+                stopassisting(offender);
+                offender.life.lives = min(offender.life.lives,1);
+                loopv(clients) if(clients[i]->life.intent == responsible) clients[i]->life.intent = -1;
+            }
+            solo_event(count == 2 ? "rogue" : "betrayal",responsible,cn,count,team_base(offender.team));
+        }
         stopassisting(c);
         loopv(clients) if(clients[i]->life.intent == cn) clients[i]->life.intent = -1;
         c.life.bleedend = c.life.recoveruntil = 0;
@@ -31,7 +47,7 @@ namespace solo_life
         c.state.health = 0;
         sololoot::kits[cn] = sololoot::kit();
         const int due = sg->gamemillis + REDEPLOY_MS;
-        if(wiped || !c.life.lives || due >= 2*outbreak_round::PHASE_MS) retire(c);
+        if(solorogue(cn) || wiped || !c.life.lives || due >= 2*outbreak_round::PHASE_MS) retire(c);
         else
         {
             c.life.redeployAt = due;
@@ -60,7 +76,7 @@ namespace solo_life
         loopv(clients)
         {
             const client &c = *clients[i];
-            if(c.type != ST_EMPTY && c.isauthed && team_isactive(c.team) && !c.outbreakextracted &&
+            if(!solorogue(i) && c.type != ST_EMPTY && c.isauthed && team_isactive(c.team) && !c.outbreakextracted &&
                !c.life.locked() && c.state.state == CS_ALIVE) standing[team_base(c.team)] = true;
         }
         bool changed = false;
@@ -70,6 +86,13 @@ namespace solo_life
             if(c.type == ST_EMPTY || !c.isauthed || !team_isactive(c.team) ||
                (!c.life.bleedend && !c.life.redeployAt)) continue;
             int team = team_base(c.team);
+            if(solorogue(i))
+            {
+                if(c.life.redeployAt) retire(c);
+                else die(c,true);
+                changed = true;
+                continue;
+            }
             if(!standing[team] && !wiped[team])
             {
                 solo_event("wipe", -1, -1, team, 0);

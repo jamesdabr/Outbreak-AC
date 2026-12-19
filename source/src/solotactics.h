@@ -38,7 +38,7 @@ static client *squadleader(client &c)
     loopv(clients)
     {
         client *other = clients[i];
-        if(other->team != c.team || !available(other)) continue;
+        if(!rescueteam(*other,c) || !available(other)) continue;
         if(!other->clientnum) return other;
         if(other->state.spawn < leader->state.spawn ||
            (other->state.spawn == leader->state.spawn && other->clientnum < leader->clientnum)) leader = other;

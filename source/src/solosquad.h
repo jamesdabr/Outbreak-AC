@@ -9,7 +9,7 @@ static int rolefor(client &c, client *leader)
     loopv(clients)
     {
         client *other = clients[i];
-        if(other == leader || other->team != c.team || !available(other)) continue;
+        if(other == leader || !rescueteam(*other,c) || !available(other)) continue;
         int fit = other->state.health + other->state.armour/2;
         if(fit > best) { best = fit; medic = other; }
     }
@@ -18,7 +18,7 @@ static int rolefor(client &c, client *leader)
     loopv(clients)
     {
         client *other = clients[i];
-        if(other == leader || other == medic || other->team != c.team || !available(other)) continue;
+        if(other == leader || other == medic || !rescueteam(*other,c) || !available(other)) continue;
         int armed = firearm(other->state);
         if(armed > best) { best = armed; guard = other; }
     }
@@ -39,7 +39,7 @@ static int rescuer(client &patient, int now)
     {
         client &h = *clients[i];
         brain &m = minds[i];
-        if(h.team != patient.team || !available(&h) || now < m.retryRescue ||
+        if(!rescueteam(h,patient) || !available(&h) || now < m.retryRescue ||
            (m.patient >= 0 && m.patient != patient.clientnum)) continue;
         float gap = h.state.o.dist(patient.state.o);
         if(gap > 55 || patient.life.bleedend-now <= outbreak_round::REVIVE_MS + gap*40) continue;
@@ -77,7 +77,7 @@ static client *coordinate(client &c, brain &b, int now, bool unsafe, bool board)
     loopv(clients)
     {
         client &other = *clients[i];
-        if(other.team != c.team || !other.life.bleedend || !attackable(&other)) continue;
+        if(!rescueteam(other,c) || !other.life.bleedend || !attackable(&other)) continue;
         float gap = c.state.o.dist(other.state.o);
         if(gap > 65 || (board && other.life.helper != c.clientnum)) continue;
         int helper = rescuer(other,now);
@@ -101,7 +101,7 @@ static bool waitforgroup(client &c, brain &b, int now)
     loopv(clients)
     {
         client *other = clients[i];
-        if(other->team == c.team && available(other) && now-other->state.spawn > 5000)
+        if(rescueteam(*other,c) && available(other) && now-other->state.spawn > 5000)
             far = max(far,c.state.o.dist(other->state.o));
     }
     if(far < 28) b.waitUntil = 0;

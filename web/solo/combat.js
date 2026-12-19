@@ -29,12 +29,12 @@ const BlackwoodCombat = (() => {
     function label(text,team) {
       const span=document.createElement('span');
       span.textContent=text;
-      if(team!==undefined) span.dataset.team=team;
+      if(team!==undefined) span.dataset.team=team>=4?'rogue':team;
       return span;
     }
     function name(id) {
       const team=roster.get(id);
-      return label(id===0?'You':(teams[team]||'CPU')+' '+String(id).padStart(2,'0'),team);
+      return label(id===0?'You':(team>=4?'Rogue':teams[team]||'CPU')+' '+String(id).padStart(2,'0'),team);
     }
     function cause(id,detail) {
       if(id<0) return [infected[-detail-1]||'Infected'];
@@ -63,13 +63,25 @@ const BlackwoodCombat = (() => {
         marker.hidden=false;
         clearTimeout(markerTimer);
         markerTimer=setTimeout(()=>marker.hidden=true,value?240:150);
+      } else if(kind==='betrayal') {
+        if(actor===0) {
+          post(['Final warning / teammate killed'],3);
+          radio.betrayal();
+        }
+      } else if(kind==='rogue') {
+        const former=name(actor);
+        roster.set(actor,4+actor);
+        post([former,'declared',label('Rogue',4)]);
+        radio.rogue();
       } else if(kind==='reputation') {
         rows[actor].dataset.level=value;
         rows[actor].textContent=teams[actor]+' · '+levels[value];
         post([label(teams[actor],actor),'squad /',levels[value]],value);
         if(value>=2 && actor!==roster.get(0)) radio.warn(teams[actor],time);
       } else if(kind==='down' || kind==='death') {
-        if(kind==='death' && (detail===-10 || detail===-11))
+        if(kind==='down' && actor===0 && target!==actor && roster.has(0) && roster.get(0)===roster.get(target))
+          post(['Friendly fire /',name(target),'down'],3);
+        else if(kind==='death' && (detail===-10 || detail===-11))
           post([name(target),detail===-10?'bled out':'was lost']);
         else if(actor===target) post([name(target),kind==='down'?'went down':'died']);
         else post([...cause(actor,detail),kind==='down'?'downed':'killed',name(target)]);

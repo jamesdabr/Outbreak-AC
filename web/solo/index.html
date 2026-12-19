@@ -123,6 +123,8 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
   text-shadow:0 1px 2px #000,0 0 4px #000}
 #combatFeed>div{margin-bottom:.35em;animation:feedFade 8s linear forwards}
 #combatFeed svg{width:2em;height:1em;vertical-align:middle;fill:currentColor;filter:drop-shadow(0 1px 1px #000)}
+#rogueStatus,#combatFeed [data-team="rogue"]{color:#d1d3d4}
+#rogueStatus{font-weight:bold;letter-spacing:.15em}
 #combatFeed [data-team="0"]{color:#ff9287}
 #combatFeed [data-team="1"]{color:#90caff}
 #combatFeed [data-team="2"]{color:#a7ed96}
@@ -253,7 +255,7 @@ dialog button+button{margin-left:2em}
 <div id="stage">
 <canvas id="canvas" width="960" height="540" tabindex="0" aria-label="Outbreak solo match"></canvas>
 <div id="hud" hidden>
-  <div id="squadPins" aria-hidden="true"></div><div id="squadColumn"><div id="squad"></div><div id="combatFeed"></div></div>
+  <div id="squadPins" aria-hidden="true"></div><div id="squadColumn"><span id="rogueStatus" hidden>ROGUE</span><div id="squad"></div><div id="combatFeed"></div></div>
   <div id="field" hidden><div id="radar"><img id="terrain" src="blackwood.svg" alt=""><i id="heading"></i></div><span id="zone"></span></div>
   <div id="radioCaption" role="status" hidden></div><div id="clock"></div><div id="fpsMeter" hidden></div><div id="boarding" hidden></div><div id="action"></div>
   <div id="hitMarker" hidden></div><div id="aim"></div><div id="exitMarker" hidden></div>
@@ -438,14 +440,15 @@ canvas.addEventListener('pointerdown', () => {
     if(cueAudio.state === 'suspended') cueAudio.resume().catch(() => {});
   } catch { /* Visual attack warnings remain available without audio. */ }
 });
-function predatorCue(name, stage) {
+function predatorCue(name, stage, volume=1) {
   if(!cueAudio || cueAudio.state !== 'running') return;
   const scream = name === 'Screamer' && stage === 2;
   const roar = name === 'Apex' && stage === 1;
-  const impact = name === 'Apex' && stage === 5;
+  const step = name==='Brute' && stage===0;
+  const impact = (name==='Apex' || name==='Brute') && stage===5 || step;
   const grunt = name === 'Brute' && stage === 1;
   if(!scream && !roar && !impact && !grunt) return;
-  const duration = scream ? 1.15 : roar ? 1.45 : grunt ? .85 : .48;
+  const duration = step ? .21 : scream ? 1.15 : roar ? 1.45 : grunt ? .85 : .48;
   const rate = cueAudio.sampleRate;
   const buffer = cueAudio.createBuffer(1, Math.floor(rate*duration), rate);
   const data = buffer.getChannelData(0);
@@ -458,12 +461,12 @@ function predatorCue(name, stage) {
     noise += (Math.random()*2-1-noise)*(scream ? .4 : .12);
     const voice = Math.sin(phase+1.4*Math.sin(2*phase))+.45*Math.sin(phase*3.04);
     const envelope = impact ? Math.exp(-6*t) : Math.sin(Math.PI*t)**.65;
-    data[i] = .16*envelope*Math.tanh(voice+noise*(impact ? 6 : 2));
+    data[i] = volume*(step ? .10 : .16)*envelope*Math.tanh(voice+noise*(impact ? 6 : 2));
   }
   const source = cueAudio.createBufferSource();
   source.buffer = buffer;
   source.connect(cueAudio.destination);
-  source.start(cueAudio.currentTime+(impact ? .6 : 0));
+  source.start(cueAudio.currentTime+(impact && name==='Apex' ? .6 : 0));
 }
 var Module = {
   canvas, onAbort: fail, shakes: 0,
@@ -495,16 +498,24 @@ var Module = {
     byId('action').textContent = messages[state];
     byId('clock').textContent = 'Stalker   ' + (3-hits) + ' / 3 HP';
   },
+  onBrute(cue,volume) {
+    predatorCue('Brute',[0,1,5][cue],volume);
+  },
   onShotSound: Gunfire.play,
   onGraphics(...args) { if(ready && !failed) Field.renderFrame(...args); },
   onGunfire: Field.shot,
   onSoloEvent(...args) {
+    if(args[1]==='rogue' && args[2]===0) {
+      byId('rogueStatus').hidden=false;
+      Field.trimSquad(0);
+    }
     Field.event(...args);
     if(Module.director) combat.event(...args);
   },
   onCpuDecision: Field.cpu,
   onLoadout: Field.loadout,
   onExitOptions(mask,sites) { Module.exitMask=mask; Field.options(mask,sites); },
+  onSquadCount: Field.trimSquad,
   onSquad(index, name, state, seconds, position, x, y, w, blocked) {
     const list = byId('squad');
     let row = list.children[index];
@@ -613,7 +624,10 @@ function launch(walkthrough) {
         if(!failed) { radio.report(result.state,Module.exitMask); music.update(result); }
       }
     });
-  if(Module.director) radio.init(music.unlock());
+  if(Module.director) {
+    cueAudio=music.unlock();
+    radio.init(cueAudio);
+  }
   Module.walksite = walkthrough && Module.checkpoint ? +site.value : 0;
   Module.predator = ({17:'Screamer', 19:'Brute', 21:'Apex'})[Module.walksite];
   const preview=Module.predator?.toLowerCase() || (Module.walksite===15?'stalker':null);

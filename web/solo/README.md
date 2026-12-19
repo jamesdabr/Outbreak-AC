@@ -27,6 +27,8 @@ A pale X confirms a hit. A larger orange-red X confirms a headshot. Your firearm
 | Brute | 350 | Takes 25% less frontal firearm body damage, rounded down |
 | Apex | 1,200 | Highest health of the five |
 
+**Brute in regular rounds.** Listen for heavy steps and a roar. From 5–20 units away the Brute lowers a shoulder for 1.15 seconds, then charges in a straight line. Sidestep after it commits. A miss or obstacle leaves it staggered for 2.3 seconds. Up close it raises both fists for a 0.7-second slam. A charge impact or slam knocks back visible survivors within six units and deals 28 damage before armour. Its frontal protection and 350 HP stay the same.
+
 Hits make infected recoil briefly and spray blood. Nearby firearm hits leave a mark that follows the animated mesh. Scoped shots can leave marks at range. A fatal firearm shot through the head triggers a burst of fragments. Other kills use the collapse animation. Distant CPU fights skip these effects beyond 60 units.
 
 Hold **Tab** for your points, infected kills and revives alongside the alive counts. The results screen breaks down your score. **Settings → Director logs → Round review** includes the individual scores. Extraction still decides victory. Everyone keeps earned points. The highest-scoring escapees share MVP. Squads with an escape rank by all their members’ combined points.
@@ -54,7 +56,7 @@ Frame intervals include browser scheduling and presentation delays. The p95 and 
 
 ## Command radio, gunfire and music
 
-Blackwood Solo uses twelve prerecorded, synthetic Command transmissions. At 15:00, 10:00, 07:00 and 05:00 remaining, the operator reports the same extraction information shown on the map. The first defense, boarding, one-minute warning and last ten seconds also have calls. Music drops while Command speaks. **Settings → Radio volume** controls the voice independently. Set it to zero to keep just the captions.
+Blackwood Solo uses fourteen prerecorded, synthetic Command transmissions. At 15:00, 10:00, 07:00 and 05:00 remaining, the operator reports the same extraction information shown on the map. The first defense, boarding, one-minute warning and last ten seconds also have calls. Music drops while Command speaks. **Settings → Radio volume** controls the voice independently. Set it to zero to keep just the captions.
 
 The recordings in `radio/` were synthesized offline using Kokoro v1.0 with a blend of the generic am_fenrir and am_onyx voices, then filtered and mixed with generated static and switch clicks. Playback requires no speech service or model download.
 
@@ -121,6 +123,10 @@ The table gives base targets. The Director considers both firearm slots, health,
 
 You lead Red while standing. CPU squads select a standing leader, assign support to a healthy teammate, choose a rear guard by weapon and let the scout range ahead. Leaders can briefly wait for separated teammates. When someone falls, one CPU can approach to revive and others cover. A dangerous approach can be abandoned. Infected favor nearby standing targets for the first seven seconds after a down. A downed player can still be finished.
 
+**Friendly fire and Rogue survivors.** Humans and CPUs follow the same rule. A friendly down gives a warning. A revive clears that down. Bleeding out, dying in a squad wipe or being finished by infected counts against the teammate who caused the down. A rival who executes a downed player takes responsibility for that death. The first friendly death triggers a private final warning. The second makes the offender Rogue for the rest of the match. Command broadcasts the change. No betrayal earns PvP points.
+
+A Rogue survivor wears gray, loses squad markers and revive access, and has no redeployments. They can loot and extract alone. Every Rogue is independent, even from other Rogues. Fighting them never changes a squad’s reputation. Gunfire still reveals a temporary position. The combat feed, public reputation updates and extraction radio remain available.
+
 Hold **Tab** to check each squad’s reputation. Squads start each round **Unknown**. Starting a fight by damaging another squad adds one point. Further hits and retaliation in that exchange add nothing until both sides have gone a minute without damaging each other. Finishing a downed rival adds two points even during retaliation. These points are separate from your personal score.
 
 At one point a squad becomes **Suspicious**, at two **Hostile**, and at four **Ruthless** if it has targeted multiple squads or finished a rival. CPUs weigh that reputation when deciding whether to engage or move away. Command can warn you once per hostile rival squad, with at least 30 seconds between warnings and none in the final minute.
@@ -148,7 +154,7 @@ When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators 
 - Press **R** to reload. A pistol takes 1.8 seconds, an AD-81 takes 1.95 seconds and an assault rifle takes 2.5 seconds. You cannot fire while reloading or drawing. Switching before the reload finishes cancels it without transferring rounds. Empty firearms stay in their slot.
 - Health packs immediately restore up to 33 health. Helmets add 25 armour and vests add 50. Both bars cap at 100. There is no stored medical inventory.
 - Wounding a Walker speeds up its pursuit. At full health (54 HP) it moves at 5.2 units per second. At 19–53 HP it moves at 8.32, and at 1–18 HP it sprints at 10.4. The change lasts for the rest of that Walker’s life, even if it switches targets. A single knife hit leaves it at 4 HP. Its swipe timing stays the same.
-- Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes hit harder and the rare Apex can strike multiple survivors nearby. Live special attacks use simplified timing and damage. The separate showcase encounters below demonstrate their longer ability sequences.
+- Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes charge and slam and the rare Apex can strike multiple survivors nearby. Live special attacks use simplified timing and damage. The separate showcase encounters below demonstrate their longer ability sequences.
 
 ### Lives, revives and squad wipes
 

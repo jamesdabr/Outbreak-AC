@@ -5,6 +5,9 @@ struct infected : farmhand_actor
     int hp = 0, kind = WALKER, variant = 0, focus = -1;
     int think = 0, strike = 0, cooldown = 0, forget = 0, distantSince = 0;
     int removeAt = 0, flinchUntil = 0, dodgeUntil = 0, nextDodge = 0;
+    enum { HUNT, BRACE, RUSH, RECOVER };
+    int bruteState = HUNT, phaseEnd = 0, nextRush = 0, footstep = 0;
+    vec heading = vec(0,0,0);
     float flinchSide = 0;
     solo_render::Wounds stains;
     bool falling() const { return !hp && lastmillis < removeAt; }
@@ -129,6 +132,8 @@ static int deploy(int kind, int id, int owner, int now)
     w.removeAt = 0;
     w.variant = (id + slot) % (sizeof(outbreak_layout::walker_models)/sizeof(const char *));
     w.strike = w.cooldown = 0;
+    w.bruteState = infected::HUNT;
+    w.phaseEnd = w.nextRush = w.footstep = 0;
     w.clip = ANIM_IDLE;
     w.since = lastmillis;
     investigate(w, clients[owner]->state.o, now);
@@ -278,7 +283,7 @@ static void hurtinfected(infected &w, int damage, const vec &noise, int shooter 
         w.animate(ANIM_DEATH);
         w.removeAt = lastmillis + 4000;
     }
-    else if(!w.strike) investigate(w, noise, sg->gamemillis);
+    else if(!w.strike && w.bruteState == infected::HUNT) investigate(w, noise, sg->gamemillis);
 }
 
 // The camera ray already ends at the nearest map surface. Only adjust
@@ -467,6 +472,89 @@ static bool inreach(const infected &w, const client &victim, float reach)
     return origin.squareddist(body) <= reach*reach && visible(origin,body);
 }
 
+static void bruteSound(const infected &w, int cue)
+{
+    if(!player1 || player1->state != CS_ALIVE) return;
+    const float volume = 1-w.o.dist(player1->o)/(cue == 0 ? 32.f : 56.f);
+    if(volume > 0) EM_ASM({ if(Module.onBrute) Module.onBrute($0,$1); },cue,volume);
+}
+
+// Lock the direction at the roar. A sidestep can evade the entire charge.
+static bool bruteAction(infected &w, int slot, int now, int elapsed)
+{
+    if(w.bruteState == infected::RECOVER)
+    {
+        if(now < w.phaseEnd) return true;
+        w.bruteState = infected::HUNT;
+        w.think = 0;
+    }
+    if(w.bruteState == infected::HUNT)
+    {
+        if(now >= w.think) track(w,now);
+        if(w.focus < 0 || now < w.cooldown) return false;
+        vec dir = vec(w.target).sub(w.o);
+        dir.z = 0;
+        float range = dir.magnitude();
+        if(range > 20 || (range > 5 && now < w.nextRush)) return false;
+        w.heading = range > .01f ? dir.div(range) : vec(0,1,0);
+        w.yaw = atan2f(w.heading.y,w.heading.x)/RAD+90;
+        w.turns = w.movingSince = 0;
+        w.bruteState = infected::BRACE;
+        w.phaseEnd = now + (range > 5 ? 1150 : 700);
+        w.waypoint = -1;
+        w.animate(range > 5 ? ANIM_CROUCH_IDLE : ANIM_JUMP);
+        bruteSound(w,1);
+        solo_event("attempt",-(slot+1),w.focus,1,BRUTE);
+        // Zero heading marks a stationary ground slam.
+        if(range <= 5) w.heading = vec(0,0,0);
+        return true;
+    }
+    if(w.bruteState == infected::BRACE)
+    {
+        if(now < w.phaseEnd) return true;
+        w.bruteState = infected::RUSH;
+        w.phaseEnd = now+1250;
+        if(w.heading.squaredlen() > 0) w.animate(ANIM_ATTACK);
+    }
+    bool slam = w.heading.squaredlen() == 0;
+    if(!slam)
+    {
+        for(float travel = elapsed*.016f; travel > 0 && now < w.phaseEnd; )
+        {
+            const float step = min(.3f,travel);
+            if(!advance(w,w.heading,step)) { w.phaseEnd = now; break; }
+            travel -= step;
+            loopv(clients) if(attackable(clients[i]) && inreach(w,*clients[i],3.2f)) { slam = true; break; }
+            if(slam) break;
+        }
+        if(!slam && now < w.phaseEnd) return true;
+        w.nextRush = now+5000;
+    }
+    bruteSound(w,2);
+    bool hit = false;
+    if(slam) loopv(clients)
+    {
+        client &c = *clients[i];
+        if(!attackable(&c) || !inreach(w,c,6)) continue;
+        vec away = vec(c.state.o).sub(w.o);
+        away.z = 0;
+        if(away.squaredlen() > .001f) away.normalize();
+        away.z = .45f;
+        if(playerent *d = getclient(i)) d->vel.add(away.mul(2.2f));
+        solo_attacker = -(slot+1);
+        solo_attackkind = -(BRUTE+1);
+        serverdamage(&c,NULL,28,GUN_PISTOL,false);
+        solo_attacker = solo_attackkind = 0;
+        hit = true;
+    }
+    w.bruteState = infected::RECOVER;
+    w.phaseEnd = now+(hit ? 950 : 2300);
+    w.cooldown = now+1700;
+    if(!hit) w.animate(ANIM_PAIN);
+    else if(w.heading.squaredlen() > 0) w.animate(ANIM_IDLE);
+    return true;
+}
+
 static void moveinfected(int now)
 {
     const int elapsed = clamp(now-laststep,0,250);
@@ -485,6 +573,15 @@ static void moveinfected(int now)
         const int i = (first + offset) % POOL;
         infected &w = zombie(i);
         if(!w.hp) continue;
+        if(w.kind == BRUTE)
+        {
+            if(bruteAction(w,i,now,elapsed)) continue;
+            if(now >= w.footstep && now < w.forget && vec(w.aim).sub(w.o).sqrxy() > 16)
+            {
+                w.footstep = now+480;
+                bruteSound(w,0);
+            }
+        }
         const bool ranged = w.kind == SCREAMER;
         const float reach = ranged ? 24 : w.kind == APEX ? 7 : w.kind == BRUTE ? 4 : 3.2f;
         if(w.strike)
@@ -517,7 +614,7 @@ static void moveinfected(int now)
             w.target = bodypoint(*clients[w.focus]);
             vec facing = vec(w.target).sub(w.o);
             w.yaw = atan2f(facing.y,facing.x)/RAD + 90;
-            if(now >= w.cooldown)
+            if(w.kind != BRUTE && now >= w.cooldown)
             {
                 w.strike = now + (w.kind == APEX ? 900 : ranged ? 650 : 400);
                 w.animate(ranged ? ANIM_JUMP : ANIM_ATTACK);

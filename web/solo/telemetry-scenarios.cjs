@@ -177,4 +177,24 @@ assert.match(result2.text,/Gather · Build 1/);
   assert.equal(result.mvp,'CPU 01 / CPU 02');
   assert.deepEqual(result.squads.map(s=>s.name),['Blue','Green']);
 }
+{
+  const game=create();
+  const report=(timeMs,escaped)=>game.report({
+    state:{timeMs,phase:'Gather',regions:{},players:[0,4,8].map(id=>({
+      id,team:escaped && !id?4:0,life:escaped?'extracted':'active',lives:escaped?1:3}))},
+    world:{walkers:0,predators:0},caps:{walkers:96},accepted:[],decisions:[]
+  });
+  report(0,false);
+  game.event(100,'down',0,4,3,6);
+  game.event(200,'betrayal',0,12,1,0);
+  game.event(300,'rogue',0,8,2,0);
+  game.event(400,'death',0,4,2,-10);
+  report(1000,true);
+  const result=game.scores(), me=result.rows.find(r=>!r.id);
+  assert.equal(me.points.PvP,0);
+  assert.equal(me.points.Teamwork,0);
+  assert.equal(me.points.Extraction,1000);
+  assert.equal(result.squads.find(s=>s.name==='Red').escapes,2);
+  assert.match(game.summary().text,/You declared Rogue/);
+}
 console.log('Solo telemetry and scoring scenarios passed.');

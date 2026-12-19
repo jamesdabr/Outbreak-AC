@@ -1,10 +1,11 @@
-"""Brute skin and six clips on the upright Blackwood mesh."""
+"""Brute skin and seven clips on the upright Blackwood mesh."""
 from math import atan2, cos, pi, sin, sqrt
 
 # The two locomotion cycles travel 4 and 16 world units per second.
 CLIPS = [('heave', 'idle', 9, 0), ('trudge', 'run', 20, 4.8),
          ('brace', 'crouch idle', 20, 0), ('charge', 'attack', 48, 8),
-         ('stun', 'pain', 10, 0), ('fall', 'death', 23, 0)]
+         ('stun', 'pain', 10, 0), ('fall', 'death', 23, 0),
+         ('slam', 'jump', 20, 0)]
 
 # Source arm center and radius, then the matching center and radius in the
 # foundry worker's atlas, all measured from the body axis. The three thumb
@@ -94,10 +95,17 @@ def pose(vertices, phase, stride, clip):
     daze = sin(pi*t)**.6 if clip == 'stun' else 0
     fall = sat((t-.08)*1.35) if clip == 'fall' else 0
     breath = .055*sin(a) if clip == 'heave' else 0
-    hip = 3.02 - .61*drive - .44*daze + breath*.35
+    # Both hands rise, then drive down at frame 14 (700 ms). Keep the
+    # feet planted while the knees and hips absorb the impact.
+    lift_arms = drop = 0
+    if clip == 'slam':
+        frame = phase*24
+        lift_arms = sin(.5*pi*sat(frame/9))**2 * cos(.5*pi*sat((frame-9)/5))**2
+        drop = sin(.5*pi*sat((frame-9)/5))**2 * cos(.5*pi*sat((frame-14)/9))**2
+    hip = 3.02 - .61*drive - .44*daze + breath*.35 - 1.35*drop
     if stride:
         hip -= (.16 if charging else .10)*cos(2*a)
-    lean = .12 + .59*drive + .48*daze - .53*shock + breath
+    lean = .12 + .59*drive + .48*daze - .53*shock + breath + 1.18*drop - .24*lift_arms
     twist = .39*drive + (.10 if stride else .03)*cos(a)
     sway = (.12 if stride else .035)*sin(a) + .16*daze*sin(2*a)
     legs = {side: leg(side, phase, stride, hip, charging) for side in (-1, 1)}
@@ -137,7 +145,7 @@ def pose(vertices, phase, stride, clip):
                 elbow = sat((4.08-z)/.24)*(.10+.64*drive+.12*shock)
                 swing = -side*cos(a-.21)*(.21 if charging else .38 if stride else .05)
                 f, z = rotate(f, z, .17, 4, elbow)
-                f, z = rotate(f, z, .18, 4.72, swing+.35*drive-.30*shock)
+                f, z = rotate(f, z, .18, 4.72, swing+.35*drive-.30*shock+2.65*lift_arms+.38*drop)
             elif part == 'head':
                 x = (x+.22*(z-5.08))*1.31
                 z -= .16*x

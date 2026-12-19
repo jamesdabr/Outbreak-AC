@@ -93,6 +93,9 @@ static playerent *nearbydowned()
         playerent *d = players[i];
         if(!d || d->state != CS_ALIVE || !d->combat.downed) continue;
         if(!isteam(player1->team, d->team)) continue;
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(solorogue(player1->clientnum) || solorogue(d->clientnum)) continue;
+#endif
         vec delta = vec(d->o).sub(player1->o);
         delta.z += player1->eyeheight - d->eyeheight;
         float distance = delta.magnitude();
@@ -400,6 +403,9 @@ COMMANDF(revive, "i", (int *on) { outbreakreviving = *on != 0 && outbreakactive(
 
 static bool canrevive(playerent *helper, playerent *target)
 {
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(solorogue(helper->clientnum) || solorogue(target->clientnum)) return false;
+#endif
     if(helper == target || helper->state != CS_ALIVE || helper->combat.downed ||
        !isteam(helper->team, target->team) || helper->attacking || helper->weaponsel->reloading ||
        helper->o.dist(target->o) > 6.0f || lastmillis - helper->lastpain < 300 ||

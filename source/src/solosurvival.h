@@ -24,7 +24,7 @@ struct pressure
 static bool covered(const client &c, int target, int now)
 {
     for(int i = 1; i < clients.length() && i < SLOTS; ++i)
-        if(i != c.clientnum && clients[i]->team == c.team && available(clients[i]) &&
+        if(i != c.clientnum && rescueteam(*clients[i],c) && available(clients[i]) &&
            minds[i].cover == target && minds[i].coverUntil > now) return true;
     return false;
 }

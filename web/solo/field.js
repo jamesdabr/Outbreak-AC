@@ -47,6 +47,14 @@ const Field = (() => {
   function shot(time,x,y,id) {
     Object.assign(point(shots,id,'shot'),{time,pos:[x,y]});
   }
+  function trimSquad(count) {
+    const list=el('squad');
+    while(list.children.length>count) {
+      const row=list.lastElementChild, p=mates.get(row);
+      if(p) { p.mini.remove(); p.full.remove(); p.pin.remove(); mates.delete(row); }
+      row.remove();
+    }
+  }
   function mate(row,pos,state,cx,cy,w,blocked) {
     const p=point(mates,row,'friend');
     if(!p.pin) {
@@ -338,5 +346,5 @@ const Field = (() => {
     };
     el('history').showModal();
   }
-  return {renderFrame,update,mate,shot,report,history,options,cpu:telemetry.cpu,event:telemetry.event,loadout:telemetry.loadout};
+  return {renderFrame,update,trimSquad,mate,shot,report,history,options,cpu:telemetry.cpu,event:telemetry.event,loadout:telemetry.loadout};
 })();

@@ -839,6 +839,9 @@ void gl_drawhud(int w, int h, int curfps, int nquads, int curvert, bool underwat
     if(p->state==CS_ALIVE || p->state==CS_EDITING)
     {
         bool drawteamwarning = crosshairteamsign && targetplayer && isteam(targetplayer->team, p->team) && targetplayer->state==CS_ALIVE;
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(drawteamwarning && (solorogue(p->clientnum) || solorogue(targetplayer->clientnum))) drawteamwarning = false;
+#endif
         if(!reloading) p->weaponsel->renderaimhelp(drawteamwarning);
         if(!editmode && !showmap) drawktfindicator(p);
     }

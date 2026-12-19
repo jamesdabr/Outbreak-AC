@@ -36,7 +36,7 @@ namespace solo_director
     {
         if(damage <= 0 || !team_isactive(target.team) || !team_isactive(actor.team)) return;
         int victim = team_base(target.team), attacker = team_base(actor.team);
-        if(victim == attacker) return;
+        if(victim == attacker || solorogue(target.clientnum) || solorogue(actor.clientnum)) return;
         recordAggression(attacker,victim,false);
         relations[victim][attacker].attacked(sg->gamemillis);
         EM_ASM({
@@ -72,6 +72,7 @@ namespace solo_director
     static void reset()
     {
         seats = boarding = 0;
+        loopi(MAXCLIENTS) { betrayals[i] = 0; friendlyDown[i] = -1; }
         loopi(OUTBREAK_TEAM_COUNT)
         {
             standings[i] = solo_relations::reputation();
@@ -100,7 +101,8 @@ namespace solo_director
                c.outbreakextracted || c.life.eliminated || c.life.redeployAt || c.state.state != CS_ALIVE) continue;
             ++alive;
             int team = team_base(c.team);
-            if(!represented[team]) { represented[team] = true; ++teams; }
+            if(solorogue(i)) ++teams;
+            else if(!represented[team]) { represented[team] = true; ++teams; }
             if(!c.life.locked() && outbreakfreshposition(&c) &&
                vec(c.state.o).sub(sg->outbreakexit).sqrxy() <= defenseClock::RADIUS*defenseClock::RADIUS)
                 present[i] = occupied = true;
@@ -138,7 +140,7 @@ namespace solo_director
         EM_ASM({
             if(Module.director) Module.director.activity($0, $1, $2, $3);
             if(!$3 && $4 && Module.onGunfire) Module.onGunfire($0, $1, $2, $5);
-        }, sg->gamemillis, c.state.o.x, c.state.o.y, int(down), int(c.team != clients[0]->team), c.clientnum);
+        }, sg->gamemillis, c.state.o.x, c.state.o.y, int(down), int(c.clientnum && !rescueteam(c,*clients[0])), c.clientnum);
     }
 
     static void publish(int phase)
@@ -175,7 +177,7 @@ namespace solo_director
             if(!fresh || phase == outbreak_round::RESULTS) presence(i,false);
             // First standing arrival per squad and hub, independent of loot
             // availability. A planned route alone is not evidence of a visit.
-            if(fresh && life == 0)
+            if(fresh && life == 0 && !solorogue(i))
             {
                 const int team = team_base(c.team);
                 loopj(4)
@@ -205,7 +207,7 @@ namespace solo_director
             }
             EM_ASM({
                 Module.director.player($0,$1,$2,$3,$4,$5 ? [$6,$7,$8] : null,$9,$10,$11);
-            }, i, team_base(c.team), life, c.state.health, c.life.helper, int(fresh), c.state.o.x, c.state.o.y, c.state.o.z, rounds, c.state.armour, c.life.lives);
+            }, i, soloFaction(c), life, c.state.health, c.life.helper, int(fresh), c.state.o.x, c.state.o.y, c.state.o.z, rounds, c.state.armour, c.life.lives);
         }
         solo::directinfected();
     }

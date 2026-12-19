@@ -70,7 +70,7 @@ namespace solo
             const client &listener = *clients[i];
             if(listener.life.locked()) continue;
             float distance = listener.state.o.dist(shooter.state.o);
-            if(listener.team == shooter.team)
+            if(rescueteam(listener,shooter))
             {
                 brain &b = minds[i];
                 if(distance <= 40) { b.noise[b.cursor] = sg->gamemillis; b.cursor = (b.cursor+1)%6; }
@@ -215,6 +215,20 @@ namespace solo
             vec goal(end);
             sololoot::clipShot(d.o,end);
             if(end.dist(goal) > .01f) hit = false;
+            // A friendly crossing a CPU firing line can take the bullet.
+            float nearestHit = 1;
+            loopv(clients)
+            {
+                client *mate = clients[i];
+                if(mate == &c || !rescueteam(c,*mate) || !available(mate)) continue;
+                float t;
+                if(getclient(i) && infectedintersection(d.o,end,*getclient(i),t) && t > 0 && t < nearestHit)
+                {
+                    nearestHit = t;
+                    enemy = mate;
+                    hit = true;
+                }
+            }
         }
         shotevent &e = c.addevent().shot;
         e.type = GE_SHOT; e.millis = e.id = now; e.gun = gun;
@@ -250,10 +264,10 @@ namespace solo
             else if((item.type != I_ARMOUR && item.type != I_HELMET) || c.state.armour > 0) continue;
             // Spread squadmates over different caches. Leave the local player's
             // nearest approach clear during the opening scramble.
-            if(now < 12000 && clients[0]->team == c.team &&
+            if(now < 12000 && rescueteam(*clients[0],c) &&
                clients[0]->state.o.dist(vec(item.x,item.y,0)) < 26) continue;
             for(int j = 1; j < SLOTS && j < clients.length(); ++j)
-                if(j != c.clientnum && minds[j].loot == i && clients[j]->team == c.team && available(clients[j])) distance += 120;
+                if(j != c.clientnum && minds[j].loot == i && rescueteam(*clients[j],c) && available(clients[j])) distance += 120;
             if(distance < score) { best = i; score = distance; }
         }
         return best;
@@ -272,7 +286,8 @@ namespace solo
         const bool exit = outbreak_round::exit_open(now);
         const bool board = blackwood && exit && solo_director::canboard();
         const bool defending = blackwood && exit && !board && inperimeter(c);
-        const squadplan &plan = plans[team_base(c.team)];
+        const squadplan independent = { OPPORTUNIST, outbreak_round::PHASE_MS, c.clientnum%3 };
+        const squadplan &plan = solorogue(c.clientnum) ? independent : plans[team_base(c.team)];
         d.move = d.strafe = 0;
         if(blackwood) d.jumpnext = false;
         client *frienddown = NULL, *enemy = NULL, *finish = NULL, *avoid = NULL;
@@ -282,7 +297,7 @@ namespace solo
             client *other = clients[i];
             if(&c == other || !outbreakfreshposition(other) || (blackwood && !attackable(other))) continue;
             float distance = c.state.o.dist(other->state.o);
-            if(other->team == c.team)
+            if(rescueteam(*other,c))
             {
                 if(!blackwood && other->life.bleedend && distance < rescue && (other->life.helper < 0 || other->life.helper == c.clientnum))
                 { frienddown = other; rescue = distance; }
@@ -333,7 +348,7 @@ namespace solo
         const float pursuit[] = { 20, 15, 17, 16 };
         const bool conserve = loud || ammo < 12 || local.count >= 6;
         const bool support = threat && threat->focus >= 0 && clients.inrange(threat->focus) &&
-                             clients[threat->focus]->team == c.team;
+                             rescueteam(*clients[threat->focus],c);
         const bool guard = b.guard >= 0 && threat && threat->o.dist(bodypoint(*clients[b.guard])) < 14;
         const bool shoot = threat && (immediate || guard || (!board && support &&
             danger <= (conserve ? 10 : threat->kind == SCREAMER ? 24 : pursuit[plan.style]+(b.role == REAR ? 3 : 0)) &&
@@ -890,7 +905,7 @@ void renderinfected()
         if(!w.hp && (!w.falling() || w.nocorpse)) continue;
         vec foot(w.o); foot.z -= w.eyeheight;
         const char *name = w.kind ? models[w.kind] : outbreak_layout::walker_models[w.variant];
-        const bool oneshot = w.strike || !w.hp;
+        const bool oneshot = w.strike || !w.hp || w.bruteState == infected::BRACE || w.bruteState == infected::RECOVER;
         const int level = solo_render::detail(camera1->o.dist(w.o), w.kind != WALKER,
                                               w.kind == APEX || oneshot || player1->scoping);
         string path;

@@ -2,6 +2,7 @@
 // before its position or seat count can influence hostility.
 static bool hostile(client &c, client &other, float distance, int now, client *&avoid)
 {
+    if(solorogue(c.clientnum) || solorogue(other.clientnum)) return true;
     const int team = team_base(c.team), foe = team_base(other.team);
     solo_relations::pair &relation = solo_director::relations[team][foe];
     const int style = plans[team].style;

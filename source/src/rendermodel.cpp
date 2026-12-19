@@ -618,6 +618,10 @@ static void playerlighting(playerent *d, int texture, const sqr *s)
     if(m_fourteam && d && texture < 0 && team_isactive(d->team))
     {
         const float *rgb = outbreak_color(team_base(d->team));
+#ifdef OUTBREAK_BROWSER_SOLO
+        static const float gray[] = {.78f,.78f,.78f};
+        if(solorogue(d->clientnum)) rgb = gray;
+#endif
         float light = max(0.65f, (s->r + s->g + s->b) / 765.0f);
         glColor3f(rgb[0]*light, rgb[1]*light, rgb[2]*light);
     }

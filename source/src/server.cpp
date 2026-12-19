@@ -111,6 +111,16 @@ struct servergame
 
 #ifdef OUTBREAK_BROWSER_SOLO
 // The embedded server is synchronous. Negative attacker IDs encode infected slots.
+// Logical membership is separate from the four fixed engine spawn teams.
+static int betrayals[MAXCLIENTS], friendlyDown[MAXCLIENTS];
+bool solorogue(int cn)
+{
+    return cn >= 0 && cn < MAXCLIENTS && betrayals[cn] >= 2;
+}
+static int soloFaction(const client &c)
+{
+    return solorogue(c.clientnum) ? OUTBREAK_TEAM_COUNT+c.clientnum : team_base(c.team);
+}
 static int solo_attacker = 0, solo_attackkind = 0;
 static void solo_event(const char *kind, int actor, int target, int value, int detail)
 {
@@ -901,6 +911,9 @@ int solorecovery(int cn)
 
 static bool rescueteam(const client &helper, const client &target)
 {
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(solorogue(helper.clientnum) || solorogue(target.clientnum)) return false;
+#endif
     return helper.team == target.team;
 }
 
@@ -1024,6 +1037,7 @@ static bool updatelives()
         if(solo_director::enabled())
         {
             sololoot::kits[i].begin(sololoot::RISE, sg->gamemillis, sololoot::RISE_MS);
+            friendlyDown[i] = -1;
             solo_event("revive", helper, i, outbreak_round::REVIVE_HEALTH, t.life.lives);
         }
 #endif
@@ -2266,7 +2280,7 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
         const int source = actor ? gun : solo_attackkind;
         if(target->life.bleedend)
         {
-            if(actor && actor->team == target->team) return;
+            if(actor && (actor == target || rescueteam(*actor,*target))) return;
             int taken = min(ts.health, damage);
             ts.health -= taken;
             if(actor) solo_director::opponentHit(*target,*actor,taken);
@@ -2287,6 +2301,7 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
         if(ts.health <= 0)
         {
             target->life.downer = attacker;
+            friendlyDown[target->clientnum] = actor && actor != target && rescueteam(*actor,*target) ? attacker : -1;
             solo_event("down", attacker, target->clientnum, target->life.lives, source);
         }
     }
@@ -4992,9 +5007,9 @@ int soloroster(int &ours, int &alive)
         if(!c.life.eliminated && !c.outbreakextracted && c.state.state == CS_ALIVE)
         {
             ++alive;
-            if(c.team == clients[0]->team) ++ours;
+            if(!i || rescueteam(c,*clients[0])) ++ours;
         }
-        if(!i || c.team != clients[0]->team) continue;
+        if(!i || !rescueteam(c,*clients[0])) continue;
         const char *status = c.outbreakextracted ? "Extracted" : c.life.eliminated ? "Out" :
                              c.life.redeployAt ? "Returning" : c.life.bleedend ? "Down" : "Active";
         const bool located = outbreakfreshposition(&c) && !c.life.eliminated && !c.outbreakextracted && !c.life.redeployAt;
@@ -5017,6 +5032,7 @@ int soloroster(int &ours, int &alive)
            clip.x, clip.y, clip.w, int(blocked));
         ++squad;
     }
+    EM_ASM({ if(Module.onSquadCount) Module.onSquadCount($0); }, squad);
     return count;
 }
 #endif
