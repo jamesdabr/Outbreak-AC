@@ -6,13 +6,37 @@
 
 namespace solo_render
 {
+    inline void infectedModel(string &path, const char *base, int level)
+    {
+        if(level) formatstring(path)("%s/lod%d", base, level);
+        else copystring(path, base);
+    }
+
+    inline int detail(float distance, bool predator, bool priority)
+    {
+        if(priority) return 0;
+        int level = distance < 20 ? 0 : distance < 50 ? 1 : distance < 100 ? 2 : 3;
+        return predator && level ? level-1 : level;
+    }
+
+    // Share interpolated vertices within each model/clip. Only the looping
+    // pose clock is sampled. Position, yaw and combat still update normally.
+    inline int poseBase(int now, int since, int level, int slot)
+    {
+        if(!level) return since;
+        const int hz = level == 1 ? 30 : level == 2 ? 15 : 8;
+        const int phase = (slot % (level == 1 ? 4 : 2))*137;
+        const int sampled = int((long long)now*hz/1000*1000/hz);
+        return now - sampled - phase;
+    }
+
     // Only active for the main Blackwood view, after minimap and reflection passes.
     struct View
     {
         bool active;
         struct Side { float x, y, z, offset; } sides[4];
-        double start, simulation, visibility, terrain, props, actors, objects;
-        int draws, models, rejected;
+        double start, simulation, visibility, terrain, props, ray, actors, objects;
+        int draws, models, rejected, infected[4];
         float nearest;
         string model;
 
@@ -21,6 +45,7 @@ namespace solo_render
             active = ob_browser_map::checkpoint && !minimap && !editmode;
             if(!active) return;
             draws = models = rejected = 0;
+            loopi(4) infected[i] = 0;
             nearest = 1e9f;
             model[0] = 0;
             // Clip-space inequalities w +/- x >= 0 and w +/- y >= 0.

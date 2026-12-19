@@ -1,6 +1,7 @@
 // Included only by the browser solo build's embedded mode 22 server.
 // Slot zero is the local browser. CPU slots share its map and physics, but have
 // their own server weapons, team membership, life timers and extraction state.
+#include "solorender.h"
 #include "stalker.h"
 #include "predator.h"
 #include <emscripten/emscripten.h>
@@ -873,6 +874,16 @@ void renderinfected()
         if(!w.hp && !w.falling()) continue;
         vec foot(w.o); foot.z -= w.eyeheight;
         const char *name = w.kind ? models[w.kind] : outbreak_layout::walker_models[w.variant];
-        rendermodel(name, w.clip|ANIM_DYNALLOC|(w.strike || !w.hp ? 0 : ANIM_LOOP), 0,0,foot,0,w.yaw,0,0,w.since,&w);
+        const bool oneshot = w.strike || !w.hp;
+        const int level = solo_render::detail(camera1->o.dist(w.o), w.kind != WALKER,
+                                              w.kind == APEX || oneshot || player1->scoping);
+        string path;
+        solo_render::infectedModel(path, name, level);
+        const int anim = w.clip | ANIM_DYNALLOC | (oneshot ? 0 : ANIM_LOOP) | (level ? ANIM_NOINTERP : 0);
+        const int base = solo_render::poseBase(lastmillis, w.since, level, i);
+        solo_render::View &view = solo_render::view;
+        const int before = view.models;
+        rendermodel(path, anim, 0,0,foot,0,w.yaw,0,0,base,&w);
+        if(view.active && view.models > before) view.infected[level]++;
     }
 }

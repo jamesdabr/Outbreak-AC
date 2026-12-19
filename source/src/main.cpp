@@ -1665,9 +1665,9 @@ EM_JS(void, browserfoundationmetrics, (int frames, int rendered, int actor, doub
 namespace ob_browser_map { bool checkpoint, walkthrough; int walksite; }
 EM_JS(void, publishgraphics, (double start, double sim, double visibility, double terrain, double props,
     double actors, double items, double end, double x, double y, double z, double yaw, double pitch,
-    int draws, int vertices, int models, int rejected, const char *nearModel), {
+    int draws, int vertices, int models, int rejected, const char *nearModel, double ray, int full, int medium, int low, int distant), {
     if(Module.onGraphics) Module.onGraphics(start, sim, visibility, terrain, props, actors, items, end,
-        x, y, z, yaw, pitch, draws, vertices, models, rejected, UTF8ToString(nearModel));
+        x, y, z, yaw, pitch, draws, vertices, models, rejected, UTF8ToString(nearModel), ray, full, medium, low, distant);
 });
 
 EM_JS(void, publishsolo, (const char *round, const char *action, int count, int ours, int total, float x, float y, float yaw, int time,
@@ -1854,7 +1854,8 @@ static void mainloopframe()
             extern vector<vertex> verts;
             publishgraphics(profile.start, profile.simulation, profile.visibility, profile.terrain, profile.props,
                profile.actors, profile.objects, emscripten_get_now(), camera1->o.x, camera1->o.y, camera1->o.z,
-               camera1->yaw, camera1->pitch, profile.draws, verts.length(), profile.models, profile.rejected, profile.model);
+               camera1->yaw, camera1->pitch, profile.draws, verts.length(), profile.models, profile.rejected, profile.model,
+               profile.ray, profile.infected[0], profile.infected[1], profile.infected[2], profile.infected[3]);
         }
 #endif
 #endif
@@ -2089,9 +2090,18 @@ static int browsermain()
     {
         // Decode infected meshes and skins before the round clock starts.
         // Otherwise the first visible wave stalls the character pass.
-        for(const char *name : outbreak_layout::walker_models) loadmodel(name);
+        auto preload = [](const char *name, int levels)
+        {
+            loopi(levels)
+            {
+                string path;
+                solo_render::infectedModel(path, name, i);
+                loadmodel(path);
+            }
+        };
+        for(const char *name : outbreak_layout::walker_models) preload(name, 4);
         const char *predators[] = { "outbreak/stalker", "outbreak/screamer", "outbreak/brute", "outbreak/apex" };
-        for(const char *name : predators) loadmodel(name);
+        loopi(4) preload(predators[i], i == 3 ? 1 : 3);
     }
 #endif
     localconnect(); // real deferred local handshake; never standalone multiplayer proof

@@ -1,10 +1,10 @@
 // Attribute each frame interval to the view that produced it. CPU submission
 // includes driver waits and is not a measurement of GPU execution time.
 const BlackwoodGraphics = (() => {
-  const stages=['simulation/audio','visibility','terrain/sky','props','characters','items','effects/HUD'];
+  const stages=['simulation/audio','visibility','terrain/sky','props','characters','items','effects/HUD','aim ray'];
   function bucket() {
     return {count:0,elapsed:0,within:0,slow:0,miss:0,max:0,ms:new Uint32Array(501),
-      costs:new Float64Array(stages.length),draws:0,vertices:0,models:0,rejected:0};
+      lod:new Uint32Array(4),costs:new Float64Array(stages.length),draws:0,vertices:0,models:0,rejected:0};
   }
   function add(b,dt,f) {
     b.count++;
@@ -14,7 +14,8 @@ const BlackwoodGraphics = (() => {
     if(dt>50) b.slow++;
     b.max=Math.max(b.max,dt);
     b.ms[Math.min(500,Math.round(dt))]++;
-    for(let i=0;i<stages.length;i++) b.costs[i]+=f.costs[i];
+    for(let i=0;i<stages.length;i++) b.costs[i]+=f.costs[i]||0;
+    if(f.lod) for(let i=0;i<4;i++) b.lod[i]+=f.lod[i]||0;
     b.draws+=f.draws;
     b.vertices+=f.vertices;
     b.models+=f.models;
@@ -29,7 +30,8 @@ const BlackwoodGraphics = (() => {
     return name+' · '+b.count+(b.count===1?' frame · ':' frames · ')+(1000*b.count/b.elapsed).toFixed(1)+' FPS · mean '+avg(b.elapsed)+
       ' ms · p95 '+percentile(b,.95)+' ms · p99 '+percentile(b,.99)+' ms · max '+b.max.toFixed(1)+
       ' ms · ≤17 ms '+(100*b.within/b.count).toFixed(1)+'% · >20 ms '+b.miss+' · >50 ms '+b.slow+'\n  '+stages.map((s,i)=>s+' '+avg(b.costs[i])).join(' | ')+
-      ' ms\n  terrain draws '+avg(b.draws)+' · vertices '+avg(b.vertices)+' · models submitted '+avg(b.models)+' · outside view '+avg(b.rejected);
+      ' ms\n  terrain draws '+avg(b.draws)+' · vertices '+avg(b.vertices)+' · models submitted '+avg(b.models)+' · outside view '+avg(b.rejected)+
+      '\n  infected submitted (full/medium/low/distant) '+Array.from(b.lod,avg).join('/');
   }
 
   function create() {
@@ -77,7 +79,7 @@ const BlackwoodGraphics = (() => {
         lines.push(Math.floor(second/60)+':'+String(second%60).padStart(2,'0')+' '+dt.toFixed(1)+' ms · CPU '+cpu.toFixed(1)+
           ' ms · largest '+stages[i]+' '+f.costs[i].toFixed(1)+' ms · '+f.zone+' '+[f.x,f.y,f.z].map(Math.round).join(',')+
           ' yaw '+Math.round(f.yaw)+'° pitch '+Math.round(f.pitch)+'° · '+f.draws+' terrain draws, '+f.vertices+' vertices, '+
-          f.models+' models · near aim '+(f.model||'none')+' · '+f.infected+' infected');
+          f.models+' models · near aim '+(f.model||'none')+' · '+f.infected+' infected · submitted by detail '+(f.lod||[]).join('/'));
       }
       return lines.join('\n');
     }

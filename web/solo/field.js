@@ -89,12 +89,12 @@ const Field = (() => {
   const telemetry=BlackwoodTelemetry.create();
   const graphics=BlackwoodGraphics.create();
   let roundTime=0;
-  function renderFrame(start,sim,visibility,terrain,props,actors,items,end,x,y,z,yaw,pitch,draws,vertices,models,rejected,model) {
+  function renderFrame(start,sim,visibility,terrain,props,actors,items,end,x,y,z,yaw,pitch,draws,vertices,models,rejected,model,ray=props,...lod) {
     if(document.hidden || (match && match.outcome!=='Interrupted')) return;
     const world=window.OUTBREAK_DIRECTOR?.world;
     const text=graphics.frame({start,x,y,z,yaw,pitch,draws,vertices,models,rejected,model,
       time:roundTime,zone:zone(x,y),infected:world ? world.walkers+world.predators : 0,
-      costs:[sim-start,visibility-sim,terrain-visibility,props-terrain,actors-props,items-actors,end-items]});
+      costs:[sim-start,visibility-sim,terrain-visibility,props-terrain,actors-ray,items-actors,end-items,ray-props],lod});
     const meter=el('fpsMeter');
     if(text && !meter.hidden) meter.textContent=text;
   }

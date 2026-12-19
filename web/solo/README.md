@@ -21,7 +21,9 @@ Solo records diagnostics even with the meter off. After a match or a return to t
 
 For a repeatable check, stand still near a pickup for a few seconds, look straight ahead, tilt down partway, then look nearly straight down. Repeat while running or during a horde. The report compares those views and records the slowest intervals from up to twelve distinct seconds. Each sample includes the district, camera coordinates and angles, infected count, terrain work, model count and an estimate of the model near the center of the view. A nearby model alone cannot establish the cause of a stall.
 
-Frame intervals include browser scheduling and presentation delays. The p95 and p99 values show the times within which 95% and 99% of frames completed, rounded to milliseconds. The CPU timings cover simulation and audio, visibility checks, terrain and sky, props, characters, items, effects and HUD. They include any time waiting for the graphics driver. GPU execution is not measured directly. Hidden-tab gaps are excluded.
+The graphics report lists infected submitted at full, medium, low and distant detail after visibility checks. Compare these counts with the total active population during extraction. Walkers switch at 20, 50 and 100 world units, with looping poses sampled at 30, 15 and 8 Hz beyond those distances. Movement continues every simulation step. Predators stay one tier more detailed. The Apex, attacks, collapses and scoped views always use full detail.
+
+Frame intervals include browser scheduling and presentation delays. The p95 and p99 values show the times within which 95% and 99% of frames completed, rounded to milliseconds. The CPU timings cover simulation and audio, visibility checks, terrain and sky, props, the aiming ray, characters, items, effects and HUD. They include any time waiting for the graphics driver. GPU execution is not measured directly. Hidden-tab gaps are excluded.
 
 ## Command radio, gunfire and music
 

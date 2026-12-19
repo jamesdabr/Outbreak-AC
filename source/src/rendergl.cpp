@@ -1285,6 +1285,9 @@ void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
     if(profile.active) profile.props = emscripten_get_now();
 #endif
     readdepth(w, h, worldpos);
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(profile.active) profile.ray = emscripten_get_now();
+#endif
 
     startmodelbatches();
     renderclients();

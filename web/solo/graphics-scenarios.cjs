@@ -3,7 +3,7 @@ const {create}=require('./graphics.js');
 const g=create();
 function frame(start,pitch=0,model='') {
   return g.frame({start,pitch,model,time:start,zone:'Gate',x:512,y:456,z:6,yaw:0,
-    infected:45,models:5,rejected:80,vertices:1234,draws:23,costs:[1,1,4,1,1,1,1]});
+    infected:45,models:5,rejected:80,vertices:1234,draws:23,lod:[1,2,0,1],costs:[1,1,4,1,1,1,1,0.5]});
 }
 assert.equal(g.summary('1280×720'),'');
 frame(0);
@@ -21,6 +21,9 @@ assert.match(report,/Looking down 15–45° · 1 frame/);
 assert.match(report,/Looking down 45°\+ · 2 frames/);
 assert.match(report,/largest terrain\/sky 4.0 ms.*pitch -45°.*near aim gun/);
 assert.match(report,/near aim kit/);
+assert.ok(report.includes("infected submitted (full/medium/low/distant) 1.0/2.0/0.0/1.0"));
+assert.ok(report.includes("aim ray 0.5 ms"));
+assert.ok(report.includes("submitted by detail 1/2/0/1"));
 g.reset();
 frame(12000);
 let text;

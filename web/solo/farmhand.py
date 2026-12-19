@@ -150,9 +150,29 @@ def build(folder, variant='farmhand'):
         config.append(f'md3anim "{channel}" {i*FRAMES} {FRAMES} {fps}')
     (folder / 'md3.cfg').write_text('\n'.join(config)+'\n')
     (folder / 'tris.md3').write_bytes(mesh(variant))
+    config[1] = 'md3skin body ../skin.png'
+    # Apex always uses the original mesh. Other predators stay one tier closer.
+    levels = 1 if variant == 'apex' else 3 if variant in PREDATORS else 4
+    for level in range(1, levels):
+        sub = folder / f'lod{level}'
+        sub.mkdir(exist_ok=True)
+        (sub / 'md3.cfg').write_text('\n'.join(config)+'\n')
+        (sub / 'tris.md3').write_bytes(mesh(variant, level))
 
 
-def mesh(variant='farmhand'):
+# Retain joints, shoulders, crown and ground contact on the original rig.
+# Each pair gives half-ring segments and the source rows to keep.
+DETAIL = {
+    'torso': [(6, (0,1,2,3,4,5,7,9,10,12)), (4, (0,2,3,5,8,10,12)), (3, (0,3,5,10,12))],
+    'head': [(6, (0,1,3,4,5,7,8,10)), (4, (0,2,5,7,10)), (2, (0,3,6,10))],
+    'arm': [(4, (0,1,2,3,5,6,7,8,10)), (3, (0,2,5,7,8,10)), (2, (0,2,5,10))],
+    'hand': [(4, (0,1,3,5)), (2, (0,1,5)), (2, (0,5))],
+    'leg': [(4, (0,1,2,3,4,5,6,8,10,11)), (3, (0,2,4,5,6,8,11)), (2, (0,2,5,8,11))],
+    'boot': [(4, (0,1,2,3,5)), (2, (0,3,5)), (2, (0,5))],
+}
+
+
+def mesh(variant='farmhand', level=0):
     custom = rig(variant)
     width, height, torso_depth = (.97, 1, .88) if variant == 'stalker' else VARIANTS.get(variant, (1, 1, 1))
     remap = None
@@ -172,6 +192,16 @@ def mesh(variant='farmhand'):
         # Row units are atlas pixels: height down from crown image edge, front
         # center, half-width, depth radius, offset toward camera, posed lateral
         # offset, rear center and rear half-width. Mirror paired limbs.
+        if level:
+            # Hand and thumb use the arm's deformation and skin mapping.
+            shape = part
+            if part == "arm":
+                if len(rows) == 3:  # thumb
+                    return
+                if len(rows) == 6:
+                    shape = 'hand'
+            steps, keep = DETAIL[shape][level-1]
+            rows = [rows[index] for index in keep]
         first = len(xyz)
         stride = steps + 1
         for rear in (False, True):
