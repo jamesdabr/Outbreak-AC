@@ -242,8 +242,11 @@ const Field = (() => {
     line(report,'div','MVP · '+(mvp||'No survivors extracted'));
     if(squads.length) line(report,'div','Squads · '+squads.map(s=>s.name+' '+s.total).join(' / '));
   }
+  function buildInfo() {
+    return {engine:globalThis.soloEngineBuild || 'unknown',web:globalThis.soloWebBuild || 'unknown'};
+  }
   function report({state,world,decisions,accepted,caps}) {
-    if(!match) match={start:Date.now(),seed:state.seed,rolls:state.rolls,caps,outcome:'Interrupted',log:[],omitted:0};
+    if(!match) match={start:Date.now(),build:buildInfo(),seed:state.seed,rolls:state.rolls,caps,outcome:'Interrupted',log:[],omitted:0};
     if(match.outcome!=='Interrupted') return;
     telemetry.report({state,world,decisions,accepted,caps});
     match.time=state.timeMs;
@@ -303,8 +306,9 @@ const Field = (() => {
     section.hidden=true;
     log.value='No Blackwood rounds saved yet.';
     list.onchange=()=>{
-      const {start,seed,rolls,caps,outcome,log:lines,review,omitted}=JSON.parse(localStorage.getItem(list.value));
-      const header=['Blackwood solo | '+new Date(start).toISOString()+' | '+outcome,JSON.stringify({seed,rolls,caps})];
+      const {start,build,seed,rolls,caps,outcome,log:lines,review,omitted}=JSON.parse(localStorage.getItem(list.value));
+      const header=['Blackwood solo | '+new Date(start).toISOString()+' | '+outcome,JSON.stringify({seed,rolls,caps}),
+        build ? 'Build · engine '+build.engine+' | web '+build.web : 'Build · not recorded'];
       const raw=['Population before orders. Shots cover the last 15 seconds.',
         ...(omitted?[omitted+' earlier snapshots omitted']:[]),...lines].join('\n');
       section.replaceChildren();
@@ -346,5 +350,5 @@ const Field = (() => {
     };
     el('history').showModal();
   }
-  return {renderFrame,update,trimSquad,mate,shot,report,history,options,cpu:telemetry.cpu,event:telemetry.event,loadout:telemetry.loadout};
+  return {buildInfo,renderFrame,update,trimSquad,mate,shot,report,history,options,cpu:telemetry.cpu,event:telemetry.event,loadout:telemetry.loadout};
 })();

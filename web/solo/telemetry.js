@@ -305,7 +305,8 @@ const BlackwoodTelemetry = (() => {
         }
       } else if(kind==='down') {
         accountLife(p,time,'downed');
-        p.friendlyDown=actor>=0 && actor!==target && !opponent ? actor : null;
+        p.friendlyDown=actor>=0 && actor!==target && p.team!==undefined && player(actor).team===p.team ? actor : null;
+        if(p.friendlyDown!=null) record(player(actor),time,'Friendly down · '+name(target));
         if(opponent) player(actor).enemyDowns++;
         totals.downs++; p.downs++;
         if(actor<0) counts[-detail-1].down++;
@@ -315,6 +316,11 @@ const BlackwoodTelemetry = (() => {
         accountLife(p,time,'waiting');
         // A delayed bleed-out can resolve after the downer has gone Rogue.
         if(opponent && p.friendlyDown!==actor) player(actor).enemyKills++;
+        if(p.friendlyDown!=null) {
+          const result=detail===-10?'bleed-out':detail===-11?'squad wipe':
+            actor<0?'infected finish':'rival execution';
+          objectives.push(clock(time)+' Friendly down by '+name(p.friendlyDown)+' · '+name(target)+' died by '+result);
+        }
         p.friendlyDown=null;
         totals.deaths++; p.deaths++;
         const attr=actor<0 ? 'infected #'+(-actor-1) : name(actor);
@@ -330,6 +336,7 @@ const BlackwoodTelemetry = (() => {
         record(p,time,cause);
         leave(p,time);
       } else if(kind==='revive') {
+        if(p.friendlyDown!=null) record(player(p.friendlyDown),time,'Friendly down cleared · '+name(target)+' revived');
         p.friendlyDown=null;
         const helper=player(actor);
         if(p.life==='downed' && actor!==target && p.team!==undefined && p.team===helper.team &&

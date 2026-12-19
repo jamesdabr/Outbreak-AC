@@ -1,6 +1,8 @@
 """Serve only the local solo page, its game bundle and the Desert preview."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from solo_version import revision
+import json
 import errno
 import shutil
 import sys
@@ -39,15 +41,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('Host') != address or self.path not in routes:
             return self.send_error(404)
         file, mime = routes[self.path]
+        prefix = b''
+        if self.path == '/field.js':
+            web = revision('web/solo/*.js', 'web/solo/index.html', 'web/solo/serve.py', 'web/solo/solo_version.py')
+            prefix = ('globalThis.soloWebBuild=' + json.dumps(web) + ';\n').encode()
         with file.open('rb') as src:
             self.send_response(200)
             self.send_header('Content-Type', mime)
-            self.send_header('Content-Length', str(file.stat().st_size))
+            self.send_header('Content-Length', str(file.stat().st_size + len(prefix)))
             self.send_header('Cache-Control', 'no-store')
             self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.end_headers()
             try:
+                if prefix:
+                    self.wfile.write(prefix)
                 shutil.copyfileobj(src, self.wfile)
             except (BrokenPipeError, ConnectionResetError):
                 pass

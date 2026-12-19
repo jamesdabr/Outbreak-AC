@@ -417,7 +417,7 @@ function fail(message) {
   music.play(null);
   const state = window.OUTBREAK_DIRECTOR?.state;
   const report = {
-    error: String(message), stack: message?.stack,
+    build: Field.buildInfo(), error: String(message), stack: message?.stack,
     map: byId('map').value, clock: byId('clock').textContent,
     position: window.OUTBREAK_DIAGNOSTICS?.player_position,
     elapsedMs: state?.timeMs, life: state?.players.find(p => p.id === 0)?.life,

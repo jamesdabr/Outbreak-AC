@@ -1,4 +1,6 @@
 """Compile the solo profile of the existing browser client into a local cache."""
+from solo_version import revision
+import hashlib
 import checkpoint
 import farmhand
 import survivor
@@ -98,7 +100,7 @@ def current(out):
         return False
     stamp = min(p.stat().st_mtime_ns for p in outputs)
     inputs = [*sources(), *SRC.rglob('*.h'), *(ROOT / 'source/enet/include').rglob('*.h'),
-              SRC / 'Makefile', HERE / 'controls.cfg', HERE / 'checkpoint.py', HERE / 'build.py',
+              SRC / 'Makefile', HERE / 'controls.cfg', HERE / 'checkpoint.py', HERE / 'build.py', HERE / 'solo_version.py',
               HERE / 'farmhand.py', HERE / 'crawler.py', HERE / 'survivor.py', *(HERE / (name + ext) for name in farmhand.PREDATORS for ext in ('.py', '.png')),
               *(farmhand.skin_path(name) for name in farmhand.VARIANTS),
               HERE / 'walkers/civic.py', HERE / 'walkers/industrial.py', ROOT / 'web/build/client-config.json',
@@ -111,6 +113,8 @@ def current(out):
 
 
 def build(out):
+    engine = revision('source/src', 'source/enet', 'web/build/client-config.json',
+                      'web/solo/*.py', 'web/solo/controls.cfg')
     out.mkdir(parents=True, exist_ok=True)
     layout = out / 'checkpoint_layout.h'
     models = ', '.join(f'"outbreak/{name}"' for name in farmhand.VARIANTS)
@@ -147,6 +151,10 @@ def build(out):
         subprocess.run(['em++', *map(str, objects), *PORTS, *CFG['link'],
                         '--profiling-funcs', '--preload-file', str(pack) + '@/outbreak', '-o', str(out / 'game.js')],
                        cwd=ROOT, check=True)
+    # Stamp the actual cached bundle. A later checkout may serve newer JS.
+    binary = hashlib.sha256((out / 'game.wasm').read_bytes()).hexdigest()[:12]
+    with (out / 'game.js').open('a') as js:
+        js.write('\nglobalThis.soloEngineBuild=' + json.dumps(engine + ' wasm ' + binary) + ';\n')
     print('Browser build ready.', flush=True)
 
 

@@ -146,6 +146,10 @@ The feed below your squad shows the five newest survivor downs and deaths, speci
 
 Rival squads can pass each other. Aggressive and opportunistic squads can initiate fights over shared supplies during Gather and at close encounters during Make the run. Damaging another squad gives it a minute to retaliate. Once the exit is confirmed, even cautious squads may fight nearby when seats are scarce. You can choose when to engage throughout.
 
+Every new **Director logs** export includes the engine revision at compile time, a short WebAssembly fingerprint and the web revision at page load. A cached engine can have an earlier revision than the web scripts. `+local` means the corresponding source had uncommitted changes. Older rounds show **Build · not recorded**. Crash downloads also include the available build IDs.
+
+For a friendly-fire review, check the shooter's history for downs and revives that cleared them. **Round review → Squads and extraction** records the cause of death after a friendly down. Warnings and Rogue declarations appear separately when the server sends them.
+
 In **Settings → Director logs**, choose **CPU decisions** to see roles, leader separation and rescue assignments. The round review records each squad’s first arrival within 90 units of a supply destination, recent stances and regional pacing counts. A hostile stance records willingness to engage. Check opponent damage to confirm a hit.
 
 ## Blackwood survival round

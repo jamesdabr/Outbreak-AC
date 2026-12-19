@@ -197,4 +197,31 @@ assert.match(result2.text,/Gather · Build 1/);
   assert.equal(result.squads.find(s=>s.name==='Red').escapes,2);
   assert.match(game.summary().text,/You declared Rogue/);
 }
+// The 14:34 Blackwood round. Server declarations must stay distinct from
+// death evidence, including when the downer is client zero.
+{
+  const game=create();
+  game.report({state:{timeMs:290000,phase:'Gather',regions:{},
+    players:[0,1,4,8,12].map(id=>({id,team:id%4,life:'active',lives:3}))},
+    world:{walkers:0,predators:0},caps:{walkers:96},accepted:[],decisions:[]});
+  game.event(292000,'down',0,12,3,5);
+  game.event(298000,'revive',4,12,40,3);
+  game.event(301000,'down',0,12,3,5);
+  game.event(308000,'down',0,8,3,6);
+  game.event(309000,'down',0,4,3,6);
+  game.event(315000,'death',-44,12,2,-1);
+  game.event(315000,'betrayal',0,12,1,0);
+  game.event(321000,'death',-28,8,2,-1);
+  const before=game.summary();
+  assert.match(before.histories[0].text,/Friendly down cleared · CPU 12 revived/);
+  assert.match(before.text,/5:15 You received final warning/);
+  assert.match(before.text,/5:21 Friendly down by You · CPU 08 died by infected finish/);
+  assert.doesNotMatch(before.text,/declared Rogue/);
+  game.event(321000,'rogue',0,8,2,0);
+  game.event(322000,'death',0,4,2,-11);
+  const after=game.summary();
+  assert.match(after.text,/5:21 You declared Rogue/);
+  assert.match(after.text,/CPU 04 died by squad wipe/);
+  assert.equal(game.scores().rows.find(r=>!r.id).points.PvP,0);
+}
 console.log('Solo telemetry and scoring scenarios passed.');
