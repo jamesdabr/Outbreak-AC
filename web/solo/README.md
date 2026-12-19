@@ -61,7 +61,7 @@ Frame intervals include browser scheduling and presentation delays. The p95 and 
 
 ## Command radio, gunfire and music
 
-Blackwood Solo uses fourteen prerecorded, synthetic Command transmissions. At 15:00, 10:00, 07:00 and 05:00 remaining, the operator reports the same extraction information shown on the map. The first defense, boarding, one-minute warning and last ten seconds also have calls. Music drops while Command speaks. **Settings → Radio volume** controls the voice independently. Set it to zero to keep just the captions.
+Blackwood Solo uses eighteen prerecorded, synthetic Command transmissions. Four calls cover the mid-round objectives, early intel and two supply caches. At 15:00, 10:00, 07:00 and 05:00 remaining, the operator reports the same extraction information shown on the map. The first defense, boarding, one-minute warning and last ten seconds also have calls. Music drops while Command speaks. **Settings → Radio volume** controls both the voice and the emergency siren. Set it to zero to keep just the captions.
 
 The recordings in `radio/` were synthesized offline using Kokoro v1.0 with a blend of the generic am_fenrir and am_onyx voices, then filtered and mixed with generated static and switch clicks. Playback requires no speech service or model download.
 
@@ -73,13 +73,28 @@ The score follows your survivor in Blackwood Solo. Nearby active Walkers bring i
 
 The tracks are original stereo recordings synthesized from the arrangements in [render.cjs](score/render.cjs). The launcher serves the included Ogg files directly. Regeneration is optional and uses Node and FFmpeg with libvorbis via `node web/solo/score/render.cjs`.
 
+## Optional tasks during Make the Run
+
+From **10:00 to 05:00 remaining**, hold **M** for the task list, locations and timers. The symbols also appear on the minimap within range. Command picks a supply hub that nearby squads can reach and puts the siren in a building nearby. During a regroup it favors a shorter trip for the nearest squad. A different district gets the recon terminal.
+
+| Marker | How to use it | What happens |
+| --- | --- | --- |
+| **R · Recon** | Stand inside the blue ring and hold **E** for five seconds. | At **07:30** your squad learns which exit has been ruled out. Finish after 07:30 but before 07:00 to get the remaining head start. Other squads can collect their own intel. Rogues must earn it independently. |
+| **! · Siren** | Stand inside the orange ring and hold **E** for three seconds. Leave as soon as it sounds. | For up to 45 seconds, Walkers within 120 units without a current target investigate the alarm. They can spot and pursue survivors on the way. All squads can hear the alarm. It takes 45 seconds to recharge after it stops. |
+| **+ · Supplies** | Reach the marked stash and use the normal pickup controls. | From **09:30 to 08:00** the first cache opens at a supply hub. From **06:45 to 05:15** another opens at the eliminated exit. Each has one pistol, rifle, sniper, grenade, health pack and vest. Every item is shared and can be claimed once. |
+
+Release **E** or leave the ring to cancel a hold. Combat, weapon actions, incapacitation or a grab can interrupt it. CPU squad leaders can take detours for intel, loot and diversions. Your teammates follow your lead while you are standing. Skipping every task leaves the final exit, seats and defense requirements unchanged. At 05:00 the siren shuts off and the task markers clear.
+
+After a round, open **Settings → Director logs → Make the Run** to review locations, claims, cache expiry, recon completions and Walker redirects. One Walker may respond more than once if it loses its target.
+
 ## Blackwood Solo extraction
 
 | Time remaining | Exit information |
 |---|---|
 | 15:00–10:00 | No active site is marked. |
 | 10:00 | The map marks all three possible sites. |
-| 07:00 | One site drops out. Both remaining sites are still possible. |
+| 07:30 | Squads with recon intel see two remaining sites. |
+| 07:00 | Everyone sees the same two remaining sites. |
 | 05:00 | The final site is confirmed and the directional marker appears. Redeployments close. |
 
 At 05:00 remaining the Director counts survivors and represented squads, including downed players who can still be revived. The seat count stays fixed until the round ends. These are the starting playtest values.

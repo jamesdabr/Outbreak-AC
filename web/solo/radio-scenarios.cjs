@@ -94,3 +94,17 @@ check('rogue');
 threats.rogue();
 check('rogue');
 console.log('Command calls, threat cooldowns, repeated updates, mute and round end passed.');
+const tasks=create({value:0},caption,{duck:on=>assert(!on)});
+tasks.report({timeMs:300000,players:[]},7);
+check('three');
+tasks.report({timeMs:310000,players:[]},7);
+check('ops');
+for(const id of ['cache','intel','salvage']) {
+  tasks.opportunity(id);
+  tasks.opportunity(id);
+  check(id);
+}
+assert.equal(timers.size,0);
+tasks.stop();
+tasks.opportunity('cache');
+assert.equal(timers.size,0);

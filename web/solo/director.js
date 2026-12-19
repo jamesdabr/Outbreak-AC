@@ -396,12 +396,34 @@
     });
   }
 
+  // Favor a cache that two surviving groups can reach. During regroup,
+  // give the nearest group a shorter trip instead. Never consult
+  // the selected exit. The siren is in the building beside the first cache.
+  function runPlan(hubs, state, seed) {
+    const groups = new Map();
+    for(const p of state?.players || []) {
+      if(p.life!=='active' || !p.position) continue;
+      const distances=groups.get(p.team) || hubs.map(()=>Infinity);
+      hubs.forEach((h,i)=>distances[i]=Math.min(distances[i],distance(h,p.position)));
+      groups.set(p.team,distances);
+    }
+    const scores=hubs.map((_,i)=>{
+      const d=[...groups.values()].map(g=>g[i]).sort((a,b)=>a-b);
+      const cost=state?.match?.beat==='Regroup' ? d[0] : d[1] ?? d[0];
+      return (cost ?? 0) + (d[0]<35 ? 100 : 0) + ((seed >>> (i*8))&255)*.55;
+    });
+    const hub=scores.indexOf(Math.min(...scores));
+    const recon=(hub+1+(seed>>>0)%3)%4;
+    return hub+4*recon;
+  }
+
   function observe(publish, newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]) {
     let events, frame, seed, extraction, nextHorde, world, recoveryUntil, responses, apexUsed, overrunUsed, orders, report;
     let fights, movement, reliefUntil, calls, anchors, returns;
     const kinds = ['Walker','Stalker','Screamer','Brute','Apex','Crawler'];
     return {
       reset() {
+        report = null;
         recoveryUntil = {};
         reliefUntil = {};
         fights = new Map();
@@ -418,6 +440,7 @@
         seed = newSeed();
         publish(null);
       },
+      runPlan(hubs) { return runPlan(hubs,report?.state,seed); },
       open(alive,teams) {
         extraction ??= {alive,teams,seats:capacity(alive,teams),boarding:0};
         return extraction.seats;
@@ -548,7 +571,7 @@
       finish() { publish(report); }
     };
   }
-  const api = {caps, capacity, snapshot, evaluate, observe, region};
+  const api = {caps, capacity, snapshot, evaluate, observe, region, runPlan};
   if(typeof module === 'object' && module.exports) module.exports = api;
   else window.BlackwoodDirector = api;
 })();

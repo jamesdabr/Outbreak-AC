@@ -172,6 +172,16 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #radar .confirmed{width:26.6667%}
 #world .confirmed{width:6.25%}
 #world .candidate{font-size:clamp(12px,1.7cqw,24px)}
+.pip.job{display:grid;place-items:center;font:800 1em/1 monospace;width:1.55em;background:#101715f5;border:1px solid;color:var(--inkColor)}
+#world .job{font-size:clamp(12px,2cqw,23px)}
+.recon{--inkColor:#89e2fa}.siren{--inkColor:#ffa579}.cache{--inkColor:#cff888}
+.sounding{background:#ae3e21!important;color:#fff!important}
+#dispatch{position:absolute;left:78%;width:20%;top:50%;transform:translateY(-50%);background:#0b110ff0;
+  padding:1em;font:500 clamp(11px,1.04cqw,18px)/1.4 ui-monospace,monospace;color:#e5e6db;pointer-events:none}
+#dispatch strong{font-size:.86em;letter-spacing:.14em;color:#b8beb1}
+#dispatch div{border-top:1px solid #ffffff30;padding-top:.7em;margin-top:.7em}
+#dispatch b{display:block;color:var(--inkColor);text-transform:uppercase;margin-bottom:.15em}
+#world[hidden] + #dispatch,#stage:has(#dispatch:not([hidden])):has(#world:not([hidden])) #field{display:none}
 #marker,#heading{z-index:1}
 .pip.down{background:white;outline:2px solid #da643b}
 .pip.shot{background:#ff683d;outline:1px solid #ff744e;outline-offset:3px}
@@ -276,6 +286,11 @@ dialog button+button{margin-left:2em}
   <div id="bar" hidden></div>
 </div>
 <div id="world" role="img" aria-label="Blackwood map. Your position is marked in red." hidden><i id="marker"></i></div>
+<div id="dispatch" hidden><strong>OPTIONAL / COMMAND</strong>
+  <div class="recon"><b>R · Recon</b><span></span></div>
+  <div class="siren"><b>! · Siren</b><span></span></div>
+  <div class="cache"><b>+ · Supplies</b><span></span></div>
+</div>
 <div id="roster" hidden><b id="counts"></b>Squad alive | Total alive<span id="personalScore"></span><div id="standings" hidden></div></div>
 <div id="hint" role="status">Loading map…</div>
 <a id="crashReport" hidden download="blackwood-crash.txt">Save crash report</a>
@@ -534,7 +549,20 @@ var Module = {
   },
   onCpuDecision: Field.cpu,
   onLoadout: Field.loadout,
-  onExitOptions(mask,sites) { Module.exitMask=mask; Field.options(mask,sites); },
+  onRunEvent(time,kind,who,site,value) {
+    Field.runEvent(time,kind,who,site,value);
+    if(kind==='cache' || kind==='salvage') radio.opportunity(kind);
+  },
+  onRun(data) {
+    Field.run(data);
+    const p=window.OUTBREAK_DIRECTOR?.state?.players.find(p=>p.id===0)?.position;
+    radio.siren(data && data.sounding>data.time ? (p ? Math.hypot(p[0]-data.siren[0],p[1]-data.siren[1]) : 250) : null);
+  },
+  onExitOptions(mask,sites,known=mask) {
+    Module.exitMask=mask;
+    if(known && known!==mask) radio.opportunity('intel');
+    Field.options(known,sites,known!==mask);
+  },
   onSquadCount: Field.trimSquad,
   onSquad(index, name, state, seconds, position, x, y, w, blocked) {
     const list = byId('squad');

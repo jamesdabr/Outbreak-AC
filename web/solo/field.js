@@ -1,4 +1,4 @@
-// Blackwood solo. Live map data comes only from squad updates and shot events.
+// Blackwood Solo. Public opportunities and squad intel come from the server.
 const Field = (() => {
   const el = id => document.getElementById(id);
   const mates = new Map(), shots = new Map(), exits = new Map();
@@ -23,7 +23,46 @@ const Field = (() => {
     }
     return group.get(id);
   }
-  function options(mask, sites) {
+  const jobs=new Map();
+  const names=['North campus','Market Square','Pine Trail','Freight Road','Highway Gate','Helipad','Rail Yard'];
+  const terminals=['School','Market','Ranger station','Freight depot'];
+  let brief=null;
+  function run(data) {
+    if(!brief && !data) return;
+    brief=data;
+    const panel=el('dispatch');
+    panel.hidden=!data;
+    if(!data) {
+      for(const p of jobs.values()) { p.mini.remove(); p.full.remove(); }
+      jobs.clear();
+      return;
+    }
+    const {time,early,publicAt,secured,sounding,ready,expiry,stock}=data;
+    const seconds=end=>Math.ceil((end-time)/1000)+'s';
+    function mark(name,symbol,show,text,pin=show) {
+      const row=panel.querySelector('.'+name);
+      row.hidden=!show;
+      if(show) {
+        const site=data[name+'Site'];
+        const location=name==='cache'?names[site]:terminals[site];
+        row.lastElementChild.textContent=location+' · '+text;
+      }
+      const p=point(jobs,name,'job '+name);
+      p.pos=pin ? data[name] : null;
+      for(const dot of [p.mini,p.full]) {
+        dot.textContent=symbol;
+        dot.classList.toggle('sounding',name==='siren' && sounding>time);
+        if(!pin) dot.hidden=true;
+      }
+    }
+    mark('recon','R',time<publicAt,secured ?
+      (time<early?'Intel secured. Update at 07:30.':'Early intel received. Two exits remain.') :
+      'Hold E for 5s to rule out one exit early.',time<publicAt && !secured);
+    mark('siren','!',true,sounding>time?'Drawing Walkers · '+seconds(sounding):
+      ready>time?'Recharging · '+seconds(ready):'Hold E for 3s to draw Walkers here for up to 45s.');
+    mark('cache','+',stock>0,stock+(stock===1?' item':' items')+' left · '+seconds(expiry)+' · Shared by all squads.');
+  }
+  function options(mask, sites, early=false) {
     const confirmed = mask && !(mask & (mask-1));
     const names = [];
     sites.forEach(([x,y],i)=>{
@@ -41,7 +80,8 @@ const Field = (() => {
     // Only hint at candidates. The final in-world waypoint comes from the server.
     if(!confirmed) {
       el('boarding').hidden = !names.length;
-      el('boarding').textContent = names.length ? 'Possible exits · '+names.join(' / ')+'\nHold M for map' : '';
+      const prompt=early?'Squad intel':brief?.secured && brief.time<brief.early?'Intel secured · 07:30':'Possible exits';
+      el('boarding').textContent = names.length ? prompt+' · '+names.join(' / ')+'\nHold M for map'+(brief?' & tasks':'') : '';
     }
   }
   function shot(time,x,y,id) {
@@ -153,6 +193,7 @@ const Field = (() => {
     const name=zone(x,y);
     if(el('zone').textContent!==name) el('zone').textContent=name;
     for(const p of exits.values()) place(p,x,y);
+    for(const p of jobs.values()) place(p,x,y);
     const pins=[{x:50,y:50}], radar=[{x:50,y:50}], map=[{x:x/10.24,y:y/10.24}];
     for(const p of mates.values()) locate(p,x,y,pins,radar,map);
     for(const [id,p] of shots) {
@@ -178,6 +219,21 @@ const Field = (() => {
     if(text && !meter.hidden) meter.textContent=text;
   }
   let match, lastSave=-Infinity, logSize=0;
+  function runEvent(time,kind,who,site,value) {
+    if(!match || match.outcome!=='Interrupted') return;
+    const item=['pistol','rifle','grenade','medicine','helmet','armour','sniper'][value-3];
+    const action={
+      ops:'Recon at '+terminals[site]+', siren at '+terminals[value],
+      cache:'Emergency supplies at '+names[site],salvage:'Abandoned supplies at '+names[site],
+      taken:'Collected '+item+' at '+names[site],empty:'Cache empty at '+names[site],
+      expired:'Cache expired at '+names[site]+' with '+value+' items',
+      recon:'Secured recon at '+terminals[site]+' for '+(['Red','Blue','Green','Gold'][value] || 'Rogue'),
+      siren:'Activated '+terminals[site]+' siren for '+Math.ceil(value/1000)+'s',
+      quiet:terminals[site]+' siren stopped · '+value+' Walker redirects'
+    }[kind];
+    const actor=who<0?'':who===0?'You · ':'CPU '+String(who).padStart(2,'0')+' · ';
+    (match.opportunities??=[]).push(time+'ms · '+actor+action);
+  }
   function append(line) {
     match.log.push(line);
     logSize+=line.length;
@@ -197,6 +253,7 @@ const Field = (() => {
       const key=prefix+match.start;
       const old=keys().filter(k=>k!==key);
       const review=telemetry.summary();
+      if(match.opportunities?.length) review.text+='\n\nMAKE THE RUN\n'+match.opportunities.join('\n');
       const canvas=el('canvas');
       review.graphics=graphics.summary(canvas.width+'×'+canvas.height);
       const data=JSON.stringify({...match,review});
@@ -308,7 +365,7 @@ const Field = (() => {
     section.hidden=true;
     log.value='No Blackwood rounds saved yet.';
     list.onchange=()=>{
-      const {start,build,seed,rolls,caps,outcome,log:lines,review,omitted}=JSON.parse(localStorage.getItem(list.value));
+      const {start,build,seed,rolls,caps,outcome,log:lines,review,omitted,opportunities}=JSON.parse(localStorage.getItem(list.value));
       const header=['Blackwood solo | '+new Date(start).toISOString()+' | '+outcome,JSON.stringify({seed,rolls,caps}),
         build ? 'Build · engine '+build.engine+' | web '+build.web : 'Build · not recorded'];
       const raw=['Population before orders. Shots cover the last 15 seconds.',
@@ -319,6 +376,7 @@ const Field = (() => {
         section.add(new Option('Complete report','all'));
         section.add(new Option('Round review','summary'));
         section.add(new Option('Director decisions','decisions'));
+        if(opportunities?.length) section.add(new Option('Make the Run','run'));
         if(review.cpu) section.add(new Option('CPU decisions','cpu'));
         if(review.graphics) section.add(new Option('Graphics performance','graphics'));
         review.histories.forEach((p,i)=>section.add(new Option(p.label,String(i))));
@@ -326,7 +384,7 @@ const Field = (() => {
       section.onchange=()=>{
         const key=section.value;
         const text=!review || key==='decisions' ? raw : key==='summary' ? review.text :
-          key==='cpu' ? review.cpu :
+          key==='run' ? opportunities.join('\n') : key==='cpu' ? review.cpu :
           key==='graphics' ? review.graphics :
           key==='all' ? [review.text,...(review.cpu?[review.cpu]:[]),...(review.graphics?[review.graphics]:[]),'SURVIVOR HISTORIES',...review.histories.map(p=>p.text),'DIRECTOR DECISIONS',raw].join('\n\n') :
           review.histories[Number(key)].text;
@@ -352,5 +410,5 @@ const Field = (() => {
     };
     el('history').showModal();
   }
-  return {buildInfo,renderFrame,update,trimSquad,mate,shot,report,history,options,cpu:telemetry.cpu,event:telemetry.event,loadout:telemetry.loadout};
+  return {buildInfo,renderFrame,update,trimSquad,mate,shot,report,history,options,run,runEvent,cpu:telemetry.cpu,event:telemetry.event,loadout:telemetry.loadout};
 })();

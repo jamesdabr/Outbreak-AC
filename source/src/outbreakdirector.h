@@ -16,6 +16,7 @@ extern bool infectedintersection(const vec &, const vec &, const playerent &, fl
 #include "soloextraction.h"
 #include "solorelations.h"
 #include "solosafety.h"
+#include "solorunstate.h"
 namespace solo_director
 {
     static bool enabled()
@@ -78,6 +79,11 @@ namespace solo_director
 
     static bool canboard() { return defense.openedAt != 0; }
 
+    static int knownSites(int now, const client &c)
+    {
+        return candidateMask(solo_run::intelTime(now,solo_run::state.secured[soloFaction(c)]));
+    }
+
     static void presence(int cn, bool present)
     {
         if(defending[cn] == present) return;
@@ -88,6 +94,7 @@ namespace solo_director
     static void reset()
     {
         seats = boarding = 0;
+        solo_run::state = solo_run::roundstate();
         rebuilding = false;
         loopi(MAXCLIENTS)
         {
@@ -169,10 +176,12 @@ namespace solo_director
     {
         if(!enabled() || !EM_ASM_INT({ return Module.director ? 1 : 0; })) return;
         const int now = outbreak_round::elapsed(sg->gamemillis);
+        solo_run::publish(now);
         const outbreak_layout::point *options = outbreak_layout::checkpoint_exits;
         EM_ASM({
-            if(Module.onExitOptions) Module.onExitOptions($0,[[$1,$2],[$3,$4],[$5,$6]]);
-        }, candidateMask(now), options[0].x, options[0].y, options[1].x, options[1].y, options[2].x, options[2].y);
+            if(Module.onExitOptions) Module.onExitOptions($0,[[$1,$2],[$3,$4],[$5,$6]],$7);
+        }, candidateMask(now), options[0].x, options[0].y, options[1].x, options[1].y, options[2].x, options[2].y,
+           clients.length() && team_isactive(clients[0]->team) ? knownSites(now,*clients[0]) : 0);
         if(seats) EM_ASM({
             Module.director.defend($0,$1,!!$2);
         }, boarding, defense.remaining, int(defense.paused()));

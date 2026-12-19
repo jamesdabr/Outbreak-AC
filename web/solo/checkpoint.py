@@ -8,6 +8,16 @@ EXITS = [(512, 456, 0), (320, 504, 0), (704, 504, 0)]
 HUBS = [(512, 270, 0), (512, 818, 0), (192, 504, 0), (840, 504, 0)]
 # Blackwood uses the otherwise unused akimbo map pickup for the sniper.
 PISTOL, RIFLE, GRENADE, HEALTH, HELMET, ARMOUR, SNIPER = range(3, 10)
+# School, market, ranger station and freight depot. Each is paired with
+# its nearby supply hub, with enough separation to lure a crowd away.
+TERMINALS = [(440, 234, 0), (452, 792, 0), (206, 426, 0), (812, 426, 0)]
+CACHE_LOAD = (RIFLE, ARMOUR, HEALTH, SNIPER, GRENADE, PISTOL)
+CACHE_OFFSETS = [
+    [(-6, -6), (0, -6), (6, -6), (-6, 0), (0, 0), (6, 0)],
+    [(-6, -2), (0, -2), (6, -2), (-6, 4), (0, 4), (6, 4)],
+    *[[(-4, -6), (2, -6), (8, -6), (-4, 0), (2, 0), (8, 0)]]*2,
+    *[[(-6, -6), (0, -6), (6, -6), (-6, 0), (0, 0), (6, 0)]]*3,
+]
 WALKS = [(512, 572, 0), (320, 556, 0), (704, 556, 0)]
 DISTRICTS = ("Cedar Heights", "North Orchard", "Blackwood Dairy", "Motor Works")
 SQUADS = [(144, 144, 148), (880, 144, 212), (144, 880, 32), (880, 880, 328)]
@@ -29,6 +39,8 @@ def layout():
             f'static const int checkpoint_yaw[] = {array(yaw for _, _, yaw in SQUADS)};\n'
             f'static const point checkpoint_exits[] = {array(array(p) for p in EXITS)};\n'
             f'static const point checkpoint_hubs[] = {array(array(p) for p in HUBS)};\n'
+            f'static const point checkpoint_terminals[] = {array(array(p) for p in TERMINALS)};\n'
+            f'static const int cache_size = {len(CACHE_LOAD)}, cache_sites = {len(CACHE_OFFSETS)};\n'
             f'static const point walkthrough_starts[] = {array(array(p) for p in WALKS)};\n')
 
 
@@ -888,6 +900,12 @@ class Site:
             for sx, sy, _ in group:
                 self.entity(sx, sy, 5, 2, yaw*10, 100)
 
+        # Keep this block last. The Solo server reserves these item IDs
+        # until Command opens a cache. Normal map pickups are independent.
+        for (x, y, _), offsets in zip(HUBS + EXITS, CACHE_OFFSETS, strict=True):
+            for (dx, dy), kind in zip(offsets, CACHE_LOAD, strict=True):
+                self.entity(x+dx, y+dy, 1, kind, 0)
+
     def overview(self):
         """Sample the built terrain so the map stays aligned with player coordinates."""
         parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">',
@@ -995,7 +1013,7 @@ class Site:
             if anchor[:2] not in ids:
                 raise ValueError(f'Exit off the navigation graph at {anchor}')
         pickups = [e[:3] for e in map(ENTITY.unpack, self.entities) if 3 <= e[4] <= 9]
-        for x, y, _ in [*EXITS, *HUBS, *WALKS, *pickups, *(p for group in STARTS for p in group)]:
+        for x, y, _ in [*EXITS, *HUBS, *TERMINALS, *WALKS, *pickups, *(p for group in STARTS for p in group)]:
             if not safe(x, y) or min((x-i)**2+(y-j)**2 for i, j in points) > step**2:
                 raise ValueError(f'Unreachable checkpoint anchor at {x}, {y}')
         return [(x, y, 2) for x, y in points], graph

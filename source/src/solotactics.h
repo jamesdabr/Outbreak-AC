@@ -1,5 +1,4 @@
-// Blackwood Solo only. All squad plans use the same public candidate mask
-// as the local player. Never route to the hidden server choice during RUN.
+// Blackwood Solo only. Only public or earned intel can guide a squad during RUN.
 enum approach { AGGRESSIVE, CAUTIOUS, OPPORTUNIST, OBJECTIVE };
 struct squadplan
 {
@@ -90,12 +89,50 @@ static bool inperimeter(const client &c)
     return vec(c.state.o).sub(sg->outbreakexit).sqrxy() <= radius*radius;
 }
 
+// Only an independent leader chooses a detour. Followers still provide
+// cover and scavenge on approach. Rescue, retreat and rearming come first.
+static solo_run::task detourFor(client &c, const squadplan &plan, int now, int &loot)
+{
+    using namespace solo_run;
+    if(!active(now) || state.hub < 0 || now < plan.departure) return NONE;
+    const vec here = c.state.o;
+    const bool recon = open(RECON,c,now);
+    if(recon && (plan.style == OBJECTIVE || here.dist(position(RECON)) < 95)) return RECON;
+    if((plan.style == OPPORTUNIST || plan.style == AGGRESSIVE) && open(SIREN,c,now) &&
+       here.dist(position(SIREN)) < 155)
+    {
+        if(state.use[c.clientnum].action == SIREN) return SIREN;
+        const vec bell = position(SIREN);
+        int nearby = 0;
+        loopi(WALKER_CAP)
+        {
+            const infected &w = zombie(i);
+            if(w.hp && w.kind == WALKER && w.focus < 0 && !w.strike && w.o.squareddist(bell) < 120*120 &&
+               ++nearby >= 3) return SIREN;
+        }
+    }
+    if(state.cache >= 0 && here.dist(position(CACHE)) < (plan.style == CAUTIOUS ? 150 : 490))
+    {
+        loopi(outbreak_layout::cache_size)
+        {
+            int id = itemBase(state.cache)+i;
+            if(!minds[c.clientnum].search.blocked(id,now) && wanted(c,sg->sents[id]))
+            {
+                loot = id;
+                return CACHE;
+            }
+        }
+    }
+    if(recon && plan.style == CAUTIOUS && here.dist(position(RECON)) < 340) return RECON;
+    return NONE;
+}
+
 static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &plan, int here)
 {
     const bool exit = outbreak_round::exit_open(now);
     const bool board = exit && solo_director::canboard();
     const int candidate = !exit && now >= plan.departure ?
-        publicsite(solo_director::candidateMask(now),plan.rank) : -1;
+        publicsite(solo_director::knownSites(now,c),plan.rank) : -1;
     client *leader = squadleader(c);
     bool fleeing = now < b.retreatUntil;
     const bool scout = b.role == SCOUT;
@@ -154,6 +191,18 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
         b.retarget = 0;
         b.goal = nearest(b.heard);
         return b.heard;
+    }
+    if(!exit && !leader && !fleeing && !unarmed)
+    {
+        b.objective = detourFor(c,plan,now,b.loot);
+        if(b.objective != solo_run::NONE)
+        {
+            vec goal = solo_run::position(b.objective);
+            if(b.loot >= 0) goal = vec(sg->sents[b.loot].x,sg->sents[b.loot].y,ents[b.loot].z);
+            b.goal = nearest(goal);
+            b.retarget = 0;
+            return goal;
+        }
     }
     if(exit || (candidate >= 0 && !leader))
     {

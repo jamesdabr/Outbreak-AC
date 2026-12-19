@@ -2249,6 +2249,13 @@ bool serverpickup(int i, int sender)         // server side item pickup, acknowl
         if (m_lss && sg->sents[i].type == I_GRENADE) cl->state.pickup(sg->sents[i].type); // get two nades at lss
     }
     e.spawned = false;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(solo_director::enabled() && solo_run::reserved(i))
+    {
+        solo_run::picked(i,sender);
+        return true;
+    }
+#endif
     if(!m_lms) e.spawntime = spawntime(e.type);
     return true;
 }
@@ -2942,6 +2949,9 @@ void startgame(const char *newname, int newmode, int newtime, bool notify)
                 e.transformtype(sg->smode);
                 server_entity se = { e.type, false, false, false, 0, sg->curmap->entpos_x[i], sg->curmap->entpos_y[i] };
                 sg->sents.add(se);
+#ifdef OUTBREAK_BROWSER_SOLO
+                if(ob_browser_map::checkpoint && i >= solo_run::firstItem(sg->curmap->numents)) continue;
+#endif
                 if(e.fitsmode(sg->smode)) sg->sents[i].spawned = sg->sents[i].legalpickup = true;
             }
         }

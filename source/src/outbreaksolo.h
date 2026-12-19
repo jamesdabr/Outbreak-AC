@@ -51,6 +51,7 @@ namespace solo
 
     struct brain
     {
+        solo_run::task objective = solo_run::NONE;
         int think, shot, goal, next, retarget, check, sequence, loot = -1;
         solo_combat::attacker incoming;
         solo_supply::search search;
@@ -136,6 +137,8 @@ namespace solo
     static bool advance(farmhand_actor &, const vec &, float);
     #include "soloinfected.h"
 }
+
+#include "solomissions.h"
 
 // Resolve at the physics position, even if the thrower has switched weapons.
 void sololoot::blast(const vec &origin)
@@ -348,6 +351,7 @@ namespace solo
 
     static void think(client &c, playerent &d, brain &b, int now)
     {
+        b.objective = solo_run::NONE;
         b.think = now + 130 + rnd(65);
         b.loot = -1;
         const bool blackwood = solo_director::enabled();
@@ -572,13 +576,16 @@ namespace solo
         }
         if(blackwood)
         {
+            if(aiming || urgent) b.objective = solo_run::NONE;
             if(!board && retreat && local.count >= 3 && local.distance >= 8 && d.move && now >= b.flankUntil)
                 chooseflank(d,b,local,delta,now);
             const char *action = board ? "board" : b.unsafeBody>=0 && !frienddown && !retreat && !aiming ? "unsafe rescue" : now < b.flankUntil && local.distance >= 8 ? "flank" : retreat ? (local.count >= 6 ? "escape crowd" :
                 local.distance < 8 ? "escape close" : loud ? "break noise" : "withdraw") :
                 frienddown ? "approach rescue" : b.guard >= 0 ? "cover rescue" :
                 aiming ? "cover" : local.count ? "avoid" : b.waiting ? "wait for squad" : b.regroup ? "regroup" :
-                b.loot >= 0 ? (!hasrounds(c) ? "find firearm" : "supply") : defending ? "defend" : exit ? "approach exit" : "route";
+                b.loot >= 0 ? (!hasrounds(c) ? "find firearm" : "supply") :
+                b.objective == solo_run::RECON ? "recon" : b.objective == solo_run::SIREN ? "siren" :
+                b.objective == solo_run::CACHE ? "cache" : defending ? "defend" : exit ? "approach exit" : "route";
             decide(c,b,now,action,local,ammo);
             if(control[c.clientnum].acid>=0 || (!board && (aiming || retreat || ((local.count || now < b.flankUntil) && d.move))))
             {
@@ -957,6 +964,7 @@ namespace solo
         if(solo_director::enabled())
         {
             assignsquads(now);
+            solo_run::update(now);
             moveinfected(now);
         }
         while(clients.length() < SLOTS)
@@ -982,6 +990,7 @@ namespace solo
             playerent &d = *getclient(i);
             if(b.sequence != d.lifesequence)
             {
+                solo_run::state.use[i] = solo_run::interaction();
                 b = brain(); b.sequence = d.lifesequence; b.spawned = now;
                 b.shot = now + 2500; b.think = now + rnd(500);
             }
@@ -996,6 +1005,8 @@ namespace solo
                 d.jumpnext = false;
             }
             else if(decision) think(c, d, b, now);
+            if(decision && solo_run::active(now) && solo_director::enabled())
+                solo_run::operate(c,d.combat.downed || b.objective == solo_run::CACHE ? solo_run::NONE : b.objective,now);
             moveplayer(&d, 4, true);
             c.state.o = d.o;
             c.state.o.z -= d.eyeheight;
@@ -1050,6 +1061,18 @@ void renderinfectionzones(void (*ring)(const vec &,float,float))
     using namespace solo;
     if(!solo_director::enabled()) return;
     int now = sg->gamemillis;
+    if(solo_run::state.hub >= 0 && solo_run::active(now))
+    {
+        for(solo_run::task t : solo_run::stations)
+        {
+            if(!solo_run::open(t,*clients[0],now) && !(t == solo_run::SIREN && solo_run::state.sounding > now)) continue;
+            vec point = solo_run::position(t);
+            point.z += .08f;
+            if(t == solo_run::RECON) glColor4f(.36f,.86f,.97f,.82f);
+            else glColor4f(1,.48f,.27f,.85f);
+            ring(point,3.7f,4);
+        }
+    }
     loopi(PREDATOR_CAP)
     {
         const infected &w = zombie(WALKER_CAP+i);
@@ -1084,6 +1107,7 @@ void renderinfectionzones(void (*ring)(const vec &,float,float))
 void renderinfected()
 {
     using namespace solo;
+    solo_run::render();
     static const char *models[] = { NULL, "outbreak/stalker", "outbreak/screamer", "outbreak/brute", "outbreak/apex", "outbreak/crawler" };
     loopi(POOL)
     {

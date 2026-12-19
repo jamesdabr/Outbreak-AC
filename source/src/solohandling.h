@@ -196,6 +196,7 @@ namespace sololoot
         {
             server_entity &e = sg->sents[id];
             e.spawned = ents[id].spawned = false;
+            if(solo_run::reserved(id)) { solo_run::picked(id,c.clientnum); return; }
             e.spawntime = spawntime(e.type);
             vector<int> &taken = collected[c.clientnum];
             if(taken.find(id) < 0) taken.add(id);
@@ -282,6 +283,7 @@ namespace sololoot
 
     void take(bool held)
     {
+        if(solo_run::take(held)) return;
         if(!held) { if(kits[0].doing == SWAP) kits[0].doing = READY; }
         else if(available(0)) interact(*clients[0]);
     }
@@ -360,6 +362,7 @@ namespace sololoot
             formatstring(text)("%s %d%%", label, clamp((now()-k.started)*100/k.duration, 0, 100));
             return text;
         }
+        if(const char *cue = solo_run::prompt()) return cue;
         firearm item;
         if(nearby(*clients[0], item) == -1)
         {
