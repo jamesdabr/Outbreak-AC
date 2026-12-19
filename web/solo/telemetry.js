@@ -61,8 +61,71 @@ const BlackwoodTelemetry = (() => {
         (gun>0 && gun!==7 ? ' '+mag+'/'+reserve : '')+', '+count(grenades,'grenade');
     }
 
+    // Keep CPU samples separate from the bounded survivor event histories.
+    const bots=new Map();
+    const withdrawals=new Set(['escape crowd','escape close','break noise','withdraw']);
+    function bot(id) {
+      if(!bots.has(id)) bots.set(id,{shots:0,elapsed:new Map(),last:null,downs:[],changes:[],
+        rescues:0,retreats:0,clear:0,caught:0,retreating:false,quietSince:null});
+      return bots.get(id);
+    }
+    function account(b,time) {
+      if(!b.last) return;
+      const {action,at}=b.last;
+      b.elapsed.set(action,(b.elapsed.get(action)||0)+Math.max(0,time-at));
+    }
+    function cpu(time,id,action,near,chasing,distance,ammo,gap) {
+      latest=Math.max(latest,time);
+      const b=bot(id);
+      account(b,time);
+      if(withdrawals.has(action)) {
+        if(!b.retreating) b.retreats++;
+        b.retreating=true;
+        b.quietSince=null;
+      } else if(b.retreating) {
+        if(chasing || (distance>=0 && distance<15)) b.quietSince=null;
+        else {
+          b.quietSince ??= time;
+          if(time-b.quietSince>=3000) { b.clear++; b.retreating=false; }
+        }
+      }
+      const text=clock(time)+' '+action+' · '+near+' near, '+chasing+' chasing, closest '+
+        (distance<0?'–':distance)+', ammo '+(ammo<0?'–':ammo)+', leader '+(gap<0?'self':gap);
+      if(b.last?.action!==action) {
+        if(action==='revive') b.rescues++;
+        if(b.changes.length===8) b.changes.shift();
+        b.changes.push(text);
+      }
+      b.last={action,at:time,text};
+    }
+    function cpuReport() {
+      if(!bots.size) return '';
+      const lines=['CPU DECISIONS · elapsed time',
+        'Near counts visible infected within 25 units. Chasing counts those targeting this CPU. Closest checks 32 units.',
+        'A retreat clears after 3 seconds without a pursuer or infected closer than 15 units. A down before that counts as caught.',
+        'Ammo includes reserve for the selected gun. Leader is distance to the standing leader. Shots exclude melee and grenades.'];
+      for(const [id,b] of [...bots].sort(([a],[b])=>a-b)) {
+        const times=new Map(b.elapsed);
+        if(b.last) times.set(b.last.action,(times.get(b.last.action)||0)+Math.max(0,latest-b.last.at));
+        lines.push('',name(id)+' · '+count(b.shots,'shot')+' · '+count(b.rescues,'revive attempt'),
+          'Retreats '+b.retreats+' · clear '+b.clear+' · caught '+b.caught+' · unresolved '+(b.retreats-b.clear-b.caught),
+          [...times].map(([key,ms])=>key+' '+seconds(ms)).join(' | '),
+          ...b.downs,'Recent changes',...b.changes);
+      }
+      return lines.join('\n');
+    }
     function event(time,kind,actor,target,value,detail) {
       latest=Math.max(latest,time);
+      if(kind==='cpuShot') { bot(actor).shots++; return; }
+      if(['down','death','extract','out'].includes(kind) && bots.has(target)) {
+        const b=bots.get(target);
+        account(b,time);
+        if(b.retreating && kind==='down') b.caught++;
+        b.retreating=false;
+        b.quietSince=null;
+        if(kind==='down' && b.last) b.downs.push(clock(time)+' down · last decision '+b.last.text);
+        b.last=null;
+      }
       if(kind==='strategy') {
         squad[actor]=teams[actor]+' '+strategies[value]+' · departure '+clock(detail);
         return;
@@ -244,9 +307,9 @@ const BlackwoodTelemetry = (() => {
       lines.push('', 'HORDES · '+count(waveCount,'wave')+', '+contacted+'/'+assigned+' assignments hit a survivor before reassignment, removal or death');
       if(waveCount>waves.length) lines.push('Showing the last '+waves.length+' waves');
       for(const w of waves) lines.push(clock(w.time)+' '+w.region+' '+w.event+' · '+w.contacted+'/'+w.orders+' made contact, '+count(w.attempts,'attempt')+', '+count(w.hits,'hit')+', '+w.damage+' HP dealt, '+count(w.downs,'down')+', '+count(w.stalls,'stall'));
-      return {text:lines.join('\n'),histories};
+      return {text:lines.join('\n'),histories,cpu:cpuReport()};
     }
-    return {event,loadout,frame,report,summary};
+    return {event,cpu,loadout,frame,report,summary};
   }
   return {create};
 })();

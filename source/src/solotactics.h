@@ -94,12 +94,14 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
     const int candidate = !exit && now >= plan.departure ?
         publicsite(solo_director::candidateMask(now),plan.rank) : -1;
     client *leader = squadleader(c);
-    bool regroup = leader && !exit && c.state.o.dist(leader->state.o) > 42;
+    bool fleeing = now < b.retreatUntil;
+    bool regroup = leader && !exit && c.state.o.dist(leader->state.o) > (fleeing ? 24 : 42);
     bool unarmed = gun == GUN_KNIFE;
     bool cautious = plan.style == CAUTIOUS;
     // Fresh redeployments need a weapon before crossing the map. During
     // defense only divert to nearby supplies while still outside the zone.
     float radius = exit ? 20 : unarmed ? 160 : regroup ? 14 : candidate >= 0 ? 36 : cautious ? 160 : 100;
+    if(fleeing) radius = min(radius,unarmed ? 40.f : 12.f);
     if(!board && (!exit || !inperimeter(c)))
         b.loot = supply(c,gun,now,radius);
     if(b.loot >= 0)
@@ -115,7 +117,7 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
         b.loot = -1;
     }
     bool investigateShots = plan.style == AGGRESSIVE || (plan.style == OPPORTUNIST && now+2000 < b.hearduntil);
-    if(!exit && !regroup && !unarmed && investigateShots && now < b.hearduntil &&
+    if(!fleeing && !exit && !regroup && !unarmed && investigateShots && now < b.hearduntil &&
        (!leader || leader->state.o.dist(b.heard) <= 72))
     {
         b.retarget = 0;

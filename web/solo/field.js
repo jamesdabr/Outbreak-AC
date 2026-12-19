@@ -205,14 +205,16 @@ const Field = (() => {
         section.add(new Option('Complete report','all'));
         section.add(new Option('Round review','summary'));
         section.add(new Option('Director decisions','decisions'));
+        if(review.cpu) section.add(new Option('CPU decisions','cpu'));
         if(review.graphics) section.add(new Option('Graphics performance','graphics'));
         review.histories.forEach((p,i)=>section.add(new Option(p.label,String(i))));
       }
       section.onchange=()=>{
         const key=section.value;
         const text=!review || key==='decisions' ? raw : key==='summary' ? review.text :
+          key==='cpu' ? review.cpu :
           key==='graphics' ? review.graphics :
-          key==='all' ? [review.text,...(review.graphics?[review.graphics]:[]),'SURVIVOR HISTORIES',...review.histories.map(p=>p.text),'DIRECTOR DECISIONS',raw].join('\n\n') :
+          key==='all' ? [review.text,...(review.cpu?[review.cpu]:[]),...(review.graphics?[review.graphics]:[]),'SURVIVOR HISTORIES',...review.histories.map(p=>p.text),'DIRECTOR DECISIONS',raw].join('\n\n') :
           review.histories[Number(key)].text;
         log.value=[...header,text].join('\n');
         log.scrollTop=0;
@@ -236,5 +238,5 @@ const Field = (() => {
     };
     el('history').showModal();
   }
-  return {renderFrame,update,mate,shot,report,history,options,event:telemetry.event,loadout:telemetry.loadout};
+  return {renderFrame,update,mate,shot,report,history,options,cpu:telemetry.cpu,event:telemetry.event,loadout:telemetry.loadout};
 })();

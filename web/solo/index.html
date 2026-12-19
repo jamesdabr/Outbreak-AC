@@ -447,6 +447,7 @@ var Module = {
   onGraphics(...args) { if(ready && !failed) Field.renderFrame(...args); },
   onGunfire: Field.shot,
   onSoloEvent: Field.event,
+  onCpuDecision: Field.cpu,
   onLoadout: Field.loadout,
   onExitOptions(mask,sites) { Module.exitMask=mask; Field.options(mask,sites); },
   onSquad(index, name, health, state, position) {

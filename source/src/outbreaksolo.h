@@ -49,19 +49,30 @@ namespace solo
     {
         int think, shot, goal, next, retarget, check, sequence, loot = -1;
         int hearduntil = 0, sidestepUntil = 0;
-        vec heard, previous;
+        int noise[6] = {}, cursor = 0, cover = -1, coverUntil = 0, retreatUntil = 0;
+        int hold = 0, sample = 0;
+        const char *action = NULL;
+        vec heading = vec(0,0,0), heard, previous;
         brain() : think(0), shot(0), goal(-1), next(-1), retarget(0), check(0), sequence(-1), previous(0,0,0) {}
     };
     static brain minds[SLOTS];
 
     void hearshot(const client &shooter)
     {
+        if(shooter.clientnum > 0) solo_event("cpuShot",shooter.clientnum,-1,0,0);
         // Store a point in time, never a reference to a moving opponent.
         for(int i = 1; i < clients.length() && i < SLOTS; ++i)
         {
             const client &listener = *clients[i];
-            if(listener.team == shooter.team || listener.life.locked() ||
-               listener.state.o.dist(shooter.state.o) > 120) continue;
+            if(listener.life.locked()) continue;
+            float distance = listener.state.o.dist(shooter.state.o);
+            if(listener.team == shooter.team)
+            {
+                brain &b = minds[i];
+                if(distance <= 40) { b.noise[b.cursor] = sg->gamemillis; b.cursor = (b.cursor+1)%6; }
+                continue;
+            }
+            if(distance > 120) continue;
             minds[i].heard = shooter.state.o;
             minds[i].hearduntil = sg->gamemillis + 4000;
         }
@@ -237,6 +248,7 @@ namespace solo
     }
 
     #include "solotactics.h"
+    #include "solosurvival.h"
 
     static void think(client &c, playerent &d, brain &b, int now)
     {
@@ -269,40 +281,58 @@ namespace solo
             else if(!other->life.locked() && distance < danger && visible(d.o, getclient(i)->o))
             { enemy = other; danger = distance; }
         }
-        infected *threat = NULL;
-        if(blackwood) loopi(POOL)
-        {
-            infected &w = zombie(i);
-            if(!w.hp) continue;
-            float distance = d.o.dist(w.o);
-            if(distance < danger && distance < 32 && visible(d.o,w.o)) { threat = &w; danger = distance; }
-        }
+        pressure local;
+        if(blackwood) local.observe(d,c.clientnum);
+        infected *threat = local.distance < danger && local.closest >= 0 ? &zombie(local.closest) : NULL;
+        if(threat) danger = local.distance;
+        const bool loud = b.noise[b.cursor] && now-b.noise[b.cursor] <= 4000;
+        const bool fragile = (c.state.health < 50 && !c.state.armour) || c.life.lives == 1;
+        if(local.count >= 6 || local.distance < 8 || (local.chasing && local.distance <= 15) ||
+           (local.count >= 3 && (fragile || loud))) b.retreatUntil = now+1100;
+        const bool retreat = now < b.retreatUntil;
         // Protect the rescuer at close range. Other squad members remain
         // free to defend when a teammate already has a helper.
         bool immediate = blackwood && danger < 8;
         if(frienddown && !immediate && canassist(c, *frienddown) && visible(d.o, getclient(frienddown->clientnum)->o))
         {
+            if(blackwood) decide(c,b,now,"revive",local,-1);
             c.life.intent = frienddown->clientnum;
             return;
         }
         stopassisting(c);
-        if(blackwood && sololoot::kits[c.clientnum].doing == sololoot::SWAP) return;
+        if(blackwood && !immediate && sololoot::kits[c.clientnum].doing == sololoot::SWAP)
+        {
+            decide(c,b,now,"swap",local,-1);
+            return;
+        }
         const int gun = blackwood ? choosegun(c) : firearm(c.state);
         bool finishing = !frienddown && !threat && !enemy && finish && !board;
         if(finishing) { enemy = finish; danger = finishRange; }
         const float engagement[] = { 49, 18, 30, 24 };
-        bool engage = blackwood ? (defending || finishing || danger < (board ? 8 : threat ? 32 : engagement[plan.style]))
+        const int ammo = gun == GUN_KNIFE ? 0 : c.state.mag[gun]+c.state.ammo[gun];
+        const float pursuit[] = { 20, 15, 17, 16 };
+        const bool conserve = loud || ammo < 12 || local.count >= 6;
+        const bool support = threat && threat->focus >= 0 && clients.inrange(threat->focus) &&
+                             clients[threat->focus]->team == c.team;
+        const bool shoot = threat && (immediate || (!board && support &&
+            danger <= (conserve ? 10 : threat->kind == SCREAMER ? 24 : pursuit[plan.style]) &&
+            !covered(c,local.closest,now)));
+        bool engage = blackwood ? (threat ? shoot : defending || finishing || danger < (board ? 8 : engagement[plan.style]))
                                : (!run || danger < 18) && (!exit || danger < 8);
-        if((threat || enemy) && (!frienddown || immediate) && engage && (gun != GUN_KNIFE || danger < 3.5f))
+        bool aiming = (threat || enemy) && (!frienddown || immediate) && engage && (gun != GUN_KNIFE || danger < 3.5f);
+        if(aiming)
         {
             vec aim = finishing ? bodypoint(*enemy) : threat ? threat->o : getclient(enemy->clientnum)->o;
             if(!finishing) aim.z -= .6f;
             vec delta = vec(aim).sub(d.o);
             d.yaw = atan2f(delta.y, delta.x)/RAD + 90;
             d.pitch = atan2f(delta.z, sqrtf(delta.sqrxy()))/RAD;
+            int prior = b.shot;
             fire(c, d, threat ? NULL : enemy, aim, gun, now);
-            if(!board)
+            if(threat && prior != b.shot) { b.cover = local.closest; b.coverUntil = now+450; }
+            if(!board && !threat && !retreat)
             {
+                if(blackwood) decide(c,b,now,"PvP",local,ammo);
                 if(!defending && danger > 15) d.move = 1;
                 else if(!defending && gun != GUN_KNIFE) d.strafe = (now/1300 + c.clientnum)%2 ? 1 : -1;
                 return;
@@ -337,8 +367,11 @@ namespace solo
         bool close = d.o.dist(direct) < 11 && visible(d.o, direct);
         vec aim = close || b.next < 0 || here == b.goal ? direct : nodes[b.next];
         vec delta = vec(aim).sub(d.o);
-        d.yaw = atan2f(delta.y, delta.x)/RAD + 90;
-        d.pitch = 0;
+        if(!aiming || board)
+        {
+            d.yaw = atan2f(delta.y, delta.x)/RAD + 90;
+            d.pitch = 0;
+        }
         float stop = blackwood && !board && !frienddown && b.loot < 0 && (close || here == b.goal) ? 3.f : 1.f;
         d.move = delta.sqrxy() > stop*stop ? 1 : 0;
         if(now >= b.check)
@@ -351,6 +384,19 @@ namespace solo
             }
             b.check = now + 750;
             b.previous = d.o;
+        }
+        if(blackwood)
+        {
+            const char *action = board ? "board" : retreat ? (local.count >= 6 ? "escape crowd" :
+                local.distance < 8 ? "escape close" : loud ? "break noise" : "withdraw") :
+                aiming ? "cover" : frienddown ? "approach rescue" : local.count ? "avoid" :
+                b.loot >= 0 ? "supply" : exit ? "defend" : "route";
+            decide(c,b,now,action,local,ammo);
+            if(!board && (aiming || retreat || (local.count && d.move)))
+            {
+                evade(d,b,local,delta,retreat,now);
+                return;
+            }
         }
         if(blackwood && d.move && now < b.sidestepUntil) d.strafe = c.clientnum%2 ? 1 : -1;
     }
