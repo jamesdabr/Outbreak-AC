@@ -166,7 +166,8 @@ namespace solo_run
             if(!w.hp || w.kind != solo::WALKER || w.focus >= 0 || w.strike || w.held >= 0 ||
                w.o.squareddist(point) > 120*120 || (w.forget > now && vec(w.target).sub(point).sqrxy() < 1)) continue;
             solo::investigate(w,point,now);
-            w.forget = state.sounding;
+            w.waveUntil = 0;
+            w.lureUntil = w.forget = state.sounding;
             ++state.redirected;
         }
     }

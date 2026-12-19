@@ -59,6 +59,8 @@ namespace solo
         bool armed = false;
         int hearduntil = 0, sidestepUntil = 0;
         int noise[6] = {}, cursor = 0, cover = -1, coverUntil = 0, retreatUntil = 0;
+        int fallback = -1, regroupUntil = 0;
+        vec abandoned = vec(0,0,0);
         int hold = 0, sample = 0, flankUntil = 0;
         int role = 0, formationAt = 0, waitUntil = 0, waitAgain = 0;
         int patient = -1, guard = -1, retryRescue = 0, unsafeBody = -1, following = -1;
@@ -74,8 +76,10 @@ namespace solo
         if(victim > 0 && victim < SLOTS) minds[victim].incoming.hit(attacker,sg->gamemillis);
     }
 
+    static void hearfire(const vec &foot, int now);
     void hearshot(const client &shooter)
     {
+        hearfire(shooter.state.o,sg->gamemillis);
         if(shooter.clientnum > 0) solo_event("cpuShot",shooter.clientnum,-1,0,0);
         // Store a point in time, never a reference to a moving opponent.
         for(int i = 1; i < clients.length() && i < SLOTS; ++i)
@@ -200,7 +204,7 @@ namespace solo
         {
             // After drawing an empty slot for a replacement, complete the
             // normal timed swap before switching back to the loaded sidearm.
-            if(k.active < sololoot::KNIFE_SLOT && k.type(1-k.active) >= 0 &&
+            if(minds[c.clientnum].fallback<0 && k.active < sololoot::KNIFE_SLOT && k.type(1-k.active) >= 0 &&
                !c.state.mag[k.type(k.active)] && !c.state.ammo[k.type(k.active)])
             {
                 sololoot::firearm item;
@@ -212,7 +216,7 @@ namespace solo
             }
             // Matching ammo collects automatically. Draw a spent firearm
             // only when we need to swap it for a different type.
-            if(best == sololoot::KNIFE_SLOT && k.type(0) >= 0 && k.type(1) >= 0)
+            if(minds[c.clientnum].fallback<0 && best == sololoot::KNIFE_SLOT && k.type(0) >= 0 && k.type(1) >= 0)
             {
                 sololoot::firearm item;
                 if(sololoot::nearby(c,item) != -1 && item.mag+item.reserve > 0) best = 0;
@@ -408,6 +412,7 @@ namespace solo
         // An idle Walker must not hide a special winding up behind it.
         const int focus = local.distance >= 8 && local.attacking >= 0 ? local.attacking : local.closest;
         infected *threat = focus >= 0 ? &zombie(focus) : NULL;
+        if(blackwood && withdrawFromHorde(c,b,d,local,focus,enemy,returning,now,board)) return;
         const bool urgent = local.distance < 8 || local.attacking >= 0;
         const float reach = threat ? d.o.dist(threat->o) : 33.f;
         const bool loud = b.noise[b.cursor] && now-b.noise[b.cursor] <= 4000;
@@ -1001,6 +1006,7 @@ namespace solo
             const bool decision = now >= b.think;
             if(d.combat.downed)
             {
+                b.fallback = -1; b.regroupUntil = b.retreatUntil = 0;
                 if(b.patient >= 0 || b.guard >= 0) rescuejob(c,b,-1,-1);
                 d.move = d.strafe = 0;
                 d.jumpnext = false;
@@ -1014,7 +1020,7 @@ namespace solo
             c.outbreakpositionmillis = now;
             if(!d.combat.downed && decision)
             {
-                if(sololoot::enabled() && c.life.intent < 0)
+                if(sololoot::enabled() && c.life.intent < 0 && b.fallback < 0)
                 {
                     sololoot::kit &k = sololoot::kits[i];
                     if(!b.armed && k.active < sololoot::KNIFE_SLOT && k.doing == sololoot::READY && c.state.mag[k.type(k.active)] > 0)

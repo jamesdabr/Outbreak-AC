@@ -8,8 +8,9 @@ function scan(now,phase,players,{actors=[],commit=false}={}) {
   director.begin(now,phase,phase===2?[144,144,0]:null);
   players.forEach(([x,y,team,protectedNow],id)=>
     director.player(id,team,0,100,-1,[x,y,0],90,20,3,protectedNow));
-  actors.forEach(([slot,kind])=>director.actor(slot,kind,160,144,35,false));
-  for(let i=0;i<20;i++) director.site(100+i,100+i*5,164,0);
+  actors.forEach(([slot,kind])=>director.actor(slot,kind,160,144,35,false,0,16,0,true,false));
+  director.routes(0,15);
+  for(let i=0;i<20;i++) director.site(100+i,100+i*5,164,0,42+i,i%3);
   const count=director.plan();
   if(commit) for(let i=0;i<count;i++) director.accept(i,i);
   director.finish();

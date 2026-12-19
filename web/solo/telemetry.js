@@ -27,7 +27,7 @@ const BlackwoodTelemetry = (() => {
     let peak=0, peakPredators=0, capMs=0, last=null, peakShots=0;
     function player(id) {
       if(!players.has(id)) players.set(id,{
-        id, headshots:0, assists:0, rescues:0, rescuedAt:new Map(), enemyDowns:0, enemyKills:0,
+        id, damageTaken:0, lastPvp:-Infinity, headshots:0, assists:0, rescues:0, rescuedAt:new Map(), enemyDowns:0, enemyKills:0,
         activeMs:0, accounted:0, milestones:0, history:[], omitted:0, dealt:0, received:0, infected:0, hunted:0,
         kills:species.map(()=>0), revives:0, downs:0, deaths:0, finishes:0, visits:0,
         entered:null, defense:0, foes:new Map(), fights:0, swarms:0, lastContact:-Infinity, lastSample:-Infinity
@@ -108,7 +108,7 @@ const BlackwoodTelemetry = (() => {
     const bots=new Map(), beats=new Map(), stances=[];
     const roles=['lead','scout','support','rear guard'];
     const attitudes=['pass','retaliate','supplies','encounter','seats','threat','avoid'];
-    const withdrawals=new Set(['flank','escape crowd','escape close','break noise','withdraw']);
+    const withdrawals=new Set(['flank','escape horde','escape crowd','escape close','break noise','withdraw']);
     function bot(id) {
       if(!bots.has(id)) bots.set(id,{shots:0,firstGun:[null],aims:new Map(),elapsed:new Map(),last:null,downs:[],changes:[],
         formation:{samples:0,far:0,max:0,roles:new Set()}, rescue:[0,0,0],
@@ -124,6 +124,7 @@ const BlackwoodTelemetry = (() => {
       latest=Math.max(latest,time);
       const b=bot(id);
       account(b,time);
+      if(action==='escape horde' && b.last?.action!==action) b.hordeRetreat=time;
       if(withdrawals.has(action)) {
         if(!b.retreating) b.retreats++;
         b.retreating=true;
@@ -170,6 +171,13 @@ const BlackwoodTelemetry = (() => {
     }
     function event(time,kind,actor,target,value,detail) {
       latest=Math.max(latest,time);
+      if(kind==='roundFired') {
+        // Attribute each accepted firearm round once, to the closest wave
+        // currently pressuring the shooter (not to every wave in the area).
+        const p=player(actor);
+        if(p.wave && time-p.underPressure<=2000) p.wave.rounds++;
+        return;
+      }
       if(kind==='confirm') return;
       if(kind==='crawl') { control.converted++; return; }
       if(kind==='rally') { control.calls++; control.rallied+=value; return; }
@@ -302,6 +310,8 @@ const BlackwoodTelemetry = (() => {
       const opponent=actor>=0 && actor!==target && p.team!==undefined &&
         player(actor).team!==undefined && player(actor).team!==p.team;
       if(kind==='damage') {
+        p.damageTaken+=value;
+        if(opponent) player(actor).lastPvp=p.lastPvp=time;
         if(actor<0) {
           const c=counts[-detail-1];
           c.hit++; c.damage+=value;
@@ -309,6 +319,8 @@ const BlackwoodTelemetry = (() => {
           contact(p,time,species[-detail-1]);
           totals.infected+=value;
           if(slot) {
+            slot.wave.first ??= time;
+            slot.wave.victims.add(target);
             slot.wave.hits++;
             slot.wave.damage+=value;
             if(!slot.hit) { slot.hit=true; slot.wave.contacted++; contacted++; }
@@ -396,6 +408,55 @@ const BlackwoodTelemetry = (() => {
       }
     }
 
+    // Sample before assigning new orders. Actor positions describe the
+    // previous assignments, and the server can reuse a slot in this scan.
+    function samplePressure(time,roster,actors) {
+      const active=new Map(), close=new Map();
+      for(const s of roster) {
+        const p=player(s.id);
+        p.wave=null;
+        if(s.life==='active' && s.position) active.set(s.id,s.position);
+      }
+      for(const a of actors) {
+        const w=slots.get(a.id)?.wave, pos=active.get(a.owner);
+        if(!w || !pos || !a.pressing || time>w.until+15000) continue;
+        const gap=Math.hypot(pos[0]-a.x,pos[1]-a.y);
+        if(gap>30) continue;
+        if(gap<=15) close.set(w,(close.get(w)||0)+1);
+        const p=player(a.owner);
+        if(!p.wave || gap<p.gap) { p.wave=w; p.gap=gap; p.underPressure=time; }
+        w.first ??= time;
+        if(w.last!==time) {
+          if(w.last!=null && time-w.last<=2500) w.pursuit+=time-w.last;
+          w.last=time;
+        }
+        let track=w.tracks.get(a.owner);
+        if(!track) {
+          track={origin:pos,damage:p.damageTaken,downs:p.downs,deaths:p.deaths,peak:0,
+            fighting:time-p.lastPvp<=4000};
+          w.tracks.set(a.owner,track);
+        }
+        track.seen=time;
+      }
+      for(const w of waves) {
+        if(time>w.until+15000) continue;
+        w.peak15=Math.max(w.peak15,close.get(w)||0);
+        for(const [id,t] of w.tracks) {
+          if(t.done) continue;
+          const pos=active.get(id), p=player(id);
+          if(!pos || p.downs!==t.downs || p.deaths!==t.deaths) { t.done=true; continue; }
+          const retreat=bots.get(id)?.hordeRetreat;
+          if(retreat>=w.first-1000 && retreat<=t.seen+1000) t.withdrawing=true;
+          t.peak=Math.max(t.peak,Math.hypot(pos[0]-t.origin[0],pos[1]-t.origin[1]));
+          if(t.peak>=35 && t.fighting && time-p.lastPvp>=6000) t.interrupted=true;
+          if(time-t.seen>=4000) {
+            t.escaped=t.peak>=35 && !w.victims.has(id) && p.damageTaken===t.damage;
+            t.done=true;
+          }
+        }
+      }
+    }
+
     function report({state,world,accepted,decisions,caps}) {
       const time=state.timeMs;
       const arc=state.match;
@@ -436,6 +497,7 @@ const BlackwoodTelemetry = (() => {
         }
       }
       for(const actor of world.retired || []) { retired++; slots.delete(actor.id); hunters.delete(-actor.id-1); }
+      samplePressure(time,state.players,world.actors || []);
       for(const a of accepted) {
         if(a.kind==='Redirect') redirects++;
         else {
@@ -450,7 +512,7 @@ const BlackwoodTelemetry = (() => {
         const until=decision?.response?.until ?? time;
         let wave=regions.get(a.region);
         if(!wave || wave.until!==until || wave.event!==a.event) {
-          wave={time,until,event:a.event,region:a.region,orders:0,contacted:0,attempts:0,hits:0,damage:0,downs:0,stalls:0};
+          wave={time,until,tracks:new Map(),victims:new Set(),peak15:0,pursuit:0,rounds:0,event:a.event,region:a.region,orders:0,contacted:0,attempts:0,hits:0,damage:0,downs:0,stalls:0};
           regions.set(a.region,wave);
           waveCount++;
           if(waves.length===100) waves.shift();
@@ -500,7 +562,18 @@ const BlackwoodTelemetry = (() => {
       }
       lines.push('', 'HORDES · '+count(waveCount,'wave')+', '+contacted+'/'+assigned+' assignments hit a survivor before reassignment, removal or death');
       if(waveCount>waves.length) lines.push('Showing the last '+waves.length+' waves');
-      for(const w of waves) lines.push(clock(w.time)+' '+w.region+' '+w.event+' · '+w.contacted+'/'+w.orders+' made contact, '+count(w.attempts,'attempt')+', '+count(w.hits,'hit')+', '+w.damage+' HP dealt, '+count(w.downs,'down')+', '+count(w.stalls,'stall'));
+      lines.push('Approach within 30 units. Displaced at 35 units. Possible PvP break and clean escape are inferred from movement, damage and time clear.');
+      for(const w of waves) {
+        const tracked=[...w.tracks.values()], displaced=tracked.filter(t=>t.peak>=35);
+        lines.push(clock(w.time)+' '+w.region+' '+w.event+' · '+w.contacted+'/'+w.orders+' made contact, '+count(w.attempts,'attempt')+', '+count(w.hits,'hit')+', '+w.damage+' HP dealt, '+count(w.downs,'down')+', '+count(w.stalls,'stall')+
+          ' · first approach '+(w.first==null?'unseen':seconds(w.first-w.time))+
+          ', peak within 15 '+w.peak15+', displaced '+displaced.length+'/'+tracked.length+
+          ', CPU retreats '+displaced.filter(t=>t.withdrawing).length+
+          ', furthest retreat '+Math.round(Math.max(0,...tracked.map(t=>t.peak)))+
+          ', possible PvP breaks '+tracked.filter(t=>t.interrupted).length+
+          ', pursuit '+seconds(w.pursuit)+', rounds fired '+w.rounds+
+          ', escaped unhurt '+tracked.filter(t=>t.escaped).length);
+      }
       return {text:lines.join('\n'),histories,cpu:cpuReport()};
     }
     return {event,cpu,loadout,frame,report,summary,scores};

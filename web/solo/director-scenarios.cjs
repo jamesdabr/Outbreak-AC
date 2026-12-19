@@ -57,12 +57,12 @@ function check(name,options,patch,expected) {
 }
 const hold=['HOLD',0,0,0];
 check('Quiet Gather',{time:120000,shots:0},{},hold);
-check('Gunfire in Gather',{time:120000,shots:6},{},['INVESTIGATE',4,7,0]);
-check('Standard firefight',{},{},['REINFORCE',4,11,0]);
+check('Gunfire in Gather',{time:120000,shots:6},{},['INVESTIGATE',4,6,0]);
+check('Standard firefight',{},{},['REINFORCE',4,15,0]);
 check('Seeded surprise',{seed:1973,shots:31},{},['OVERRUN',4,15,1]);
 check('Surprise spent',{seed:1973,shots:31},{overrunUsed:true},['HORDE',4,16,0]);
 check('Sustained firefight',{shots:111},{overrunUsed:true},['OVERRUN',4,15,1]);
-check('Revive under fire',{revive:true},{},['REINFORCE',4,10,0]);
+check('Revive under fire',{revive:true},{},['REINFORCE',4,14,0]);
 check('Cooldown',{},{recoveryUntil:{NW:550000}},hold);
 check('Full but mobile',{},{walkers:caps.walkers},['REINFORCE',4,0,0]);
 check('All slots reserved',{},{walkers:caps.walkers-2,pendingWalkers:2,available:[]},hold);
@@ -108,7 +108,7 @@ assert.equal(evaluate(recent,population())[0].reason,'Quiet region');
 // Replay an accepted event followed by a second decision in the same region.
 const during=generate({time:540000,seed:1973});
 const first=run(during,population()).decisions[0];
-const next=population({walkers:17,available:[],local:{NW:17},overrunUsed:true,
+const next=population({walkers:21,available:[],local:{NW:21},overrunUsed:true,
   recoveryUntil:{NW:during.timeMs+first.recoveryMs}});
 assert.equal(run(generate({time:545000,seed:1973}),next).decisions[0].reason,'Regional recovery');
 assert.equal(run(generate({time:550000,seed:1973}),next).decisions[0].reason,'Local group sufficient');
@@ -143,17 +143,18 @@ function tick(time,{accept=false,shots=0,walkers=0,predators=0,sites=24}={}) {
   director.begin(time,0,null);
   director.player(0,0,0,100,-1,[144,144,0]);
   director.player(1,1,0,100,-1,[148,144,0]);
-  for(let i=0;i<walkers;i++) director.actor(i,0,165,144,54,false);
+  for(let i=0;i<walkers;i++) director.actor(i,0,165,144,54,false,1,17,0,true,false);
   for(let i=0;i<predators;i++) director.actor(caps.walkers+i,2,165,144,110,false);
-  for(let i=0;i<sites;i++) director.site(i,180+i,144,0);
+  director.routes(0,15); director.routes(1,15);
+  for(let i=0;i<sites;i++) director.site(i,180+i,144,0,36+i,0);
   const orders=director.plan();
   if(accept) for(let i=0;i<orders;i++) director.accept(i);
   director.finish();
   return report.decisions[0].event;
 }
 for(const [shots,event,goal] of [[0,'PATROL',7],[5,'PATROL',7],[6,'INVESTIGATE',11],[15,'INVESTIGATE',11],
-  [16,'REINFORCE',15],[30,'REINFORCE',15],[31,'HORDE',21],[60,'HORDE',21],
-  [61,'LARGE HORDE',32],[100,'LARGE HORDE',32],[101,'OVERRUN',43],[111,'OVERRUN',43]]) {
+  [16,'REINFORCE',19],[30,'REINFORCE',19],[31,'HORDE',21],[60,'HORDE',21],
+  [61,'LARGE HORDE',32],[100,'LARGE HORDE',32],[101,'OVERRUN',73],[111,'OVERRUN',73]]) {
   director.reset();
   assert.equal(tick(6000,{shots,accept:true}),event);
   assert.equal(report.decisions[0].goal,goal);
@@ -169,19 +170,23 @@ assert.equal(tick(8000,{shots:10,walkers:11,accept:true}),'REINFORCE');
 assert.equal(tick(9000,{shots:15,walkers:15,accept:true}),'HORDE');
 assert.equal(tick(10000,{shots:30,walkers:21,accept:true}),'LARGE HORDE');
 assert.equal(tick(11000,{shots:50,walkers:32,predators:1,accept:true}),'OVERRUN');
-assert.equal(report.accepted.length,11);
-assert.equal(tick(12000,{walkers:42,predators:1}),'HOLD');
-assert.equal(tick(17000,{walkers:42,predators:1,accept:true}),'OVERRUN');
-assert.equal(report.accepted.length,1);
+assert.equal(report.accepted.length,16);
+assert.equal(tick(12000,{walkers:48,predators:1}),'HOLD');
+assert.equal(tick(14000,{walkers:48,predators:1,accept:true}),'OVERRUN');
+assert.equal(report.accepted.length,16);
 director.reset();
 assert.equal(tick(6000,{shots:111,accept:true}),'OVERRUN');
 assert.equal(report.accepted.length,16);
 assert.equal(tick(9000,{walkers:15,predators:1,accept:true}),'OVERRUN');
 assert.equal(report.accepted.length,16);
-assert.equal(tick(12000,{walkers:31,predators:1,accept:true}),'OVERRUN');
-assert.equal(report.accepted.length,12);
-assert.equal(tick(18000,{walkers:43,predators:1,accept:true}),'HOLD');
-assert.equal(tick(19000,{walkers:43,predators:0,accept:true}),'OVERRUN');
+assert.equal(tick(12000,{shots:111,walkers:31,predators:1,accept:true}),'OVERRUN');
+assert.equal(report.accepted.length,16);
+assert.equal(tick(15000,{shots:111,walkers:47,predators:1,accept:true}),'OVERRUN');
+assert.equal(report.accepted.length,16);
+assert.equal(tick(18000,{walkers:63,predators:1,accept:true}),'OVERRUN');
+assert.equal(report.accepted.length,10);
+assert.equal(tick(21000,{walkers:73,predators:1,accept:true}),'HOLD');
+assert.equal(tick(24000,{shots:111,walkers:73,predators:0,accept:true}),'OVERRUN');
 assert.deepEqual(report.accepted.map(a=>a.kind),['Screamer']);
 // Only committed orders advance timers. Partial periodic waves can be
 // completed even after the global horde timer has moved on.
@@ -195,7 +200,7 @@ assert.equal(report.accepted.length,15);
 assert.equal(tick(120999),'PATROL');
 assert.equal(tick(121000),'HORDE');
 
-const reserve = {...live,walkers:caps.walkers-25,available:[],local:{}};
+const reserve = {...live,walkers:caps.walkers-50,available:[],local:{}};
 assert.ok(run(generate({time:569999,shots:0}),reserve).walkers>0);
 assert.equal(run(generate({time:570000,shots:0}),reserve).walkers,0);
 assert.equal(run(generate({time:570000,shots:61}),{...reserve,predators:2}).specials,0);
@@ -211,7 +216,8 @@ assert.equal(director.open(4,1),8);
 // if a different survivor enters the area on the next scan.
 director.begin(600000,2,[320,504,0]);
 director.player(8,2,0,100,-1,[321,504,0]);
-director.site(42,400,504,8);
+director.routes(8,15);
+director.site(42,400,504,8,79,0);
 director.plan();
 assert.equal(director.order(0).kind,4);
 director.finish();
@@ -223,12 +229,13 @@ director.player(1,1,0,100,-1,[350,504,0]);
 director.player(2,2,1,0,-1,[343,504,0]);
 assert.equal(director.distant(475,504),false);
 assert.equal(director.distant(481,504),true);
-director.actor(0,0,355,504,54,false);
-director.actor(1,0,600,504,54,false);
-director.actor(2,0,367,504,54,true);
-director.actor(3,0,880,504,54,true);
+director.routes(0,15);
+director.actor(0,0,355,504,54,false,1,5,0,true,false);
+director.actor(1,0,600,504,54,false,-1,999,-1,false,false);
+director.actor(2,0,367,504,54,true,1,17,0,false,false);
+director.actor(3,0,880,504,54,true,-1,999,-1,false,false);
 director.retired(4,0);
-for(let i=0;i<20;i++) director.site(i,400+i,504,0);
+for(let i=0;i<20;i++) director.site(i,400+i,504,1,50+i,0);
 const waveSize=director.plan();
 for(let i=0;i<waveSize;i++) director.accept(i);
 director.finish();
@@ -245,11 +252,12 @@ director.player(0,0,3,100,-1,null);
 director.player(1,1,0,100,-1,[345,504,0]);
 director.player(2,2,1,0,-1,null);
 assert.equal(director.distant(800,800),false);
-for(let i=0;i<12;i++) director.site(i,400+i,504,1);
+director.routes(1,15);
+for(let i=0;i<12;i++) director.site(i,400+i,504,1,55+i,0);
 director.plan();
 director.finish();
 assert.equal(report.decisions[0].event,'EXIT HORDE');
-assert.equal(report.decisions[0].goal,25);
+assert.equal(report.decisions[0].goal,50);
 assert.equal(report.world.apexUsed,true);
 assert.equal(report.decisions[0].commands[0].kind,'Brute');
 assert.equal(report.state.extraction.paused,true);
@@ -273,10 +281,10 @@ assert.equal(report.world.apexUsed,false);
 director.reset();
 director.begin(15000,0,null);
 director.player(0,0,0,100,-1,[144,144,0]);
-for(let i=0;i<5;i++) director.actor(i,0,155,144,54,false);
-director.actor(5,0,223,144,54,true);
-director.actor(6,0,151,144,54,true);
-for(let i=7;i<caps.walkers;i++) director.actor(i,0,900,900,54,true);
+for(let i=0;i<5;i++) director.actor(i,0,155,144,54,false,0,11,0,true,false);
+director.actor(5,0,223,144,54,true,0,79,0,false,false);
+director.actor(6,0,151,144,54,true,0,7,0,false,false);
+for(let i=7;i<caps.walkers;i++) director.actor(i,0,900,900,54,true,-1,999,-1,false,false);
 assert.equal(director.plan(),1);
 assert.equal(director.order(0).kind,-1);
 assert.equal(director.order(0).id,6);
@@ -293,7 +301,8 @@ function scene(time,{ammo=30,hp=100,lives=-2,armor=0,size=2,loot=false,x=144,fir
   if(rescue) pacing.player(9,0,1,1,0,[x,144,0],0,0,1);
   if(loot) for(let kind=0;kind<3;kind++) pacing.supply(x+10,144,kind);
   pacing.supply(x+100,144,0); // Outside every survivor's local search.
-  for(let i=0;i<24;i++) pacing.site(i,x+55+i,144,0);
+  pacing.routes(0,15);
+  for(let i=0;i<24;i++) pacing.site(i,x+55+i,144,0,55+i,0);
   const orders=pacing.plan();
   if(accept) for(let i=0;i<orders;i++) pacing.accept(i,i);
   pacing.finish();
@@ -345,12 +354,13 @@ assert.equal(firefight.goal,5);
 assert.equal(scene(45100).event,'HORDE'); // Unaccepted orders start no timers.
 const peak=scene(46000,{accept:true});
 assert.equal(peak.pace.beat,'Peak');
-assert.equal(peak.goal,17);
+assert.equal(peak.goal,18);
 assert.equal(scene(48999).reason,'Regional recovery');
 const partial=scene(50000);
 assert.equal(partial.pace.reason,'Completing wave');
-assert.equal(partial.commands[0].sites.length,1);
-const relief=scene(65000);
+assert.equal(partial.commands[0].sites.length,2);
+scene(51000,{accept:true});
+const relief=scene(66000);
 assert.equal(relief.pace.reason,'Recent horde');
 assert.equal(relief.goal,4);
 assert.equal(scene(78000).goal,7);
@@ -361,7 +371,7 @@ pacing.reset();
 const finale=scene(600000,{phase:2,ammo:0,hp:20});
 assert.equal(finale.pace.beat,'Finale');
 assert.equal(finale.pace.goalDelta,0);
-assert.equal(finale.goal,27);
+assert.equal(finale.goal,52);
 
 let trials=0;
 for(const seed of [1,1973,8,1972]) for(const safe of [true,false]) {

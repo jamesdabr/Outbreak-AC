@@ -14,13 +14,14 @@ function scan(time,players,{shots=0,remaining=60000,armed=true,commit=false,acto
   }
   for(let i=0;i<shots;i++) d.activity(time,x,456,false);
   d.begin(time,phase,phase===2?exit:null);
-  players.forEach(({team,life},id)=>d.player(id,team,life,100,-1,life<2?[x,456,0]:null,
+  players.forEach(({team,life},id)=>d.player(id,team,life,life===4?0:100,-1,life<2?[x,456,0]:null,
     armed && life<2 ? 90 : 0,50,life===4?2:3));
-  actors.forEach(([id,kind])=>d.actor(id,kind,x,450,50,false));
+  actors.forEach(([id,kind])=>d.actor(id,kind,x,450,50,false,0,6,3,true,false));
+  d.routes(0,15);
   // Intentionally group the offers by direction.
   if(!blocked) for(let i=0;i<20;i++) {
     const angle=Math.floor(i/5)*Math.PI/2;
-    d.site(i,512+Math.cos(angle)*(45+i%5),456+Math.sin(angle)*(45+i%5),0);
+    d.site(i,512+Math.cos(angle)*(45+i%5),456+Math.sin(angle)*(45+i%5),0,45+i%5,Math.floor(i/5));
   }
   const n=d.plan();
   if(commit) for(let i=0;i<n;i++) d.accept(i,i);
@@ -57,11 +58,11 @@ const rivals=roster(8);
 let decision=scan(600000,rivals,{commit:true});
 assert.equal(frame.state.match.mode,'Contested');
 assert(!d.intercepting());
-assert.equal(decision.goal,30);
+assert.equal(decision.goal,73);
 const seats=frame.state.extraction.seats;
 assert.equal(seats,4);
-assert.equal(frame.accepted.length,16);
-assert.equal(new Set(frame.accepted.map(a=>Math.floor(a.id/5))).size,4);
+assert.equal(frame.accepted.length,15);
+assert.equal(new Set(frame.accepted.map(a=>Math.floor(a.id/5))).size,3);
 telemetry.report(frame);
 const squad=roster(3);
 squad.forEach(p=>p.team=0);
@@ -69,7 +70,7 @@ squad[2].life=1;
 decision=scan(620000,squad,{remaining:40000,actors:[[caps.walkers,3]]});
 assert.equal(frame.state.match.mode,'Squad');
 assert(d.intercepting());
-assert.equal(decision.goal,31);
+assert.equal(decision.goal,57);
 assert(decision.commands.some(c=>c.kind==='Screamer'));
 telemetry.report(frame);
 const rogue=roster(2);
@@ -82,7 +83,7 @@ decision=scan(639000,last,{remaining:19000,commit:true});
 assert.equal(frame.state.match.mode,'Solo');
 assert.equal(frame.state.match.step,2);
 assert.equal(frame.state.extraction.seats,seats);
-assert.equal(decision.goal,35);
+assert.equal(decision.goal,60);
 assert(decision.commands.some(c=>c.kind==='Stalker'));
 assert(frame.accepted[0].id<5); // east, in the runner's direction
 telemetry.report(frame);

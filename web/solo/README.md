@@ -114,11 +114,11 @@ The Director groups survivors within 80 units of the final site across district 
 
 | Remaining competition | Exit defense |
 | --- | --- |
-| Contested | Multiple groups remain. The target is capped at 30 common infected when rivals share the approach, or 32 when one group has arrived. |
-| Squad | A single group has multiple survivors left. The Director can pair a Brute with a Screamer and raise the target by four at each defense milestone. |
+| Contested | Multiple groups remain. Each additional squad on the approach adds three to the target. |
+| Squad | A single group has multiple survivors left. The Director can pair a Brute with a Screamer and raise the target by five at each defense milestone. |
 | Solo | One survivor remains. The Director favors approaches ahead of a moving runner, can send a Stalker to intercept, and raises the target by five per milestone. |
 
-The defense milestones are **40 and 20 seconds remaining** on the shared hold. Progress can decay back across a milestone. Squad and solo targets start at 25 plus adjustments for defenders and noise and cap at 40. Some Walkers in these two scenarios anticipate a visible defender’s movement. Stopping, changing direction or breaking sight can foil them. The Director reassesses surviving groups without changing the locked seats. New exit waves stop at boarding. Existing infected keep attacking.
+The defense milestones are **40 and 20 seconds remaining** on the shared hold. Progress can decay back across a milestone. All three scenarios target 50–80 common infected. Each additional defender adds two to the target, each noise tier adds two, and each milestone adds five. Some Walkers anticipate a visible defender’s movement. Stopping, changing direction or breaking sight can foil them. The Director reassesses surviving groups without changing the locked seats. New exit waves stop at boarding. Existing infected keep attacking.
 
 ## Blackwood map and match review
 
@@ -128,24 +128,29 @@ Open **Settings → Director logs** from the menu, choose a round and select the
 
 Full-round totals are retained while detailed history is bounded. The report keeps the latest 80 entries per survivor, 100 detailed waves and up to 260,000 characters of recent Director decisions. The browser keeps up to five rounds locally, including interrupted matches. A crash can lose the last few seconds. Use the same browser profile and launcher address. The launcher prefers port 54614. If it is busy, the temporary address has separate history.
 
-The Director counts engaged Walkers within 96 units of their nearest standing survivor. Idle Walkers within 95 units can be redirected. A zombie more than 130 units from every living survivor for ten seconds can be removed when unseen and disengaged. Stale survivor positions block removal. These decisions and the seat count appear in the log.
+The Director counts a common infected once when it has a target within 36 units of travel or is closing on a survivor’s vicinity along a route of up to 48 units. It records approaching wave members separately so the next scan can allow for reinforcements still on the way. Stalled infected and long detours do not satisfy the pressure target. An idle Walker or Crawler needs a route of at most 42 units to be redirected. The global ceiling still includes distant and idle infected. An unseen, disengaged infected can be retired after ten seconds more than 130 units from every living survivor. Stale positions block removal.
 
 ### Noise and hordes
 
-Gunfire from opposing squads in the same region adds up over 15 seconds. A louder band can interrupt the regional cooldown. Targets include engaged Walkers already nearby.
+The Director listens for shots within 60 units of a standing survivor. It considers both volume over the last 15 seconds and the length of the current exchange. The stronger response wins. A gap over three seconds starts a new exchange. Noise fades between three and nine seconds of quiet. Moving clear of the shooting also ends the local escalation. A higher tier can interrupt recovery.
 
-| Shots | Response | Walker target |
-|---|---|---|
-| 0–5 | Patrol | 6–10 |
-| 6–15 | Investigate | 10–14 |
-| 16–30 | Reinforce | 14–18 |
-| 31–60 | Horde | 20–25 |
-| 61–100 | Large horde with a Predator if available | 30–40 |
-| 101+ | Overrun | 40–60 |
+| Shots in the exchange | Sustained fire | Response | Common infected target |
+|---|---|---|---|
+| 0–5 | Under 5 seconds | Patrol and local investigation | 6–10 |
+| 6–15 | 5 seconds | Investigate | 8–12 |
+| 16–30 | — | Reinforce | 18–25 |
+| 31–60 | 10 seconds | Horde | 18–25 |
+| 61–100 | 20 seconds | Large horde | 30–45 |
+| Same large horde trigger | Multiple squads firing | Major engagement | 45–65 |
+| 101+ | 30 seconds | Overrun | 70–100 |
 
-Periodic hordes aim for 15–25 Walkers. A seeded surprise can escalate a firefight during Make the run. A single update can request up to 16 new infected and redirect up to 16 idle Walkers. The engine rechecks visibility, clearance and routes before accepting each order. Spawn restrictions can leave waves below target. Revives and downs do not suppress reinforcements.
+Periodic hordes aim for 18–25. A seeded surprise can escalate a firefight during Make the run. The Director chooses an open escape direction on the navigation grid and keeps that lane out of the new wave. It aims for 60% of assignments along the main approach, 25% on one flank and 15% on the other. If an approach lacks safe sites, the other attack lanes can take more. Existing infected can still cross the escape lane.
 
-The table gives base targets. The Director considers both firearm slots, health, armour, return eligibility, movement, nearby map pickups and recent PvP damage. Ordinary targets can fall by up to three Walkers or rise by up to two. A pickup within 80 units may still require a detour. Sustained gunfire can trigger a horde even during relief. The final defense keeps its own population target.
+One pass can request up to 16 new infected and 16 redirects. The engine validates hidden sites, clearance and routes. Accepted orders count toward the split, and partially filled waves can continue for up to 30 seconds. Available routes and the 384 common slots can leave a wave below target. Downs and revives do not suspend reinforcements. The Director still considers ammunition, health, armour, return eligibility, movement, nearby supplies and PvP when adjusting routine patrols.
+
+**Reading a horde report.** Under **Settings → Director logs → Round review**, the first approach is the first sampled threat within 30 units or an earlier hit. Pursuit adds up consecutive samples of close pressure. Peak counts assigned infected within 15 units. A survivor moving at least 35 units after an approach counts as displaced. The CPU retreat count identifies displaced bots that actually chose to withdraw. Movement alone cannot establish why someone moved.
+
+A possible PvP break means the survivor exchanged damage with a rival within four seconds before the approach, moved at least 35 units and then spent six seconds without PvP damage. A clean escape requires displacement, four seconds clear of that wave and no damage during withdrawal. The report counts firearm rounds against the nearest wave applying pressure. Death, redeployment and slot reuse cannot contribute teleport distance to a retreat.
 
 ### Match pacing
 
@@ -164,6 +169,8 @@ Crawlers share the 384 common slots with Walkers. The Director aims for about 5%
 ### Squad decisions and rivalries
 
 You lead Red while standing and trusted. CPU squads select a standing leader, assign support to a healthy teammate, choose a rear guard by weapon and let the scout range ahead. Leaders can briefly wait for separated teammates. When someone falls, one CPU can approach to revive and others cover. A dangerous approach can be abandoned. Infected favor nearby standing targets for the first seven seconds after a down. A downed player can still be finished.
+
+**Horde retreat.** Overwhelmed CPUs look for a reachable point 35–60 units away and withdraw for eight seconds. The last standing teammate reacts to fewer pursuers and commits for ten seconds. CPUs can fire while retreating, skip optional loot and offensive flanks, then regroup for up to four seconds. They may resume a safe nearby rescue while regrouping. Boarding takes priority.
 
 **Rescue safety.** CPUs reconsider both their own position and the casualty’s surroundings. Recent hostile fire over the body, active infected attacks, a nearby cluster or an acid pool can interrupt a rescue. A helper can return once the lane clears. Wounded, unarmed or outnumbered CPUs can pull back from a firefight. CPU shooters also hold fire when a standing squadmate is in their intended firing lane and try to step sideways. Weapon spread can still cause friendly fire. Human revive controls are unchanged.
 
@@ -213,7 +220,7 @@ When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators 
 - With both slots full, select a firearm and hold **E** for 0.75 seconds to exchange it with the nearby gun. Releasing early or leaving the pickup cancels the swap. **G** drops the equipped firearm and returns you to the knife. Dropped weapons keep their magazine and spare ammo. The oldest drop is removed if there are more than 96 loose guns.
 - Press **R** to reload. A pistol takes 1.8 seconds, an AD-81 takes 1.95 seconds, a V-19 takes 2.4 seconds and an assault rifle takes 2.5 seconds. You cannot fire while reloading or drawing. Switching before the reload finishes cancels it without transferring rounds. Empty firearms stay in their slot.
 - Health packs immediately restore up to 33 health. Helmets add 25 armour and vests add 50. Both bars cap at 100. There is no stored medical inventory.
-- Walkers start at **5.2 map units per second**, including those in hordes. Wounded Walkers run at **8.32** with 19–53 HP and sprint at **10.4** with 1–18 HP. A knife hit leaves a healthy Walker at 4 HP.
+- Ambient Walkers start at **5.2 map units per second**. Wave Walkers run at **8.32** for up to 30 seconds. They follow sightings and loud shots, remember the last sighting for 14 seconds and can lose the trail. A siren can divert Walkers that have lost sight of a target. Wounded Walkers run at **8.32** with 19–53 HP and sprint at **10.4** with 1–18 HP. A knife hit leaves a healthy Walker at 4 HP.
 - A Walker that hears **two different Walkers** take damage within four seconds runs at **8.32** for six seconds. Each hit must be within 48 units of the listener. Lethal hits count. More hits on different Walkers can extend the run. Walkers with no visible target investigate the disturbance. Those already attacking keep their target and swing timing. Wound speed persists after the alarm ends.
 - A Walker starts a swipe within **2.85 units**. After **0.4 seconds**, it needs a clear line to you within **3.2 units** to deal **14 damage before armour**. Hit or miss, it waits **1.05 seconds** before starting another swipe. A swipe does not restrain you. Eight hits down an unarmoured survivor at 100 HP and four more can finish them.
 - Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes charge and slam and the rare Apex can strike multiple survivors nearby. The separate showcase encounters below use their own tuning.
@@ -306,6 +313,7 @@ Start a normal **Blackwood** solo round with `./play-browser.sh`. In the browser
 Run the generated scenarios from the repository root with Node.js. No package installation is needed.
 
 ```sh
+node web/solo/horde-scenarios.cjs
 node web/solo/director-scenarios.cjs
 node web/solo/director-scenarios.cjs --json > /tmp/blackwood-director.json
 ```
