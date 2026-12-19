@@ -1337,6 +1337,7 @@ extern const char *outbreakroundhud();
 extern bool outbreakroundlocked();
 #ifdef OUTBREAK_BROWSER_SOLO
 extern bool solorogue(int cn);
+extern int solopartner(int cn);
 extern int solorecovery(int cn);
 extern int sololives(int cn);
 extern int soloredeploy(int cn);

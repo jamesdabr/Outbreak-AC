@@ -3,12 +3,13 @@
 #include "soloreturn.h"
 namespace solo_life
 {
-    enum { DOWN_HEALTH = 50, BLEED = -10, WIPE = -11 };
+    enum { DOWN_HEALTH = 50, BLEED = -10, WIPE = -11, NO_HELP = -12 };
 
     static void retire(client &c)
     {
         c.life.redeployAt = 0;
         c.life.eliminated = true;
+        solo_director::leavePact(c.clientnum);
         solo_event("out", c.clientnum, c.clientnum, 0, 0);
     }
 
@@ -17,7 +18,8 @@ namespace solo_life
         const int cn = c.clientnum;
         const bool finished = c.state.health <= 0;
         const int actor = finished ? c.life.finisher : c.life.downer;
-        const int cause = finished ? c.life.finishSource : wiped ? WIPE : BLEED;
+        const bool unassisted = ob_browser_map::rogues && sg->gamemillis < c.life.bleedend;
+        const int cause = finished ? c.life.finishSource : wiped ? WIPE : unassisted ? NO_HELP : BLEED;
         if(finished && !solorogue(cn) && !solorogue(actor) && clients.inrange(actor) && team_isactive(clients[actor]->team) && team_isactive(c.team))
             solo_director::recordAggression(team_base(clients[actor]->team),team_base(c.team),true);
         // Capture membership at the down. An enemy execution belongs to
@@ -48,7 +50,7 @@ namespace solo_life
         c.state.health = 0;
         sololoot::kits[cn] = sololoot::kit();
         const int due = solo_return::deadline(sg->gamemillis);
-        if(solorogue(cn) || wiped || !due) retire(c);
+        if((!ob_browser_map::rogues && (solorogue(cn) || wiped)) || !due) retire(c);
         else
         {
             c.life.redeployAt = due;
@@ -90,6 +92,20 @@ namespace solo_life
                 client &c = *clients[i];
                 if(c.type == ST_EMPTY || !c.isauthed || !team_isactive(c.team) ||
                    (!c.life.bleedend && !c.life.redeployAt)) continue;
+                if(ob_browser_map::rogues)
+                {
+                    // A partner can save a downed Rogue, but survival of a
+                    // partner is never a condition for an early return.
+                    const int mate=solopartner(i);
+                    const bool help=clients.inrange(mate) && !clients[mate]->life.locked() &&
+                        !clients[mate]->outbreakextracted && clients[mate]->state.state==CS_ALIVE;
+                    if(c.life.bleedend && (!help || c.state.health<=0 || sg->gamemillis>=c.life.bleedend))
+                        die(c,false);
+                    else if(pass && c.life.redeployAt && sg->gamemillis>=c.life.redeployAt) redeploy(c);
+                    else continue;
+                    changed=true;
+                    continue;
+                }
                 const int team = team_base(c.team);
                 const bool lost = solorogue(i) || !standing[team];
                 if(!solorogue(i) && lost && !wiped[team])

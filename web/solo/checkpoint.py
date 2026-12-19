@@ -30,12 +30,25 @@ WALKS.extend([(176, 838, 0)] * 4 + [(512, 478, 0)] + [(176, 838, 0)] * 2)
 STARTS = [[(x+dx, y+dy, 0) for dx, dy in [(0,0), (-5,4), (5,4), (0,8)]]
           for x, y, _ in SQUADS]
 
+# Independent pads on the connected six-unit navigation grid. Keep the original
+# map, squad pads and pickups identical between the two Solo playlists.
+ROGUE_STARTS = [(x, y, 0) for x, y in [
+    (734, 72), (950, 126), (140, 144), (326, 156), (530, 162),
+    (818, 204), (632, 264), (758, 342), (332, 342), (518, 354),
+    (164, 378), (920, 396), (644, 420), (806, 498), (560, 546),
+    (158, 546), (950, 564), (404, 564), (698, 606), (278, 618),
+    (836, 642), (362, 726), (554, 738), (746, 750), (164, 750),
+    (920, 762), (644, 840), (842, 858), (404, 864), (536, 930),
+    (950, 936), (146, 948), (752, 948),
+]]
+
 
 def layout():
     def array(values):
         return '{' + ', '.join(map(str, values)) + '}'
     starts = array(array(array(p) for p in group) for group in STARTS)
     return (f'static const point checkpoint_starts[4][4] = {starts};\n'
+            f'static const point rogue_starts[] = {array(array(p) for p in ROGUE_STARTS)};\n'
             f'static const int checkpoint_yaw[] = {array(yaw for _, _, yaw in SQUADS)};\n'
             f'static const point checkpoint_exits[] = {array(array(p) for p in EXITS)};\n'
             f'static const point checkpoint_hubs[] = {array(array(p) for p in HUBS)};\n'
@@ -1020,6 +1033,9 @@ class Site:
             cx = x+w//2
             if not all(safe(cx, j) for j in range(y-2, y+h+10)):
                 raise ValueError(f'Blocked {use} aisle at {cx}, {y}')
+        for x, y, _ in ROGUE_STARTS:
+            if (x, y) not in ids or len(graph[ids[x, y]]) != 4:
+                raise ValueError(f'Obstructed Rogue start at {(x, y)}')
         for anchor in EXITS:
             if anchor[:2] not in ids:
                 raise ValueError(f'Exit off the navigation graph at {anchor}')

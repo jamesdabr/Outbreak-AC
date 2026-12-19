@@ -69,3 +69,16 @@ assert.equal(feed.children[4].firstChild.dataset.team,'rogue');
 c.event(20,'down',3,1,-2,3);
 assert.match(feed.children[4].children[2].innerHTML,/Shotgun/);
 console.log('Confirmed hit markers, combat feed, reputation and radio selection passed.');
+
+c.update({rogues:true,players:[0,1,32].map(id=>({id,team:id+4}))});
+assert.equal(board.hidden,true);
+c.event(21,'pact',0,32,4,4);
+assert.match(lines()[4],/Pact formed .*Rogue 32/);
+c.event(22,'revive',32,0,40,0);
+assert.equal(lines()[4],'Rogue 32 revived You');
+c.event(23,'pactBroken',0,32,4,36);
+assert.match(lines()[4],/broke the pact/);
+const afterSplit=lines();
+c.event(24,'revive',32,1,40,0);
+c.event(25,'death',1,32,-2,-12);
+assert.deepEqual(lines(),afterSplit);

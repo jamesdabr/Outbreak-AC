@@ -47,9 +47,35 @@ namespace solo_director
             solo_event("reputation",attacker,victim,r.level,int(finish));
     }
 
+    // Update the same pair for targeting, visibility, rescue and reporting.
+    // Announce only the affected pair to the HUD. Each survivor owns a seat.
+    static void pactEvent(const char *kind, int a, int b)
+    {
+        if(a<0 || b<0) return;
+        clients[a]->life.intent=clients[b]->life.intent=-1;
+        clients[a]->life.helper=clients[b]->life.helper=-1;
+        sg->outbreaknextupdate=0;
+        solo_event(kind,a,b,soloFaction(*clients[a]),soloFaction(*clients[b]));
+    }
+    static void leavePact(int a)
+    {
+        if(ob_browser_map::rogues) pactEvent("pactEnd",a,pacts.leave(a));
+    }
+
     static void opponentHit(const client &target, const client &actor, int damage)
     {
         if(damage <= 0 || !team_isactive(target.team) || !team_isactive(actor.team)) return;
+        if(ob_browser_map::rogues)
+        {
+            if(&target==&actor) return;
+            const int a=actor.clientnum, b=target.clientnum;
+            const bool split=pacts.hit(a,b,sg->gamemillis,outbreak_round::DURATION_MS);
+            if(split) pactEvent("pactBroken",a,b);
+            if(!target.life.locked()) solo::underfire(b,a);
+            if(!split) EM_ASM({ if(Module.director) Module.director.pvp($0,$1,$2,$3); },
+                sg->gamemillis,target.state.o.x,target.state.o.y,damage);
+            return;
+        }
         if(&target != &actor && !rescueteam(target,actor) && !target.life.locked())
             solo::underfire(target.clientnum,actor.clientnum);
         int victim = team_base(target.team), attacker = team_base(actor.team);
@@ -81,7 +107,7 @@ namespace solo_director
 
     static int knownSites(int now, const client &c)
     {
-        return candidateMask(solo_run::intelTime(now,solo_run::state.secured[soloFaction(c)]));
+        return candidateMask(solo_run::intelTime(now,solo_run::informed(c)));
     }
 
     static void presence(int cn, bool present)
@@ -94,6 +120,12 @@ namespace solo_director
     static void reset()
     {
         seats = boarding = 0;
+        pacts.reset();
+        if(ob_browser_map::rogues)
+        {
+            loopi(solo_pacts::PLAYERS) roguePads[i]=i;
+            for(int i=solo_pacts::PLAYERS-1;i>0;--i) swap(roguePads[i],roguePads[rnd(i+1)]);
+        }
         solo_run::state = solo_run::roundstate();
         rebuilding = false;
         loopi(MAXCLIENTS)
@@ -121,7 +153,7 @@ namespace solo_director
     static void updateboarding()
     {
         int alive = 0, teams = 0;
-        bool represented[OUTBREAK_TEAM_COUNT] = {};
+        bool represented[OUTBREAK_TEAM_COUNT+MAXCLIENTS] = {};
         bool present[MAXCLIENTS] = {}, occupied = false;
         loopv(clients)
         {
@@ -132,9 +164,8 @@ namespace solo_director
             // Count the issued life, but require a fresh position for defense.
             if(c.state.state != CS_ALIVE && c.state.lastspawn < 0) continue;
             ++alive;
-            int team = team_base(c.team);
-            if(solorogue(i)) ++teams;
-            else if(!represented[team]) { represented[team] = true; ++teams; }
+            int team = soloFaction(c);
+            if(!represented[team]) { represented[team] = true; ++teams; }
             if(!c.life.locked() && outbreakfreshposition(&c) &&
                vec(c.state.o).sub(sg->outbreakexit).sqrxy() <= defenseClock::RADIUS*defenseClock::RADIUS)
                 present[i] = occupied = true;

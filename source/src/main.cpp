@@ -1662,7 +1662,7 @@ EM_JS(void, browserfoundationmetrics, (int frames, int rendered, int actor, doub
 #endif
 
 #ifdef OUTBREAK_BROWSER_SOLO
-namespace ob_browser_map { bool checkpoint, walkthrough; int walksite; }
+namespace ob_browser_map { bool checkpoint, walkthrough, rogues; int walksite; }
 EM_JS(void, publishgraphics, (double start, double sim, double visibility, double terrain, double props,
     double actors, double items, double end, double x, double y, double z, double yaw, double pitch,
     int draws, int vertices, int models, int rejected, const char *nearModel, double ray, int full, int medium, int low, int distant), {
@@ -1968,6 +1968,8 @@ static int browsermain()
 #ifdef OUTBREAK_BROWSER_SOLO
     ob_browser_map::checkpoint = EM_ASM_INT({ return Module.checkpoint ? 1 : 0; });
     ob_browser_map::walkthrough = EM_ASM_INT({ return Module.walkthrough ? 1 : 0; });
+    ob_browser_map::rogues = ob_browser_map::checkpoint && !ob_browser_map::walkthrough &&
+        EM_ASM_INT({ return Module.rogues ? 1 : 0; });
     ob_browser_map::walksite = clamp(EM_ASM_INT({ return Module.walksite | 0; }), 0, ob_browser_map::predator_lineup);
 #endif
     const char *required[] = {

@@ -83,6 +83,15 @@ void receiveoutbreaklife(ucharbuf &p)
     }
 }
 
+static bool outbreakallies(playerent *a, playerent *b)
+{
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(solorogue(a->clientnum) || solorogue(b->clientnum))
+        return b->clientnum>=0 && solopartner(a->clientnum)==b->clientnum;
+#endif
+    return isteam(a->team,b->team);
+}
+
 static playerent *nearbydowned()
 {
     if(player1->state != CS_ALIVE || player1->combat.downed || outbreakroundlocked()) return NULL;
@@ -92,10 +101,7 @@ static playerent *nearbydowned()
     {
         playerent *d = players[i];
         if(!d || d->state != CS_ALIVE || !d->combat.downed) continue;
-        if(!isteam(player1->team, d->team)) continue;
-#ifdef OUTBREAK_BROWSER_SOLO
-        if(solorogue(player1->clientnum) || solorogue(d->clientnum)) continue;
-#endif
+        if(!outbreakallies(player1,d)) continue;
         vec delta = vec(d->o).sub(player1->o);
         delta.z += player1->eyeheight - d->eyeheight;
         float distance = delta.magnitude();
@@ -121,9 +127,10 @@ const char *outbreaklifehud()
     const int wait = soloredeploy(player1->clientnum);
     if(wait > 0)
     {
-        formatstring(line)("Redeploy in %ds | Keep a teammate standing", (wait+999)/1000);
+        formatstring(line)(ob_browser_map::rogues ? "Redeploy in %ds" : "Redeploy in %ds | Keep a teammate standing", (wait+999)/1000);
         return line;
     }
+    if(eliminated && ob_browser_map::rogues) return "Eliminated | Waiting for next round";
 #endif
     if(eliminated) return player1->spectatemode == SM_DEATHCAM ? "Eliminated | Waiting for next round" : "Eliminated | Watching teammate";
     playerent *d = player1->combat.downed ? player1 : nearbydowned();
@@ -403,11 +410,8 @@ COMMANDF(revive, "i", (int *on) { outbreakreviving = *on != 0 && outbreakactive(
 
 static bool canrevive(playerent *helper, playerent *target)
 {
-#ifdef OUTBREAK_BROWSER_SOLO
-    if(solorogue(helper->clientnum) || solorogue(target->clientnum)) return false;
-#endif
     if(helper == target || helper->state != CS_ALIVE || helper->combat.downed ||
-       !isteam(helper->team, target->team) || helper->attacking || helper->weaponsel->reloading ||
+       !outbreakallies(helper,target) || helper->attacking || helper->weaponsel->reloading ||
        helper->o.dist(target->o) > 6.0f || lastmillis - helper->lastpain < 300 ||
        lastmillis - target->lastpain < 300) return false;
     vec end(target->o);
@@ -1225,6 +1229,18 @@ void gotoplayerstart(playerent *d, entity *e)
 
 void findplayerstart(playerent *d, bool mapcenter, int arenaspawn)
 {
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(m_fourteam && ob_browser_map::rogues && !mapcenter && arenaspawn>=0 && arenaspawn<solo_pacts::PLAYERS)
+    {
+        const auto &p=outbreak_layout::rogue_starts[arenaspawn];
+        d->o=vec(p.x,p.y,p.z+d->eyeheight);
+        d->yaw=atan2f(512.f-p.y,512.f-p.x)/RAD+90;
+        d->pitch=d->roll=d->movroll=d->effroll=0;
+        entinmap(d);
+        exechook(HOOK_SP, "onSpawn", "%d", d->clientnum);
+        return;
+    }
+#endif
     if(m_fourteam && !mapcenter && arenaspawn >= 0 && arenaspawn < 16)
     {
         const int area = arenaspawn / 4;

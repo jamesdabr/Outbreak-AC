@@ -13,9 +13,13 @@
 
 // Private fixed identity shared by real browser load/parser/receipt/spawn gates.
 // Only local solo can select between the two bundled profiles.
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "solopacts.h"
+#endif
 namespace ob_browser_map {
 #ifdef OUTBREAK_BROWSER_SOLO
-extern bool checkpoint, walkthrough;
+extern bool checkpoint, walkthrough, rogues;
+inline int rosterSize() { return rogues ? int(solo_pacts::PLAYERS) : 16; }
 extern int walksite;
 const int walker_motion = 12, walker_angles = 13, walker_lineup = 14, stalker_hunt = 15, stalker_angles = 16;
 const int screamer_hunt = 17, brute_hunt = 19, apex_hunt = 21, predator_lineup = 23;

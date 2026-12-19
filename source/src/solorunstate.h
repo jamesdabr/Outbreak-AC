@@ -12,6 +12,17 @@ namespace solo_run
     };
     static roundstate state;
 
+    // Recon belongs to its finder. A current partner can use the intel,
+    // including intel earned before the pact, until the two separate.
+    static int intelOwner(const client &c)
+    {
+        return ob_browser_map::rogues ? OUTBREAK_TEAM_COUNT+c.clientnum : soloFaction(c);
+    }
+    static bool informed(const client &c)
+    {
+        int mate=solopartner(c.clientnum);
+        return state.secured[intelOwner(c)] || (mate>=0 && state.secured[OUTBREAK_TEAM_COUNT+mate]);
+    }
     static int firstItem(int total)
     {
         return total - outbreak_layout::cache_sites*outbreak_layout::cache_size;

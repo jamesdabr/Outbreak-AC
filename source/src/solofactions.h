@@ -2,6 +2,27 @@
 // before its position or seat count can influence hostility.
 static bool hostile(client &c, client &other, float distance, int now, client *&avoid)
 {
+    if(ob_browser_map::rogues)
+    {
+        int a=c.clientnum, b=other.clientnum;
+        // An attack makes this pair hostile, not everyone wearing that rig.
+        if(now<pacts.hostileUntil[a][b] || minds[a].incoming.recent(b,now)) return true;
+        int mate=solopartner(a);
+        if(mate>=0 && now<pacts.hostileUntil[mate][b]) return true;
+        if(outbreak_round::exit_open(now) && solo_director::seats>0 &&
+           c.state.o.dist(sg->outbreakexit)<=80 && other.state.o.dist(sg->outbreakexit)<=80)
+        {
+            int left=0;
+            loopv(clients) if(attackable(clients[i])) ++left;
+            if(left>solo_director::seats-sg->outbreakwinners) return true;
+        }
+        if(other.life.bleedend || c.state.health<40 || now<minds[a].retreatUntil) return false;
+        int style=independentPlans[a].style;
+        // Leave a real opportunity to accept the offer before a firefight.
+        if(!b && style!=AGGRESSIVE && pacts.willing(a,0,now)) return false;
+        return (style==AGGRESSIVE && distance<28) ||
+               (style==OPPORTUNIST && distance<18 && now>=outbreak_round::PHASE_MS);
+    }
     if(solorogue(c.clientnum) || solorogue(other.clientnum)) return true;
     const int team = team_base(c.team), foe = team_base(other.team);
     solo_relations::pair &relation = solo_director::relations[team][foe];

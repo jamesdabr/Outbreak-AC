@@ -4,7 +4,18 @@ struct squadplan
 {
     int style, departure, rank;
 };
-static squadplan plans[OUTBREAK_TEAM_COUNT];
+static squadplan plans[OUTBREAK_TEAM_COUNT], independentPlans[SLOTS];
+static int nextPair;
+static bool seeksPartner(int id)
+{
+    return independentPlans[id].style==CAUTIOUS || independentPlans[id].style==OBJECTIVE;
+}
+
+static const outbreak_layout::point &homepad(const client &c)
+{
+    if(ob_browser_map::rogues) return outbreak_layout::rogue_starts[roguePads[c.clientnum]];
+    return outbreak_layout::start(sg->areas[team_base(c.team)],0);
+}
 
 static void assignsquads(int now)
 {
@@ -18,6 +29,16 @@ static void assignsquads(int now)
     // Stagger the start of the run. The objective squad departs first and
     // the cautious squad keeps scavenging for up to half of the phase.
     const int delay[] = { 35, 130, 80, 0 };
+    if(ob_browser_map::rogues)
+    {
+        nextPair=0;
+        loopi(SLOTS)
+        {
+            const int style=styles[roguePads[i]%4];
+            independentPlans[i]={style,outbreak_round::PHASE_MS+1000*(delay[style]+rnd(20)),rnd(3)};
+        }
+        return;
+    }
     int offset = rnd(OUTBREAK_TEAM_COUNT);
     loopi(OUTBREAK_TEAM_COUNT)
     {
@@ -69,17 +90,18 @@ static vec rallypoint(const client &c, const squadplan &plan, int now, int candi
     const int slot = max(0,c.life.slot);
     if(outbreak_round::exit_open(now))
     {
-        // Spread the 16 defenders across the perimeter. Only enter the
+        // Spread the defenders across the perimeter. Only enter the
         // four-unit boarding radius after the shared defense is complete.
-        float angle = (team+OUTBREAK_TEAM_COUNT*slot)*360.f/SLOTS*RAD;
+        int rank=ob_browser_map::rogues ? c.clientnum : team+OUTBREAK_TEAM_COUNT*slot;
+        float angle=rank*360.f/ob_browser_map::rosterSize()*RAD;
         return offsetpoint(sg->outbreakexit, angle, board ? 2.f : 12.f+5.f*((team+slot)%3));
     }
     const outbreak_layout::point &site = outbreak_layout::checkpoint_exits[candidate];
-    const outbreak_layout::point &home = outbreak_layout::start(sg->areas[team],0);
+    const outbreak_layout::point &home = homepad(c);
     const float distances[] = { 42, 80, 62, 30 };
     // Approach from home territory and patrol an arc around the public site.
     float angle = atan2f(float(home.y-site.y),float(home.x-site.x));
-    angle += ((slot-1.5f)*18 + (now/15000%3-1)*24)*RAD;
+    angle += ((slot%4-1.5f)*18 + (now/15000%3-1)*24)*RAD;
     return offsetpoint(vec(site.x,site.y,site.z),angle,distances[plan.style]);
 }
 

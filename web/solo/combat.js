@@ -25,7 +25,7 @@ const BlackwoodCombat = (() => {
     let markerTimer;
     function update(state) {
       for(const p of state.players) roster.set(p.id,p.team);
-      board.hidden=false;
+      board.hidden=!!state.rogues;
     }
     function label(text,team) {
       const span=document.createElement('span');
@@ -64,6 +64,15 @@ const BlackwoodCombat = (() => {
         marker.hidden=false;
         clearTimeout(markerTimer);
         markerTimer=setTimeout(()=>marker.hidden=true,value?240:150);
+      } else if(['pact','pactEnd','pactBroken'].includes(kind)) {
+        roster.set(actor,value);
+        roster.set(target,detail);
+        if(actor===0 || target===0) {
+          const other=name(actor===0?target:actor);
+          if(kind==='pact') post(['Pact formed /',other]);
+          else if(kind==='pactBroken') post([name(actor),'broke the pact / friendly fire'],3);
+          else post(['Pact ended /',other]);
+        }
       } else if(kind==='betrayal') {
         if(actor===0) {
           post(['Final warning / teammate killed'],3);
@@ -80,6 +89,7 @@ const BlackwoodCombat = (() => {
         post([label(teams[actor],actor),'squad /',levels[value]],value);
         if(value>=2 && actor!==roster.get(0)) radio.warn(teams[actor],time);
       } else if(kind==='down' || kind==='death') {
+        if(kind==='death' && detail===-12) return; // The down already appeared in the feed.
         if(kind==='down' && actor===0 && target!==actor && roster.has(0) && roster.get(0)===roster.get(target))
           post(['Friendly fire /',name(target),'down'],3);
         else if(kind==='death' && (detail===-10 || detail===-11))

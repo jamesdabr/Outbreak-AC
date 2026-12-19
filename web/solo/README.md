@@ -4,14 +4,26 @@ From the repository root on macOS or Linux, run `./play-browser.sh`. You need Gi
 
 The first launch needs internet access and can take several minutes. The script uses Emscripten 7.0.0, downloading it if needed, and builds the game locally. It caches tools and build files in `~/.cache/outbreak-browser` or under `$XDG_CACHE_HOME`. Leave Terminal open. If you want to choose the browser yourself, use `./play-browser.sh --no-open` and open the printed local address.
 
-1. Select **Blackwood · Three exits** or **Desert Village**. Use **Settings** to adjust sensitivity or lower the resolution.
+1. Select **Blackwood · Three exits** or **Desert Village**. On Blackwood, select **Squads** (default) or **Rogues**. Use **Settings** to adjust sensitivity or lower the resolution.
 2. Choose **Play solo**. The round starts when the map loads. Click inside the game to capture your mouse.
-3. Hold **Tab** to see squad alive | total alive (initially **4 | 16**). Downed players still count. Players waiting to redeploy rejoin the count when they return. You play on Red with three CPU teammates against twelve CPU opponents.
+3. Hold **Tab** to see your group alive | total alive. Squads starts at **4 | 16** with you on Red and three CPU teammates. Rogues starts at **1 | 33**. Downed players still count. Players waiting to redeploy rejoin the count when they return.
 4. Press **Esc** to release the mouse. **Back to menu** discards the match. Press **Ctrl+C** in Terminal to stop the launcher.
 
 Move with **WASD**, aim with the mouse, fire with left click, reload with **R** and jump with **Space**. Tap **C** to crouch and tap it again to stand. Releasing the mouse with **Esc** clears crouch. Hold **F** near a downed teammate for three seconds to revive them.
 
-Each phase lasts five minutes. During Gather, scavenge and keep a squadmate standing. During Make the run, hold **M** to scout the remaining options. In the final five minutes, reach the confirmed exit and defend it to open boarding.
+Each phase lasts five minutes. During Gather, scavenge for equipment. During Make the run, hold **M** to scout the remaining options. In the final five minutes, reach the confirmed exit and defend it to open boarding.
+
+## Blackwood Rogues
+
+Select **Blackwood · Three exits → Rogues → Play solo**. You and 32 independent CPUs start at separate, randomly assigned locations. Everyone competes for their own extraction seat. You can play the entire round alone.
+
+- Face a willing, unpaired survivor within 32 map units and press **T** when the pact prompt appears. There must be a clear line of sight. Aggressive CPUs refuse, and recent enemies stay hostile for at least a minute. Some CPUs also form pairs with one another.
+- A pact has room for two. Your partner gets a marker, can follow you, shares recon intel and can attempt a rescue. Hold **F** beside your downed partner for three seconds to revive them. A CPU may wait for danger to pass.
+- Friendly fire deals damage. The first hit that hurts your partner breaks the pact, even if accidental. You cannot pair with that survivor again this round. Both survivors can find other partners. Permanent elimination or boarding also ends the pact.
+- Until **05:00 remaining**, you have unlimited returns, even when alone or when both partners die. A standing partner gives you a chance to be revived. Without one, you go straight to the return queue. Wait 20 seconds in Gather or 30 seconds in Make the Run. A pact survives these returns.
+- At **05:00**, outstanding returns complete. From then on, partners can still revive each other, but death is permanent. The Director counts a pact as one group for capacity. Each person still needs to board separately. Your score and result are individual.
+
+**Settings → Director logs** marks these rounds **Rogues** and records pact events in the round review and survivor histories. The squad reputation and betrayal rules below apply only to Squads.
 
 ## Blackwood hit feedback and points
 
@@ -40,9 +52,9 @@ Hold **Tab** for your points, infected kills and revives alongside the alive cou
 
 | Category | First playtest rules |
 | --- | --- |
-| Survival | 10 per full active minute. Be active at the end of Gather for 50 and Make the Run for 100. Earn another 150 for reaching the latter milestone without dying. Escape without being downed for 100 and earn another 100 for escaping without dying while still part of your squad. |
+| Survival | 10 per full active minute. Be active at the end of Gather for 50 and Make the Run for 100. Earn another 150 for reaching the latter milestone without dying. Escape without being downed for 100 and earn another 100 for escaping without dying in Rogues or while still part of your original squad in Squads. |
 | Infected | Walker or Crawler 5, Stalker 25, Screamer 35, Brute 50, Apex 200. Each other player who damaged a slain predator gets 15 once. Fatal headshots are counted separately with no extra points. |
-| Teamwork | 100 per teammate revived, limited to once per rescuer and recipient per minute. Each teammate who escapes earns you 100. A full squad escape earns each member another 300. |
+| Teamwork | 100 per teammate revived, limited to once per rescuer and recipient per minute. In Squads, each teammate who escapes earns you 100. A full squad escape earns each member another 300. |
 | PvP | 75 for downing an opponent and 50 for an opponent's death credited to you. Friendly fire and self-damage earn nothing. |
 | Objective | 100 for entering the confirmed defense area once. Earn 5 per full second defending before boarding opens, up to 60 seconds across all visits. |
 | Extraction | 1,000 for escaping. |
@@ -97,11 +109,11 @@ After a round, open **Settings → Director logs → Make the Run** to review lo
 | 07:00 | Everyone sees the same two remaining sites. |
 | 05:00 | The final site is confirmed and the directional marker appears. Redeployments close. |
 
-At 05:00 remaining, pending returns complete first. The Director then counts survivors and represented squads, including downed players who can still be revived. The seat count stays fixed until the round ends. These are the starting playtest values.
+At 05:00 remaining, pending returns complete first. The Director then counts survivors and groups (squads, independent survivors or pacts), including downed players who can still be revived. The seat count stays fixed until the round ends. These are the starting playtest values.
 
-| Squads left | Share of survivors | Example |
+| Groups left | Share of survivors | Example |
 | --- | --- | --- |
-| 4 | Half | 8 seats for 16 |
+| 4 or more | Half | 8 seats for 16 or 17 seats for 33 |
 | 3 | 60% | 6 seats for 9 |
 | 2 | Two-thirds | 4 seats for 6 |
 | 1 | Everyone | 3 seats for 3 |
@@ -154,7 +166,7 @@ A possible PvP break means the survivor exchanged damage with a rival within fou
 
 ### Match pacing
 
-The Director counts everyone still in contention, including downed players and those waiting to return. A Rogue is a separate group. **Match pacing** in the round review records changes in pressure and the exit scenario.
+The Director counts everyone still in contention, including downed players and those waiting to return. Each unpaired Rogue is a separate group. **Match pacing** in the round review records changes in pressure and the exit scenario.
 
 - CPU leaders initially favor separate supply hubs. If squads disappear early, leaders favor separate routes again, skip optional gunfire investigations and avoid starting some fights. They can still defend themselves.
 - Routine patrols ease after early losses and around an unarmed player for up to 20 seconds after return. Heavy gunfire and Screamer calls can still bring a horde. Quiet patrols can grow when many survivors remain late in Make the run.
@@ -166,7 +178,7 @@ The Director favors Stalkers against isolated runners, Screamers against station
 
 Crawlers share the 384 common slots with Walkers. The Director aims for about 5%, 10% and 15% Crawlers across the three phases, favoring hidden sites ahead of moving survivors. The engine caps them at 5, 10 and 14 respectively. Only three Predators can be active in total. Check **Settings → Director logs** for movement restrictions, conversions, interrupts and how many infected responded to calls.
 
-### Squad decisions and rivalries
+### Squad decisions and rivalries in Squads
 
 You lead Red while standing and trusted. CPU squads select a standing leader, assign support to a healthy teammate, choose a rear guard by weapon and let the scout range ahead. Leaders can briefly wait for separated teammates. When someone falls, one CPU can approach to revive and others cover. A dangerous approach can be abandoned. Infected favor nearby standing targets for the first seven seconds after a down. A downed player can still be finished.
 
@@ -180,7 +192,7 @@ You lead Red while standing and trusted. CPU squads select a standing leader, as
 
 CPUs use the same physical pickups, draw times, swaps and reloads as the player. A loaded sidearm takes priority over reloading an empty primary. **Settings → Director logs → CPU decisions** shows the first loaded gun and the time to equip it for each life. **None recorded** means the log has yet to observe a loaded gun ready in hand for that life.
 
-**Friendly fire and Rogue survivors.** Humans and CPUs follow the same rule. A friendly down gives a warning. A revive clears that down. Bleeding out, dying in a squad wipe or being finished by infected counts against the teammate who caused the down. A rival who executes a downed player takes responsibility for that death. The first friendly death triggers a private final warning. The second makes the offender Rogue for the rest of the match. Command broadcasts the change. No betrayal earns PvP points.
+**Friendly fire and betrayal in Squads.** Humans and CPUs follow the same rule. A friendly down gives a warning. A revive clears that down. Bleeding out, dying in a squad wipe or being finished by infected counts against the teammate who caused the down. A rival who executes a downed player takes responsibility for that death. The first friendly death triggers a private final warning. The second makes the offender Rogue for the rest of the match. Command broadcasts the change. No betrayal earns PvP points.
 
 A Rogue survivor wears gray, loses squad markers and revive access, and has no redeployments. They can loot and extract alone. Every Rogue is independent, even from other Rogues. Fighting them never changes a squad’s reputation. Gunfire still reveals a temporary position. The combat feed, public reputation updates and extraction radio remain available.
 
@@ -204,7 +216,7 @@ In **Settings → Director logs**, choose **CPU decisions** to see roles, leader
 
 ## Blackwood survival round
 
-Choose **Play solo** on Blackwood. All 16 survivors spawn with a knife, 100 health and no armour. Look for pistols around your starting district. For assault rifles, shotguns, snipers, vests and more grenades, travel to School & clinic in the north, Market Square in the south, Pine Trail in the west or Freight Road in the east. Walk over medicine and armour to collect them. Press **E** to take a new weapon. CPUs look for supplies too.
+Choose **Play solo** on Blackwood. All survivors spawn with a knife, 100 health and no armour. Look for pistols around your starting district. For assault rifles, shotguns, snipers, vests and more grenades, travel to School & clinic in the north, Market Square in the south, Pine Trail in the west or Freight Road in the east. Walk over medicine and armour to collect them. Press **E** to take a new weapon. CPUs look for supplies too.
 
 When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators look for a short path around it using their own body size. They still follow the map routes around larger obstacles.
 
@@ -225,12 +237,12 @@ When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators 
 - A Walker starts a swipe within **2.85 units**. After **0.4 seconds**, it needs a clear line to you within **3.2 units** to deal **14 damage before armour**. Hit or miss, it waits **1.05 seconds** before starting another swipe. A swipe does not restrain you. Eight hits down an unarmoured survivor at 100 HP and four more can finish them.
 - Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes charge and slam and the rare Apex can strike multiple survivors nearby. The separate showcase encounters below use their own tuning.
 
-### Lives, revives and squad wipes
+### Lives, revives and wipes in Squads
 
 - Lethal damage leaves you downed with 50 HP. Opponents and infected can finish you. The bleed-out timer starts at 60, 30 or 15 seconds depending on the phase.
 - Hold **F** beside a downed teammate for three seconds to revive them with 40 HP. Revives work in all three phases and preserve your gear. You cannot revive opponents.
 - Before **05:00** you can return any number of times while a teammate remains standing. After a finish or bleed-out, wait **20 seconds** during Gather or **30 seconds** during Make the Run. You return to your starting district with 100 HP, no armour and only a knife.
-- At **05:00**, anyone still waiting on a surviving squad returns immediately. Command confirms the exit over the radio. From here on, a finish or bleed-out is permanent. Rogues never redeploy.
+- At **05:00**, anyone still waiting on a surviving squad returns immediately. Command confirms the exit over the radio. From here on, a finish or bleed-out is permanent. Survivors expelled from a squad never redeploy.
 - When nobody on a squad is standing, all its downed and waiting players are permanently out. If every squad is wiped, the round ends immediately. The last standing player still has to extract to win.
 
 ## Explore Blackwood
@@ -252,7 +264,7 @@ The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine b
 
 The four starting districts have pistol and rifle pickups, medicine, helmets and body armour. Search the central aisles and nearby work areas. The 36 new buildings have ground-floor interiors and two opposing doors. The upper walls and canopies are scenery.
 
-**Play solo** randomly assigns the four squads to starting areas and selects one exit for the round. At 05:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final five minutes.
+**Squads** randomly assigns the four squads to starting areas. Both modes select one exit for the round. At 05:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final five minutes.
 
 Select a **Walkthrough start** and choose **Walk through the map without CPUs**. Starting at A, B or C faces you north toward that fixed exit. Starting in a district faces you along its inbound road and lets the server choose the exit. The five **Around town** choices face north toward their front doors. Hold **W** to walk inside. Walkthroughs keep the original clock and immediate entry during the final phase. They have no Director or defense countdown. This setting does not affect Play solo.
 

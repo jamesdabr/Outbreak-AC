@@ -184,7 +184,7 @@ static bool withdrawFromHorde(client &c, brain &b, playerent &d, const pressure 
         if(b.fallback>=0) { b.fallback=-1; b.regroupUntil=b.retreatUntil=0; }
         return false;
     }
-    bool last = !solorogue(c.clientnum);
+    bool last = ob_browser_map::rogues || !solorogue(c.clientnum);
     if(last) loopv(clients) if(i!=c.clientnum && rescueteam(c,*clients[i]) && available(clients[i]))
         { last=false; break; }
     const bool overwhelmed = p.count>=6 || p.chasing>=3 ||

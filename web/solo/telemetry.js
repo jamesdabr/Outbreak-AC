@@ -21,6 +21,7 @@ const BlackwoodTelemetry = (() => {
     const counts = species.map(()=>({spawn:0,attempt:0,hit:0,damage:0,down:0,killed:0,stall:0,longest:0}));
     const totals = {pvp:0,friendly:0,self:0,infected:0,downs:0,deaths:0,finishes:0,revives:0,returns:0};
     const squad = [], periods = new Map(), objectives = [], timeline=[];
+    let rogues=false;
     let lastBeat='';
     let latest=0, board=null, waveCount=0, assigned=0, contacted=0, redirects=0, retired=0;
     let lastFrame=null, frames=0, elapsed=0, slow=0, longest=0;
@@ -53,7 +54,7 @@ const BlackwoodTelemetry = (() => {
         const defense=p.defense+(p.entered===null?0:Math.max(0,(board ?? latest)-p.entered));
         const points={
           Survival:10*Math.floor(p.activeMs/60000)+p.milestones+
-            (escaped && !p.downs?100:0)+(escaped && !p.deaths && p.team<4?100:0),
+            (escaped && !p.downs?100:0)+(escaped && !p.deaths && (rogues || p.team<4)?100:0),
           Infected:p.kills.reduce((sum,n,i)=>sum+n*[5,25,35,50,200,5][i],0)+15*p.assists,
           Teamwork:100*(p.rescues+rescued)+(escaped && rescued===3?300:0),
           PvP:75*p.enemyDowns+50*p.enemyKills,
@@ -69,7 +70,7 @@ const BlackwoodTelemetry = (() => {
         const members=rows.filter(r=>r.team===i);
         return {name,escapes:members.filter(r=>r.escaped).length,total:members.reduce((n,r)=>n+r.total,0)};
       }).filter(s=>s.escapes).sort((a,b)=>b.total-a.total);
-      for(const r of winners) if(r.team>=4) squads.push({name:'Rogue '+r.name,escapes:1,total:r.total});
+      for(const r of winners) if(r.team>=4) squads.push({name:rogues?r.name:'Rogue '+r.name,escapes:1,total:r.total});
       return {rows,mvp,squads};
     }
     function record(p,time,text) {
@@ -190,6 +191,18 @@ const BlackwoodTelemetry = (() => {
           (kind==='released'?' released after '+seconds(value):' restraint'));
         return;
       }
+      if(['pact','pactEnd','pactBroken'].includes(kind)) {
+        const a=player(actor), b=player(target);
+        a.team=value;
+        b.team=detail;
+        if(kind==='pactBroken') b.split={actor,time};
+        const action=kind==='pact'?' formed a pact with ':kind==='pactBroken'?' broke a pact by hitting ':' ended a pact with ';
+        const text=name(actor)+action+name(target);
+        record(a,time,text);
+        record(b,time,text);
+        objectives.push(clock(time)+' '+text);
+        return;
+      }
       if(kind==='rogue' || kind==='betrayal') {
         const p=player(actor);
         if(kind==='rogue') p.team=4+actor;
@@ -307,7 +320,8 @@ const BlackwoodTelemetry = (() => {
       }
       if(target<0) return;
       const p=player(target);
-      const opponent=actor>=0 && actor!==target && p.team!==undefined &&
+      const splitHit=p.split?.actor===actor && p.split?.time===time;
+      const opponent=!splitHit && actor>=0 && actor!==target && p.team!==undefined &&
         player(actor).team!==undefined && player(actor).team!==p.team;
       if(kind==='damage') {
         p.damageTaken+=value;
@@ -345,7 +359,7 @@ const BlackwoodTelemetry = (() => {
         }
       } else if(kind==='down') {
         accountLife(p,time,'downed');
-        p.friendlyDown=actor>=0 && actor!==target && p.team!==undefined && player(actor).team===p.team ? actor : null;
+        p.friendlyDown=splitHit || (actor>=0 && actor!==target && p.team!==undefined && player(actor).team===p.team) ? actor : null;
         if(p.friendlyDown!=null) record(player(actor),time,'Friendly down · '+name(target));
         if(opponent) player(actor).enemyDowns++;
         totals.downs++; p.downs++;
@@ -357,7 +371,7 @@ const BlackwoodTelemetry = (() => {
         // A delayed bleed-out can resolve after the downer has gone Rogue.
         if(opponent && p.friendlyDown!==actor) player(actor).enemyKills++;
         if(p.friendlyDown!=null) {
-          const result=detail===-10?'bleed-out':detail===-11?'squad wipe':
+          const result=detail===-10?'bleed-out':detail===-11?'squad wipe':detail===-12?'loss of partner':
             actor<0?'infected finish':'rival execution';
           objectives.push(clock(time)+' Friendly down by '+name(p.friendlyDown)+' · '+name(target)+' died by '+result);
         }
@@ -365,8 +379,9 @@ const BlackwoodTelemetry = (() => {
         totals.deaths++; p.deaths++;
         const attr=actor<0 ? 'infected #'+(-actor-1) : name(actor);
         const cause=detail===-10 ? 'Bled out after down by '+attr :
-          detail===-11 ? 'Squad wipe after down by '+attr : 'Finished by '+source(actor,detail);
-        if(detail!==-10 && detail!==-11) {
+          detail===-11 ? 'Squad wipe after down by '+attr :
+          detail===-12 ? 'No partner available after down by '+attr : 'Finished by '+source(actor,detail);
+        if(detail!==-10 && detail!==-11 && detail!==-12) {
           totals.finishes++;
           if(actor>=0) {
             player(actor).finishes++;
@@ -459,8 +474,9 @@ const BlackwoodTelemetry = (() => {
 
     function report({state,world,accepted,decisions,caps}) {
       const time=state.timeMs;
+      rogues=!!state.rogues;
       const arc=state.match;
-      if(arc && state.phase!=='Results' && state.players.length===16) {
+      if(arc && state.phase!=='Results' && state.players.length===(rogues?33:16)) {
         const label=arc.mode && arc.beat==='Finale' ?
           arc.mode+' · '+['Approach','Pressure','Last push'][arc.step] : arc.beat;
         if(label!==lastBeat) {
@@ -536,8 +552,8 @@ const BlackwoodTelemetry = (() => {
         '', 'SCORES · MVP '+(mvp||'none'),
         ...rows.map(r=>r.name+' · '+r.total+' pts · '+Object.entries(r.points).map(([k,n])=>k+' '+n).join(' | ')+
           ' · '+r.headshots+' fatal headshots · '+r.assists+' predator assists'),
-        'Qualified squads · '+(squads.map(s=>s.name+' '+s.total).join(' | ')||'none'),
-        '', 'SQUADS AND EXTRACTION', ...squad.filter(Boolean),...objectives,
+        (rogues?'Extracted · ':'Qualified squads · ')+(squads.map(s=>s.name+' '+s.total).join(' | ')||'none'),
+        '', rogues?'PACTS AND EXTRACTION':'SQUADS AND EXTRACTION', ...squad.filter(Boolean),...objectives,
         ...(timeline.length ? ['', 'MATCH PACING · includes downed and returning survivors',...timeline] : []),
         ...(beats.size ? ['', 'DIRECTOR PACING · regional decisions',...[...beats].map(([k,n])=>k+' '+n)] : []),
         ...(stances.length ? ['', 'RECENT SQUAD STANCES · sightings, not confirmed hits',...stances] : []),

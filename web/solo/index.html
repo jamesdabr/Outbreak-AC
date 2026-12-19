@@ -45,6 +45,11 @@ h2{font-size:30px;letter-spacing:-.03em;margin:4px 0 14px}
 aside .row{border-top:1px solid var(--line);padding:11px 0;font-size:14px}
 aside .row:last-child{padding-bottom:0}
 aside small{color:var(--lime)}
+#playlist{display:flex;border:1px solid var(--line);padding:3px;margin:10px 0 15px;gap:4px}
+#playlist button{flex:1;min-height:38px;font-size:15px;font-weight:700}
+#playlist button[aria-pressed=true]{color:var(--lime);background:#cedf8b1e;box-shadow:inset 0 -2px var(--lime)}
+#pactOffer{position:absolute;left:50%;top:59%;transform:translateX(-50%);background:#0a1115dc;
+  padding:.35em .75em;border-left:2px solid var(--signal);color:var(--signal);white-space:nowrap}
 b{font-weight:600}
 kbd{display:inline-block;padding:3px 7px;border:1px solid var(--line);border-radius:3px;color:white;margin-right:5px}
 dialog{width:min(420px,90vw);padding:30px;background:#141c1d;color:white;border:1px solid var(--line)}
@@ -237,13 +242,17 @@ dialog button+button{margin-left:2em}
 <h2><label for="map">Choose map</label></h2>
 <select id="map"><option value="checkpoint">Blackwood · Three exits</option><option value="desert">Desert Village</option></select>
 <div id="plan"><a href="blackwood.svg" target="_blank" rel="noopener">World map ↗</a><a href="checkpoint.svg" target="_blank" rel="noopener">Exit details ↗</a></div>
-<div class="row"><span>Teams</span><b>4 × 4</b></div>
-<div class="row"><span>Roster</span><b>You + 15 CPUs</b></div>
+<div id="playlist" role="group" aria-label="Solo mode">
+  <button id="squads" aria-pressed="true">Squads</button>
+  <button id="rogues" aria-pressed="false">Rogues</button>
+</div>
+<div class="row"><span id="teamLabel">Teams</span><b id="teamSize">4 × 4</b></div>
+<div class="row"><span>Roster</span><b id="rosterSize">You + 15 CPUs</b></div>
 <div class="row"><span>Extraction site</span><b id="destination">Highway gate</b></div>
 <div class="row"><span id="exitRule">Exit confirmed</span><b>05:00 left</b></div>
 </aside>
 </main>
-<footer><span><kbd>WASD</kbd>Move</span><span><kbd>C</kbd>Toggle crouch</span><span><kbd>Mouse 1</kbd>Fire / throw</span><span><kbd>Mouse 2</kbd>Scope</span><span><kbd>E</kbd>Take / hold to swap</span><span><kbd>G</kbd>Drop</span><span><kbd>1 / 2</kbd>Firearms</span><span><kbd>3</kbd>Knife</span><span><kbd>4</kbd>Grenade</span><span><kbd>Wheel</kbd>Switch</span><span><kbd>R</kbd>Reload</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>M</kbd>Map</span><span><kbd>Tab</kbd>Alive</span><span><kbd>Esc</kbd>Release mouse</span></footer>
+<footer><span><kbd>WASD</kbd>Move</span><span><kbd>C</kbd>Toggle crouch</span><span><kbd>Mouse 1</kbd>Fire / throw</span><span><kbd>Mouse 2</kbd>Scope</span><span><kbd>E</kbd>Take / hold to swap</span><span><kbd>G</kbd>Drop</span><span><kbd>1 / 2</kbd>Firearms</span><span><kbd>3</kbd>Knife</span><span><kbd>4</kbd>Grenade</span><span><kbd>Wheel</kbd>Switch</span><span><kbd>R</kbd>Reload</span><span id="pactKey" hidden><kbd>T</kbd>Form pact</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>M</kbd>Map</span><span><kbd>Tab</kbd>Alive</span><span><kbd>Esc</kbd>Release mouse</span></footer>
 </section>
 <dialog id="options">
 <form method="dialog"><div class="tag">Solo play</div><h2>Settings</h2>
@@ -267,6 +276,7 @@ dialog button+button{margin-left:2em}
 <div id="stage">
 <canvas id="canvas" width="960" height="540" tabindex="0" aria-label="Outbreak solo match"></canvas>
 <div id="hud" hidden>
+  <div id="pactOffer" hidden></div>
   <div id="squadPins" aria-hidden="true"></div><div id="squadColumn"><span id="rogueStatus" hidden>ROGUE</span><div id="squad"></div><div id="combatFeed"></div></div>
   <div id="field" hidden><div id="radar"><img id="terrain" src="blackwood.svg" alt=""><i id="heading"></i></div><span id="zone"></span></div>
   <div id="radioCaption" role="status" hidden></div><div id="clock"></div><div id="fpsMeter" hidden></div><div id="boarding" hidden></div><div id="action"></div><div id="controlCue" hidden></div>
@@ -291,7 +301,7 @@ dialog button+button{margin-left:2em}
   <div class="siren"><b>! · Siren</b><span></span></div>
   <div class="cache"><b>+ · Supplies</b><span></span></div>
 </div>
-<div id="roster" hidden><b id="counts"></b>Squad alive | Total alive<span id="personalScore"></span><div id="standings" hidden></div></div>
+<div id="roster" hidden><b id="counts"></b><span id="aliveLabel">Squad alive | Total alive</span><span id="personalScore"></span><div id="standings" hidden></div></div>
 <div id="hint" role="status">Loading map…</div>
 <a id="crashReport" hidden download="blackwood-crash.txt">Save crash report</a>
 </div>
@@ -384,6 +394,13 @@ function showPosition() {
 }
 function toggleOverlay(e) {
   if(!ready || failed || document.pointerLockElement !== canvas) return;
+  if(Module.rogues && e.code==='KeyT') {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if(e.type==='keydown' && !e.repeat && Module.pactOffer>=0 && world.hidden && roster.hidden)
+      Module.pactRequest=Module.pactOffer;
+    return;
+  }
   if((Module.stalkerState === 3 || Module.pinned) && e.code === 'KeyE') {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -539,6 +556,18 @@ var Module = {
   onShotSound: Gunfire.play,
   onGraphics(...args) { if(ready && !failed) Field.renderFrame(...args); },
   onGunfire: Field.shot,
+  onPact(offer,mate) {
+    if(this.pactOffer===offer && this.partner===mate) return;
+    this.pactOffer=offer;
+    this.partner=mate;
+    const notice=byId('pactOffer');
+    notice.hidden=offer<0;
+    if(offer>=0) notice.textContent='[T] Form pact · Rogue '+String(offer).padStart(2,'0');
+    const label=byId('rogueStatus');
+    label.hidden=false;
+    label.textContent=mate<0?'ROGUE':'PACT';
+    if(mate<0) Field.trimSquad(0);
+  },
   onSoloEvent(...args) {
     if(args[1]==='rogue' && args[2]===0) {
       byId('rogueStatus').hidden=false;
@@ -574,7 +603,7 @@ var Module = {
       list.append(row);
     }
     if(row.dataset.state !== state) row.dataset.state = state;
-    setText(row.children[1], name);
+    setText(row.children[1], Module.rogues ? name.replace(/^CPU /,'Rogue ') : name);
     const status = state === 'Active' ? '' : state === 'Down' ? '+ Downed' :
       state === 'Returning' ? 'Returning '+seconds+'s' : state;
     setText(row.lastChild, status);
@@ -596,7 +625,7 @@ var Module = {
   onSolo(round, action, cpus, ours, total, x, y, yaw, time, health, armour, weapon, magazine, reserve, alive, slots = 0, equipped = 0, first = 0, second = 1, grenades = 0, lives = -1) {
     if(failed) return;
     if(!world.hidden) showPosition();
-    if(!ready && (Module.walkthrough ? total > 0 : cpus === 15)) { ready = true; capture(); }
+    if(!ready && (Module.walkthrough ? total > 0 : cpus === (Module.rogues ? 32 : 15))) { ready = true; capture(); }
     const counts = ours+' | '+total;
     if(byId('counts').textContent !== counts) byId('counts').textContent = counts;
     if(Module.director && ready) radio.clock(time);
@@ -646,15 +675,29 @@ var Module = {
   }
 };
 const map = byId('map');
-map.onchange = () => {
+let rogues=false;
+function selectMode(active) {
+  rogues=active && map.value==='checkpoint';
+  byId('playlist').hidden=map.value!=='checkpoint';
+  byId('squads').setAttribute('aria-pressed',String(!rogues));
+  byId('rogues').setAttribute('aria-pressed',String(rogues));
+  byId('teamLabel').textContent=rogues?'Pacts':'Teams';
+  byId('teamSize').textContent=rogues?'Optional · 2 max':'4 × 4';
+  byId('rosterSize').textContent=rogues?'You + 32 CPUs':'You + 15 CPUs';
+  byId('pactKey').hidden=!rogues;
   byId('menu').classList.toggle('checkpoint', map.value === 'checkpoint');
-  byId('briefing').textContent = map.value === 'checkpoint'
+  byId('briefing').textContent = rogues
+    ? 'Start alone against 32 Rogues. Face a willing survivor and press T to team up. Friendly fire breaks the pact. Unlimited returns until 05:00. Each survivor needs a seat.'
+    : map.value === 'checkpoint'
     ? 'Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.'
     : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';
   byId('mapKey').hidden = byId('tour').hidden = byId('plan').hidden = map.value !== 'checkpoint';
   byId('destination').textContent = map.value === 'checkpoint' ? '3 at 10:00 · 2 at 07:00' : 'Revealed at 10:00';
   byId('exitRule').textContent = map.value === 'checkpoint' ? 'Exit confirmed' : 'Extraction opens';
 };
+map.onchange=()=>selectMode(false);
+byId('squads').onclick=()=>selectMode(false);
+byId('rogues').onclick=()=>selectMode(true);
 map.onchange();
 byId('start').onclick = () => launch(false);
 byId('walk').onclick = () => launch(true);
@@ -662,6 +705,8 @@ function launch(walkthrough) {
   Gunfire.init(music.unlock());
   Module.checkpoint = map.value === 'checkpoint';
   Module.walkthrough = walkthrough;
+  Module.rogues=Module.checkpoint && !walkthrough && rogues;
+  if(Module.rogues) byId('aliveLabel').textContent='Your group alive | Total alive';
   byId('fpsMeter').hidden=!Module.checkpoint || !showFps.checked;
   if(Module.checkpoint && !walkthrough && window.BlackwoodDirector)
     Module.director = BlackwoodDirector.observe(result => {
@@ -671,7 +716,7 @@ function launch(walkthrough) {
         Field.report(result);
         if(!failed) { radio.report(result.state,Module.exitMask); music.update(result); }
       }
-    });
+    },undefined,Module.rogues);
   if(Module.director) {
     cueAudio=music.unlock();
     radio.init(cueAudio);

@@ -113,12 +113,16 @@ struct servergame
 // The embedded server is synchronous. Negative attacker IDs encode infected slots.
 // Logical membership is separate from the four fixed engine spawn teams.
 static int betrayals[MAXCLIENTS], friendlyDown[MAXCLIENTS];
+static solo_pacts::roster pacts;
+static int roguePads[solo_pacts::PLAYERS];
+int solopartner(int cn) { return ob_browser_map::rogues ? pacts.mate(cn) : -1; }
 bool solorogue(int cn)
 {
-    return cn >= 0 && cn < MAXCLIENTS && betrayals[cn] >= 2;
+    return cn >= 0 && cn < MAXCLIENTS && (ob_browser_map::rogues || betrayals[cn] >= 2);
 }
 static int soloFaction(const client &c)
 {
+    if(ob_browser_map::rogues) return OUTBREAK_TEAM_COUNT+pacts.group(c.clientnum);
     return solorogue(c.clientnum) ? OUTBREAK_TEAM_COUNT+c.clientnum : team_base(c.team);
 }
 static int solo_attacker = 0, solo_attackkind = 0;
@@ -806,10 +810,17 @@ void sendservmsgverbose(const char *msg, int cn = -1) // channel server spam her
     sendf(cn, 1, "ris", SV_SERVMSGVERB, msg);
 }
 
+#ifdef OUTBREAK_BROWSER_SOLO
+namespace solo { static int rogueStart(client &c); }
+#endif
+
 // The existing spawn index carries a server-selected area and slot in mode 22.
 static int outbreakstart(client *c)
 {
     if(!outbreak_layout::configured(sg->smapname) || !team_isactive(c->team)) return -1;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::rogues) return solo::rogueStart(*c);
+#endif
     const int area = sg->areas[team_base(c->team)];
     bool taken[4] = {}, occupied[4] = {};
     loopv(clients)
@@ -895,7 +906,7 @@ int sololives(int cn)
     const client &c = *clients[cn];
     // Browser HUD and Director share this value. -1 is reserved for a hidden HUD.
     if(c.life.eliminated) return 0;
-    return solorogue(cn) || outbreak_round::phase(sg->gamemillis) >= outbreak_round::EXIT ? 1 : -2;
+    return (solorogue(cn) && !ob_browser_map::rogues) || outbreak_round::phase(sg->gamemillis) >= outbreak_round::EXIT ? 1 : -2;
 }
 
 int soloredeploy(int cn)
@@ -914,6 +925,9 @@ int solorecovery(int cn)
 static bool rescueteam(const client &helper, const client &target)
 {
 #ifdef OUTBREAK_BROWSER_SOLO
+    // Include self for hearing, threat response and formation roles.
+    // Actual revive attempts separately require a different survivor.
+    if(ob_browser_map::rogues) return &helper==&target || (target.clientnum>=0 && solopartner(helper.clientnum)==target.clientnum);
     if(solorogue(helper.clientnum) || solorogue(target.clientnum)) return false;
 #endif
     return helper.team == target.team;
@@ -1102,6 +1116,7 @@ void updateoutbreakround()
             if(solo_director::enabled())
             {
                 solo_event("extract", i, i, sg->outbreakwinners, solo_director::seats);
+                solo_director::leavePact(i);
                 if(sg->outbreakwinners >= solo_director::seats) break;
             }
 #endif
@@ -1112,7 +1127,7 @@ void updateoutbreakround()
 #ifdef OUTBREAK_BROWSER_SOLO
     // Only terminal eliminations count here. Do not end a round while
     // players are joining, waiting for an acknowledgement or redeploying.
-    bool allout = solo_director::enabled() && clients.length() == OUTBREAK_TEAM_COUNT * OUTBREAK_TEAM_CAPACITY;
+    bool allout = solo_director::enabled() && clients.length() == ob_browser_map::rosterSize();
     if(allout) loopv(clients) if(!clients[i]->life.eliminated) { allout = false; break; }
     if(phase != outbreak_round::RESULTS && solo_director::enabled() &&
        (allout || (phase == outbreak_round::EXIT && solo_director::finished())))
@@ -2281,19 +2296,23 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
 {
     if ( m_arena && gun == GUN_GRENADE && sg->arenaroundstartmillis + 2000 > sg->gamemillis && target != actor ) return;
     clientstate &ts = target->state;
+    bool allied = actor && isteam(target->team, actor->team);
 #ifdef OUTBREAK_BROWSER_SOLO
     if(solo_director::enabled())
     {
         if(target->outbreakextracted || ts.state != CS_ALIVE || ts.health <= 0 || damage <= 0) return;
+        // Classify the shot before it can break a pact. Rig colors have no
+        // bearing on damage stats or the stock team-damage counter in Rogues.
+        if(ob_browser_map::rogues) allied = actor && rescueteam(*actor,*target);
         const int attacker = actor ? actor->clientnum : solo_attacker;
         const int source = actor ? gun : solo_attackkind;
         if(target->life.bleedend)
         {
-            if(actor && (actor == target || rescueteam(*actor,*target))) return;
+            if(actor && (actor == target || (!ob_browser_map::rogues && rescueteam(*actor,*target)))) return;
             int taken = min(ts.health, damage);
             ts.health -= taken;
-            if(actor) solo_director::opponentHit(*target,*actor,taken);
             solo_event("damage", attacker, target->clientnum, taken, source);
+            if(actor) solo_director::opponentHit(*target,*actor,taken);
             // Settle finishes after all attacks, before any revive or redeployment.
             if(!ts.health)
             {
@@ -2305,8 +2324,8 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
         }
         const int before = ts.health;
         ts.dodamage(damage, gun);
-        if(actor) solo_director::opponentHit(*target,*actor,before-max(ts.health,0));
         solo_event("damage", attacker, target->clientnum, before-max(ts.health,0), source);
+        if(actor) solo_director::opponentHit(*target,*actor,before-max(ts.health,0));
         if(ts.health <= 0)
         {
             target->life.downer = attacker;
@@ -2348,7 +2367,7 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
 
         sendf(-1, 1, "ri7", gib ? SV_GIBDAMAGE : SV_DAMAGE, target->clientnum, actor->clientnum, gun, damage, ts.armour, ts.health);
 
-        if (!isteam(target->team, actor->team))
+        if(!allied)
         {
             actor->incrementvitacounter(VS_DAMAGE, damage);
             actor->state.enemyfire += damage;
@@ -2379,7 +2398,7 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
 
         if(target!=actor)
         {
-            if(!isteam(target->team, actor->team))
+            if(!allied)
             {
                 actor->state.frags += gib && gun != GUN_GRENADE && gun != GUN_SHOTGUN ? 2 : 1;
                 actor->incrementvitacounter(VS_FRAGS, 1);
@@ -2440,7 +2459,11 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
                        actor->state.teamkills * 60 * 1000 > sg->gamemillis &&
                        actor->state.frags < 4 * actor->state.teamkills ) ) disconnect_client(actor->clientnum, DISC_AUTOKICK);
         }
-    } else if ( target!=actor && isteam(target->team, actor->team) ) check_ffire (target, actor, damage); // friendly fire counter
+    }
+#ifdef OUTBREAK_BROWSER_SOLO
+    else if(ob_browser_map::rogues) return; // Pact dissolution already handled the hit.
+#endif
+    else if(target!=actor && allied) check_ffire(target, actor, damage);
 }
 
 #include "serverevents.h"

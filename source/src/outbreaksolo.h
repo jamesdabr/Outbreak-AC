@@ -11,7 +11,7 @@
 
 namespace solo
 {
-    enum { MAX_NODES = 32767, SLOTS = OUTBREAK_TEAM_COUNT * OUTBREAK_TEAM_CAPACITY };
+    enum { MAX_NODES = 32767, SLOTS = solo_pacts::PLAYERS };
     static int nodecount;
     static vec nodes[MAX_NODES];
     static vector<int> offsets;
@@ -353,6 +353,7 @@ namespace solo
     #include "solotactics.h"
     #include "solosurvival.h"
     #include "solofactions.h"
+    #include "solorogues.h"
 
     static void think(client &c, playerent &d, brain &b, int now)
     {
@@ -365,7 +366,8 @@ namespace solo
         const bool board = blackwood && exit && solo_director::canboard();
         const bool defending = blackwood && exit && !board && inperimeter(c);
         const squadplan independent = { OPPORTUNIST, outbreak_round::PHASE_MS, c.clientnum%3 };
-        const squadplan &plan = solorogue(c.clientnum) ? independent : plans[team_base(c.team)];
+        const squadplan &plan = ob_browser_map::rogues ? independentPlans[c.clientnum] :
+                                solorogue(c.clientnum) ? independent : plans[team_base(c.team)];
         d.move = d.strafe = 0;
         if(blackwood) d.jumpnext = false;
         client *frienddown = NULL, *enemy = NULL, *finish = NULL, *avoid = NULL;
@@ -973,16 +975,21 @@ namespace solo
             solo_run::update(now);
             moveinfected(now);
         }
-        while(clients.length() < SLOTS)
+        const int roster=ob_browser_map::rosterSize();
+        while(clients.length() < roster)
         {
             client &cpu = addclient();
             cpu.type = ST_LOCAL;
             cpu.isauthed = cpu.haswelcome = true;
             formatstring(cpu.name)("CPU %02d", cpu.clientnum);
             copystring(cpu.hostname, "browser-cpu");
-            if(!updateclientteam(cpu.clientnum, TEAM_ANYACTIVE, FTR_INFO)) fatal("CPU team allocation failed");
+            // The physical side selects a stock rig only. In Rogues the
+            // embedded server owns logical factions, without team admission.
+            if(ob_browser_map::rogues) cpu.team=team_frombase(cpu.clientnum%OUTBREAK_TEAM_COUNT);
+            else if(!updateclientteam(cpu.clientnum, TEAM_ANYACTIVE, FTR_INFO)) fatal("CPU team allocation failed");
         }
-        for(int i = 1; i < SLOTS; ++i)
+        updatePacts(now);
+        for(int i = 1; i < roster; ++i)
         {
             client &c = *clients[i];
             brain &b = minds[i];

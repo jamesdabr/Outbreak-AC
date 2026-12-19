@@ -74,9 +74,10 @@ static void fireShotgun(client &shooter, shotevent &shot)
         {
             client &victim = *clients[cn];
             const int before = victim.state.health;
+            const bool rival = !rescueteam(victim,shooter);
             dir.div(max(dir.magnitude(),.001f));
             serverdamage(&victim,&shooter,damage,GUN_SHOTGUN,hit.pellets == count,dir);
-            if(!rescueteam(victim,shooter) && victim.state.health < before) confirm = true;
+            if(rival && victim.state.health < before) confirm = true;
         }
     }
     if(confirm && !shooter.clientnum) solo_event("confirm",0,-1,int(headshot),GUN_SHOTGUN);

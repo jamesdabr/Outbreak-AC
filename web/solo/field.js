@@ -60,7 +60,7 @@ const Field = (() => {
       'Hold E for 5s to rule out one exit early.',time<publicAt && !secured);
     mark('siren','!',true,sounding>time?'Drawing Walkers · '+seconds(sounding):
       ready>time?'Recharging · '+seconds(ready):'Hold E for 3s to draw Walkers here for up to 45s.');
-    mark('cache','+',stock>0,stock+(stock===1?' item':' items')+' left · '+seconds(expiry)+' · Shared by all squads.');
+    mark('cache','+',stock>0,stock+(stock===1?' item':' items')+' left · '+seconds(expiry)+' · Shared by all survivors.');
   }
   function options(mask, sites, early=false) {
     const confirmed = mask && !(mask & (mask-1));
@@ -80,7 +80,7 @@ const Field = (() => {
     // Only hint at candidates. The final in-world waypoint comes from the server.
     if(!confirmed) {
       el('boarding').hidden = !names.length;
-      const prompt=early?'Squad intel':brief?.secured && brief.time<brief.early?'Intel secured · 07:30':'Possible exits';
+      const prompt=early?'Early intel':brief?.secured && brief.time<brief.early?'Intel secured · 07:30':'Possible exits';
       el('boarding').textContent = names.length ? prompt+' · '+names.join(' / ')+'\nHold M for map'+(brief?' & tasks':'') : '';
     }
   }
@@ -297,13 +297,13 @@ const Field = (() => {
       line(table,'dd',value);
     }
     line(report,'div','MVP · '+(mvp||'No survivors extracted'));
-    if(squads.length) line(report,'div','Squads · '+squads.map(s=>s.name+' '+s.total).join(' / '));
+    if(squads.length) line(report,'div',(match?.rogues?'Extracted · ':'Squads · ')+squads.map(s=>s.name+' '+s.total).join(' / '));
   }
   function buildInfo() {
     return {engine:globalThis.soloEngineBuild || 'unknown',web:globalThis.soloWebBuild || 'unknown'};
   }
   function report({state,world,decisions,accepted,caps}) {
-    if(!match) match={start:Date.now(),build:buildInfo(),seed:state.seed,rolls:state.rolls,caps,outcome:'Interrupted',log:[],omitted:0};
+    if(!match) match={start:Date.now(),rogues:state.rogues,build:buildInfo(),seed:state.seed,rolls:state.rolls,caps,outcome:'Interrupted',log:[],omitted:0};
     if(match.outcome!=='Interrupted') return;
     telemetry.report({state,world,decisions,accepted,caps});
     match.time=state.timeMs;
@@ -323,14 +323,14 @@ const Field = (() => {
       el('boarding').textContent=instruction+'\n'+left+' / '+offer.seats+' seats left';
       if(!match.offer) {
         match.offer=offer;
-        details.push('Capacity set for '+offer.alive+' survivors in '+offer.teams+' squads');
+        details.push('Capacity set for '+offer.alive+' survivors in '+offer.teams+' groups');
       }
       details.push(winners.length+'/'+offer.seats+' extracted, '+(offer.paused?'defense paused, '+offer.remainingMs+'ms left':offer.boarding?'boarding at '+offer.boarding+'ms':'awaiting approach'));
     }
     if(world.retired?.length) details.push('Retired far from survivors '+world.retired.map(a=>a.kind+' #'+a.id).join(', '));
     const lines=decisions.map(d=>{
       const r=state.regions[d.region];
-      const context=r ? d.region+' '+r.active.length+' active/'+r.squads.length+' squads/'+r.shots15s+' shots/'+r.downed+' down/'+r.reviving+' reviving/'+(world.local[d.region]||0)+' threatening/'+(world.inbound?.[d.region]||0)+' inbound '+
+      const context=r ? d.region+' '+r.active.length+' active/'+r.squads.length+' groups/'+r.shots15s+' shots/'+r.downed+' down/'+r.reviving+' reviving/'+(world.local[d.region]||0)+' threatening/'+(world.inbound?.[d.region]||0)+' inbound '+
         (r.fire ? (r.fire.ms/1000).toFixed(1)+'s sustained fire ' : '') : '';
       const plan=d.commands.map(c=>c.type+' '+(c.kind||'')+' '+(c.sites?.length??c.walkers?.length??c.initialTarget)).join(', ');
       const done=accepted.filter(a=>a.region===d.region).map(a=>a.kind);
@@ -368,8 +368,8 @@ const Field = (() => {
     section.hidden=true;
     log.value='No Blackwood rounds saved yet.';
     list.onchange=()=>{
-      const {start,build,seed,rolls,caps,outcome,log:lines,review,omitted,opportunities}=JSON.parse(localStorage.getItem(list.value));
-      const header=['Blackwood solo | '+new Date(start).toISOString()+' | '+outcome,JSON.stringify({seed,rolls,caps}),
+      const {start,rogues,build,seed,rolls,caps,outcome,log:lines,review,omitted,opportunities}=JSON.parse(localStorage.getItem(list.value));
+      const header=[(rogues?'Blackwood Rogues | ':'Blackwood solo | ')+new Date(start).toISOString()+' | '+outcome,JSON.stringify({seed,rolls,caps}),
         build ? 'Build · engine '+build.engine+' | web '+build.web : 'Build · not recorded'];
       const raw=['Population before orders. Shots cover the last 15 seconds.',
         ...(omitted?[omitted+' earlier snapshots omitted']:[]),...lines].join('\n');
@@ -400,8 +400,8 @@ const Field = (() => {
     try {
       for(const k of keys()) {
         try {
-          const {start,outcome,log:lines}=JSON.parse(localStorage.getItem(k));
-          if(Array.isArray(lines)) list.add(new Option(new Date(start).toLocaleString()+' · '+outcome,k));
+          const {start,rogues,outcome,log:lines}=JSON.parse(localStorage.getItem(k));
+          if(Array.isArray(lines)) list.add(new Option(new Date(start).toLocaleString()+(rogues?' · Rogues · ':' · ')+outcome,k));
         } catch { /* A damaged entry should not hide earlier reports. */ }
       }
       if(list.length) list.onchange();

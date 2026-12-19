@@ -30,7 +30,7 @@
 
   // Soft population targets for a full Blackwood roster. A temporary
   // knockdown or a return queue does not count as a permanent loss.
-  function matchPace(time,phase,roster,extraction) {
+  function matchPace(time,phase,roster,extraction,rogues) {
     const live=roster.filter(p=>['active','downed','waiting'].includes(p.life));
     const left=live.length, teams=new Set(live.map(p=>p.team)).size;
     const stage=phase===2 ? (extraction?.remainingMs ?? 60000) : 60000;
@@ -38,11 +38,12 @@
     const step=stage<=20000 ? 2 : stage<=40000 ? 1 : 0;
     const match={left,teams,mode,step,beat:'Steady'};
     if(phase===2) match.beat=stage===0 ? 'Boarding' : 'Finale';
-    else if(phase<2 && roster.length===16 && left) {
+    else if(phase<2 && roster.length===(rogues?33:16) && left) {
       const [low,high]=time<=180000 ? [13,16] : time<=300000 ? [10,14] :
         time<=480000 ? [8,12] : [6,10];
+      const equivalent=rogues ? left*16/33 : left;
       match.beat=left===1 ? 'Last survivor' : teams===1 ? 'Last squad' :
-        left<low || (time<300000 && teams<3) ? 'Regroup' : left>high ? 'Build' : 'Steady';
+        equivalent<low || (time<300000 && teams<3) ? 'Regroup' : equivalent>high ? 'Build' : 'Steady';
     }
     return match;
   }
@@ -112,7 +113,7 @@
     return chosen;
   }
 
-  function snapshot({time, phase, exit, players, events, seed, extraction, supplies=[], fights=[]}) {
+  function snapshot({time, phase, exit, players, events, seed, extraction, supplies=[], fights=[], rogues=false}) {
     const emptyArea = () => ({
       active: [], squads: [], downed: 0, reviving: 0, shots15s: 0, downs15s: 0, nearExit: 0
     });
@@ -165,7 +166,7 @@
         weapons:stock[0], medicine:stock[1], armor:stock[2], caches:stock[0]+stock[1]+stock[2]
       };
     }
-    return {timeMs: time, phase: phases[phase], exit: revealed, players: roster, regions, extraction, match:matchPace(time,phase,roster,extraction), seed, rolls: rolls(seed)};
+    return {timeMs: time, phase: phases[phase], exit: revealed, players: roster, regions, extraction, rogues, match:matchPace(time,phase,roster,extraction,rogues), seed, rolls: rolls(seed)};
   }
 
   function pressure(r) {
@@ -496,7 +497,7 @@
     return hub+4*recon;
   }
 
-  function observe(publish, newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]) {
+  function observe(publish, newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0], rogues=false) {
     let events, frame, seed, extraction, nextHorde, world, recoveryUntil, responses, apexUsed, overrunUsed, orders, report;
     let fights, movement, reliefUntil, calls, anchors, returns;
     const kinds = ['Walker','Stalker','Screamer','Brute','Apex','Crawler'];
@@ -545,7 +546,7 @@
         events = events.filter(e => e.time > time-40000);
         for(const [key,f] of fights) if(f.time<=time-15000) fights.delete(key);
         calls=calls.filter(c=>time-c.time<=6000);
-        frame = {time,phase,exit,players:[],events,seed,supplies:[],fights:[...fights.values()],extraction:extraction && {...extraction}};
+        frame = {time,phase,exit,players:[],events,seed,rogues,supplies:[],fights:[...fights.values()],extraction:extraction && {...extraction}};
         world = {live:true,routed:true,nextHorde,walkers:0,predators:0,pendingWalkers:0,pendingPredators:0,local:{},inbound:{},localPredators:{},responses:{...responses},
           available:[],sites:[],recoveryUntil:{...recoveryUntil},reliefUntil:{...reliefUntil},apexUsed,overrunUsed,actors:[],retired:[]};
       },

@@ -81,7 +81,7 @@ namespace solo_run
         if(state.hub < 0 || !active(now)) return false;
         const interaction &use = state.use[c.clientnum];
         const int start = use.action == t ? use.started : now;
-        if(t == RECON) return now < TWO_SITES && start+duration(t) < TWO_SITES && !state.secured[soloFaction(c)];
+        if(t == RECON) return now < TWO_SITES && start+duration(t) < TWO_SITES && !informed(c);
         return t == SIREN && start >= state.ready && start+duration(t) < 2*PHASE;
     }
 
@@ -135,7 +135,7 @@ namespace solo_run
         use = interaction();
         if(request == RECON)
         {
-            state.secured[soloFaction(c)] = true;
+            state.secured[intelOwner(c)] = true;
             log("recon",c.clientnum,state.recon,soloFaction(c));
         }
         else
@@ -215,7 +215,7 @@ namespace solo_run
         }
         vec r = position(RECON), s = position(SIREN);
         vec p = state.cache >= 0 ? position(CACHE) : vec(0,0,0);
-        bool secured = clients.length() && team_isactive(clients[0]->team) && state.secured[soloFaction(*clients[0])];
+        bool secured = clients.length() && team_isactive(clients[0]->team) && informed(*clients[0]);
         publishRun(now,r.x,r.y,s.x,s.y,p.x,p.y,state.stock,deadline(state.window),secured,
                    state.sounding,state.ready,EARLY,TWO_SITES,state.recon,state.hub,state.cache);
     }

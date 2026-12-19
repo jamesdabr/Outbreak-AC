@@ -162,7 +162,7 @@ static bool waitforgroup(client &c, brain &b, int now)
 
 static vec hubgoal(const client &c, const squadplan &plan)
 {
-    const outbreak_layout::point &start = outbreak_layout::start(sg->areas[team_base(c.team)],0);
+    const outbreak_layout::point &start = homepad(c);
     // Both adjoining districts can reach each hub. Choose from the squad's
     // public departure district once, without consulting the hidden exit.
     int index = (plan.rank & 1) ? (start.x < 512 ? 2 : 3) : (start.y < 512 ? 0 : 1);
