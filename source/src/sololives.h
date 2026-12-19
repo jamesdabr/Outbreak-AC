@@ -17,6 +17,8 @@ namespace solo_life
         const bool finished = c.state.health <= 0;
         const int actor = finished ? c.life.finisher : c.life.downer;
         const int cause = finished ? c.life.finishSource : wiped ? WIPE : BLEED;
+        if(finished && clients.inrange(actor) && team_isactive(clients[actor]->team) && team_isactive(c.team))
+            solo_director::recordAggression(team_base(clients[actor]->team),team_base(c.team),true);
         solo_event("death", actor, cn, --c.life.lives, cause);
         stopassisting(c);
         loopv(clients) if(clients[i]->life.intent == cn) clients[i]->life.intent = -1;

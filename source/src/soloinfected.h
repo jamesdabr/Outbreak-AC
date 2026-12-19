@@ -4,7 +4,7 @@ struct infected : farmhand_actor
 {
     int hp = 0, kind = WALKER, variant = 0, focus = -1;
     int think = 0, strike = 0, cooldown = 0, forget = 0, distantSince = 0;
-    int removeAt = 0, flinchUntil = 0;
+    int removeAt = 0, flinchUntil = 0, dodgeUntil = 0, nextDodge = 0;
     float flinchSide = 0;
     solo_render::Wounds stains;
     bool falling() const { return !hp && lastmillis < removeAt; }
@@ -118,12 +118,12 @@ static int deploy(int kind, int id, int owner, int now)
     w.o = nodes[id]; w.o.z = w.eyeheight;
     w.vel = vec(0,0,0);
     if(collide(&w, true) || pathstep(id, nearest(clients[owner]->state.o)) < 0) return -1;
-    static const int health[] = {WALKER_HP, 66, 110, 176, 352};
+    static const int health[] = {WALKER_HP, 120, 160, 350, 1200};
     w.kind = kind;
     w.hp = health[kind];
     w.resetanim();
     w.nocorpse = false;
-    w.flinchUntil = 0;
+    w.flinchUntil = w.dodgeUntil = w.nextDodge = 0;
     w.stains.clear();
     w.wounds = NULL;
     w.removeAt = 0;
@@ -251,6 +251,21 @@ static void hurtinfected(infected &w, int damage, const vec &noise, int shooter 
         w.flinchUntil = lastmillis + 180;
         w.flinchSide = (noise.x-w.o.x)*cosf(w.yaw*RAD) + (noise.y-w.o.y)*sinf(w.yaw*RAD) < 0 ? -1 : 1;
     }
+    if(w.hp && impact)
+    {
+        const int now = sg->gamemillis;
+        if(w.kind == STALKER && !w.strike && now >= w.nextDodge)
+        {
+            w.dodgeUntil = now+300;
+            w.nextDodge = now+1600;
+        }
+        if(w.kind == SCREAMER && w.strike && (headshot || damage >= 30))
+        {
+            w.strike = w.think = 0;
+            w.cooldown = now+1400;
+            w.animate(ANIM_IDLE);
+        }
+    }
     if(!w.hp)
     {
         if(headshot)
@@ -264,6 +279,35 @@ static void hurtinfected(infected &w, int damage, const vec &noise, int shooter 
         w.removeAt = lastmillis + 4000;
     }
     else if(!w.strike) investigate(w, noise, sg->gamemillis);
+}
+
+// The camera ray already ends at the nearest map surface. Only adjust
+// convergence for a body actually under the crosshair, never a nearby one.
+void converge(const vec &muzzle, vec &end)
+{
+    const vec eye = camera1->o, ray = vec(end).sub(eye);
+    const float length = ray.magnitude();
+    if(length < .01f) return;
+    float best = 1.f;
+    loopi(POOL)
+    {
+        infected &w = zombie(i);
+        float t;
+        if(w.hp && infectedintersection(eye,end,w,t) && t > 0 && t < best) best = t;
+    }
+    loopv(players)
+    {
+        playerent *p = players[i];
+        vec point;
+        if(p && p != player1 && p->state == CS_ALIVE && intersect(p,eye,end,&point))
+            best = min(best,eye.dist(point)/length);
+    }
+    if(best >= 1) return;
+    // Go slightly inside the surface to avoid a grazing miss, then continue
+    // along that line. The weapon applies spread and clips against cover again.
+    vec aim = vec(ray).mul(min(1.f,best+.35f/length)).add(eye).sub(muzzle);
+    if(aim.dot(ray) <= 0 || aim.squaredlen() < .001f) return;
+    end = aim.normalize().mul(end.dist(muzzle)).add(muzzle);
 }
 
 bool hitinfected(client &c, shotevent &shot)
@@ -298,7 +342,12 @@ bool hitinfected(client &c, shotevent &shot)
     const float t = clamp(vec(head).sub(from).dot(ray)/max(ray.squaredlen(),.0001f), best, 1.f);
     const bool headshot = shot.gun != GUN_KNIFE &&
         vec(ray).mul(t).add(from).dist(head) <= hit->radius*.65f;
-    hurtinfected(*hit, guns[shot.gun].damage, c.state.o, c.clientnum,
+    int amount = guns[shot.gun].damage;
+    if(headshot) amount *= 2;
+    else if(hit->kind == BRUTE && shot.gun != GUN_KNIFE &&
+            ray.x*sinf(hit->yaw*RAD)-ray.y*cosf(hit->yaw*RAD) < 0) amount = amount*3/4;
+    if(c.clientnum == 0) solo_event("confirm",0,-1,int(headshot),shot.gun);
+    hurtinfected(*hit, amount, c.state.o, c.clientnum,
                  shot.gun == GUN_KNIFE ? NULL : &impact, headshot);
     return true;
 }
@@ -513,7 +562,15 @@ static void moveinfected(int now)
             }
             w.yaw = atan2f(delta.y,delta.x)/RAD + 90;
             const float step = min(left, min(dist, pace.speed*.025f));
-            if(!advance(w,delta.div(dist),step))
+            delta.div(dist);
+            if(w.kind == STALKER && now < w.dodgeUntil && !w.turns)
+            {
+                vec sidestep(-delta.y,delta.x,0);
+                if(i & 1) sidestep.mul(-1);
+                if(advance(w,sidestep,step)) { w.animate(ANIM_RUN); left -= step; continue; }
+                w.dodgeUntil = 0;
+            }
+            if(!advance(w,delta,step))
             {
                 w.turns = 0;
                 if(now >= w.retry && searches > 0)

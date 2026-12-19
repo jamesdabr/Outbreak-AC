@@ -111,6 +111,18 @@ void processevent(client *c, shotevent &e)
                 totalrays += rays;
 
                 if(totalrays>maxrays) continue;
+#ifdef OUTBREAK_BROWSER_SOLO
+                if(solo_director::enabled() && c->clientnum == 0)
+                {
+                    const bool head = h.info && (e.gun == GUN_PISTOL || e.gun == GUN_ASSAULT || e.gun == GUN_SNIPER);
+                    if(head && e.gun != GUN_SNIPER) damage *= 2;
+                    const int before = target->state.health;
+                    serverdamage(target,c,damage,e.gun,gib,h.dir);
+                    if(target->team != c->team && target->state.health < before)
+                        solo_event("confirm",0,h.target,int(head),e.gun);
+                    continue;
+                }
+#endif
                 serverdamage(target, c, damage, e.gun, gib, h.dir);
             }
             break;

@@ -103,7 +103,7 @@ const BlackwoodTelemetry = (() => {
     // Keep CPU samples separate from the bounded survivor event histories.
     const bots=new Map(), beats=new Map(), stances=[];
     const roles=['lead','scout','support','rear guard'];
-    const attitudes=['pass','retaliate','supplies','encounter','seats'];
+    const attitudes=['pass','retaliate','supplies','encounter','seats','threat','avoid'];
     const withdrawals=new Set(['flank','escape crowd','escape close','break noise','withdraw']);
     function bot(id) {
       if(!bots.has(id)) bots.set(id,{shots:0,elapsed:new Map(),last:null,downs:[],changes:[],
@@ -162,6 +162,12 @@ const BlackwoodTelemetry = (() => {
     }
     function event(time,kind,actor,target,value,detail) {
       latest=Math.max(latest,time);
+      if(kind==='confirm') return;
+      if(kind==='reputation') {
+        objectives.push(clock(time)+' '+teams[actor]+' became '+['unknown','suspicious','hostile','ruthless'][value]+
+          ' after '+(detail?'finishing':'engaging')+' '+teams[target]);
+        return;
+      }
       if(kind==='hub') {
         const site=['School & clinic','Market Square','Pine Trail','Freight Road'][value];
         objectives.push(clock(time)+' '+teams[target]+' reached '+site+' · '+name(actor));

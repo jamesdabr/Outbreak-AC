@@ -3,6 +3,75 @@
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "sololoot.h"
+namespace solo { void converge(const vec &, vec &); }
+namespace sololoot
+{
+    // Keep the exact local ray until the matching embedded server event.
+    // Network packets retain their normal format and precision.
+    struct Shot { int id = -1, gun = -1; vec from, to; };
+    static Shot shots[16];
+    static unsigned cursor = 0;
+    static void rememberShot(int id, int gun, const vec &from, const vec &to)
+    {
+        Shot &s = shots[cursor++ % 16];
+        s.id = id; s.gun = gun; s.from = from; s.to = to;
+    }
+    bool takeShot(int id, int gun, float *from, float *to)
+    {
+        for(Shot &s : shots) if(s.id == id && s.gun == gun)
+        {
+            loopi(3) { from[i] = s.from[i]; to[i] = s.to[i]; }
+            s.id = -1;
+            return true;
+        }
+        return false;
+    }
+
+    // Blackwood uses axis-aligned collision hulls for solid props and
+    // roadblocks. Check their entry faces, not the box centers.
+    void clipShot(const vec &from, vec &end)
+    {
+        vec ray = vec(end).sub(from);
+        float best = 1;
+        loopv(ents)
+        {
+            entity &e = ents[i];
+            float rx, ry, bottom, height;
+            if(e.type == CLIP)
+            {
+                rx = e.attr2/float(ENTSCALE5);
+                ry = e.attr3/float(ENTSCALE5);
+                bottom = S(e.x,e.y)->floor + e.attr1/float(ENTSCALE10);
+                height = e.attr4/float(ENTSCALE5);
+            }
+            else if(e.type == MAPMODEL)
+            {
+                mapmodelinfo *m = getmminfo(e.attr2);
+                if(!m || m->rad <= 0 || m->h <= 0) continue;
+                rx = ry = m->rad;
+                bottom = S(e.x,e.y)->floor + m->zoff + e.attr3/float(ENTSCALE5);
+                height = m->h;
+            }
+            else continue;
+            vec lo(e.x-rx,e.y-ry,bottom), hi(e.x+rx,e.y+ry,bottom+height);
+            float enter = 0, leave = best;
+            loopk(3)
+            {
+                if(fabsf(ray[k]) < 1e-6f)
+                {
+                    if(from[k] < lo[k] || from[k] > hi[k]) { leave = -1; break; }
+                    continue;
+                }
+                float a = (lo[k]-from[k])/ray[k], b = (hi[k]-from[k])/ray[k];
+                enter = max(enter,min(a,b));
+                leave = min(leave,max(a,b));
+                if(enter > leave) break;
+            }
+            if(enter <= leave && enter > 0) best = enter;
+        }
+        if(best < 1) end = ray.mul(best).add(from);
+    }
+}
 #include <emscripten/emscripten.h>
 #endif
 #ifdef OUTBREAK_BROWSER_SOLO
@@ -375,9 +444,13 @@ void stalker_actor::shot(const vec &from, const vec &to)
 int intersect(playerent *d, const vec &from, const vec &to, vec *end)
 {
     float dist;
-    if(d->head.x >= 0)
+    vec head = d->head;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(sololoot::enabled() && head.x < 0) { head = d->o; head.z += .45f; }
+#endif
+    if(head.x >= 0)
     {
-        if(intersectsphere(from, to, d->head, HEADSIZE, dist))
+        if(intersectsphere(from, to, head, HEADSIZE, dist))
         {
             if(end) (*end = to).sub(from).mul(dist).add(from);
             return 2;
@@ -422,7 +495,21 @@ playerent *intersectclosest(const vec &from, const vec &to, const playerent *at,
         playerent *o = players[i];
         if(!o || o==at || (o->state!=CS_ALIVE && (aiming || (o->state!=CS_EDITING && o->state!=CS_LAGGED)))) continue;
         float distsquared = at->o.squareddist(o->o);
-        if(distsquared < bestdistsquared && (zone = intersect(o, from, to)))
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(aiming && at == player1 && sololoot::enabled())
+        {
+            vec point;
+            zone = intersect(o,from,to,&point);
+            if(!zone) continue;
+            distsquared = from.squareddist(point);
+        }
+        else
+#endif
+        {
+            if(distsquared >= bestdistsquared) continue;
+            zone = intersect(o,from,to);
+        }
+        if(zone && distsquared < bestdistsquared)
         {
             best = o;
             bestdistsquared = distsquared;
@@ -930,6 +1017,9 @@ void raydamage(vec &from, vec &to, playerent *d)
             default: break;
         }
         bool info = gib;
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(sololoot::enabled() && d == player1 && hitzone == 2) info = true;
+#endif
         hitpush(dam, o, d, from, to, d->weaponsel->type, gib, info ? 1 : 0);
         if(d == player1) hit = true;
         shorten(from, to, distsquared);
@@ -1543,7 +1633,24 @@ bool gun::attack(vec &targ)
 #ifdef OUTBREAK_BROWSER_SOLO
     if(owner == player1 && (ob_browser_map::hunting() || ob_browser_map::predator_fight())) from = camera1->o;
 #endif
+#ifdef OUTBREAK_BROWSER_SOLO
+    const bool blackwood = owner == player1 && sololoot::enabled();
+    if(blackwood)
+    {
+        sololoot::clipShot(camera1->o,to);
+        solo::converge(from,to);
+    }
+#endif
     attackphysics(from, to);
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(blackwood)
+    {
+        intersectgeometry(from,to);
+        sololoot::clipShot(from,to);
+        sololoot::rememberShot(attackmillis,type,from,to);
+    }
+    else
+#endif
     if(outbreakactive()) intersectgeometry(from, to);
 
 #ifdef OUTBREAK_BROWSER_SOLO

@@ -15,7 +15,19 @@ Each phase lasts five minutes. During Gather, scavenge and keep a squadmate stan
 
 ## Blackwood hit feedback and points
 
-Hits make infected recoil briefly and spray blood. Nearby firearm hits leave a mark that follows the animated mesh. Scoped shots can leave marks at range. A fatal firearm shot through the head triggers a burst of fragments. Other kills use the collapse animation. The hit reaction has no stun or damage bonus. Distant CPU fights skip these effects beyond 60 units.
+Third-person shots aim at the nearest survivor or infected under the crosshair. The shot still travels from your character, so low cover can block it. Recoil and spread still apply. The game uses simple body and head shapes, so the edges of an animated model can differ from the hit area.
+
+A pale X confirms a hit. A larger orange-red X confirms a headshot. Your firearm headshots deal double damage to infected. Against survivors, your pistol and assault rifle deal double damage on a headshot and the sniper deals triple damage.
+
+| Infected | HP | Combat behavior |
+| --- | ---: | --- |
+| Walker | 54 | Speeds up when injured |
+| Stalker | 120 | Can sidestep for 0.3 seconds after a hit, once per 1.6 seconds |
+| Screamer | 160 | A headshot or a hit for at least 30 damage interrupts its windup |
+| Brute | 350 | Takes 25% less frontal firearm body damage, rounded down |
+| Apex | 1,200 | Highest health of the five |
+
+Hits make infected recoil briefly and spray blood. Nearby firearm hits leave a mark that follows the animated mesh. Scoped shots can leave marks at range. A fatal firearm shot through the head triggers a burst of fragments. Other kills use the collapse animation. Distant CPU fights skip these effects beyond 60 units.
 
 Hold **Tab** for your points, infected kills and revives alongside the alive counts. The results screen breaks down your score. **Settings → Director logs → Round review** includes the individual scores. Extraction still decides victory. Everyone keeps earned points. The highest-scoring escapees share MVP. Squads with an escape rank by all their members’ combined points.
 
@@ -42,7 +54,7 @@ Frame intervals include browser scheduling and presentation delays. The p95 and 
 
 ## Command radio, gunfire and music
 
-Blackwood Solo uses eight prerecorded, synthetic Command transmissions. At 15:00, 10:00, 07:00 and 05:00 remaining, the operator reports the same extraction information shown on the map. The first defense, boarding, one-minute warning and last ten seconds also have calls. Music drops while Command speaks. **Settings → Radio volume** controls the voice independently. Set it to zero to keep just the captions.
+Blackwood Solo uses twelve prerecorded, synthetic Command transmissions. At 15:00, 10:00, 07:00 and 05:00 remaining, the operator reports the same extraction information shown on the map. The first defense, boarding, one-minute warning and last ten seconds also have calls. Music drops while Command speaks. **Settings → Radio volume** controls the voice independently. Set it to zero to keep just the captions.
 
 The recordings in `radio/` were synthesized offline using Kokoro v1.0 with a blend of the generic am_fenrir and am_onyx voices, then filtered and mixed with generated static and switch clicks. Playback requires no speech service or model download.
 
@@ -108,6 +120,12 @@ The table gives base targets. The Director considers both firearm slots, health,
 ### Squad decisions and rivalries
 
 You lead Red while standing. CPU squads select a standing leader, assign support to a healthy teammate, choose a rear guard by weapon and let the scout range ahead. Leaders can briefly wait for separated teammates. When someone falls, one CPU can approach to revive and others cover. A dangerous approach can be abandoned. Infected favor nearby standing targets for the first seven seconds after a down. A downed player can still be finished.
+
+Hold **Tab** to check each squad’s reputation. Squads start each round **Unknown**. Starting a fight by damaging another squad adds one point. Further hits and retaliation in that exchange add nothing until both sides have gone a minute without damaging each other. Finishing a downed rival adds two points even during retaliation. These points are separate from your personal score.
+
+At one point a squad becomes **Suspicious**, at two **Hostile**, and at four **Ruthless** if it has targeted multiple squads or finished a rival. CPUs weigh that reputation when deciding whether to engage or move away. Command can warn you once per hostile rival squad, with at least 30 seconds between warnings and none in the final minute.
+
+The three-line feed shows PvP downs, survivor deaths, Apex kills and reputation changes. Ordinary infected kills stay out of the feed. Director logs include reputation changes and CPU responses.
 
 Rival squads can pass each other. Aggressive and opportunistic squads can initiate fights over shared supplies during Gather and at close encounters during Make the run. Damaging another squad gives it a minute to retaliate. Once the exit is confirmed, even cautious squads may fight nearby when seats are scarce. You can choose when to engage throughout.
 

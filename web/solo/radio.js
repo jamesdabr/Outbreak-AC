@@ -1,6 +1,10 @@
 // Local Command transmissions. Each recording has a duration and timed captions in ms.
 const BlackwoodRadio = (() => {
   const calls = {
+    "threatRed": [5297, [180, "All units, Command here. Red squad has engaged survivors. Approach with caution."]],
+  "threatBlue": [5322, [180, "All units, Command here. Blue squad has engaged survivors. Approach with caution."]],
+  "threatGreen": [5418, [180, "All units, Command here. Green squad has engaged survivors. Approach with caution."]],
+  "threatGold": [5347, [180, "All units, Command here. Gold squad has engaged survivors. Approach with caution."]],
     "gather": [9519, [180, "All surviving units, this is Command. Extraction is inbound."], [4106, "Location remains unconfirmed. Scavenge what you can and stay alive. Command out."]],
     "three": [7128, [180, "All units, be advised. We've identified three possible extraction sites."], [4927, "Check your map. Ten minutes remaining."]],
     "two": [5963, [180, "Update from Command. We've lost one of the extraction sites."], [3803, "Two remain. Start moving, people."]],
@@ -78,6 +82,13 @@ const BlackwoodRadio = (() => {
       queue.push(id);
       play();
     }
+    let lastWarning=-Infinity;
+    function warn(team,time) {
+      const id='threat'+team;
+      if(ended || !calls[id] || sent.has(id) || time-lastWarning<30000 || time>=840000) return;
+      lastWarning=time;
+      send(id);
+    }
     function stop() {
       ended=true;
       queue.length=0;
@@ -104,7 +115,7 @@ const BlackwoodRadio = (() => {
         sent.delete('defend');
       }
     }
-    return {init,level,stop,clock,report};
+    return {init,level,stop,clock,report,warn};
   }
   return {create,calls};
 })();

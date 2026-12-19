@@ -113,6 +113,18 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #slots kbd{font:inherit;color:inherit;border:1px solid currentColor;border-radius:0;padding:0 .28em;
   background:#10151380;box-shadow:0 1px 3px #0008}
 #slots small{font:inherit}
+#hitMarker{left:50%;top:50%;width:1.4em;height:1.4em;transform:translate(-50%,-50%) rotate(45deg);
+  background:linear-gradient(currentColor 0 0) left center/28% 2px,linear-gradient(currentColor 0 0) right center/28% 2px,
+  linear-gradient(currentColor 0 0) top center/2px 28%,linear-gradient(currentColor 0 0) bottom center/2px 28%;
+  background-repeat:no-repeat;filter:drop-shadow(0 0 1px #000)}
+#hitMarker.head{color:#ff8059;width:1.8em;height:1.8em}
+#combatFeed{right:2.4%;top:41%;text-align:right;font-size:clamp(11px,1cqw,17px);text-transform:uppercase}
+#combatFeed>div{margin-bottom:.3em;padding:.15em .42em;background:linear-gradient(90deg,transparent,#0b1011b8);animation:feedFade 4.8s forwards}
+@keyframes feedFade{0%,78%{opacity:1}100%{opacity:0}}
+#standings{font-size:.85em;line-height:1.65;padding-top:.6em;margin-top:.7em;border-top:1px solid #eeeedd47}
+#hud [data-level="1"]{color:#e9d78c}
+#hud [data-level="2"]{color:#ffac6b}
+#hud [data-level="3"]{color:#ff7666}
 #aim{left:50%;top:50%;transform:translate(-50%,-50%);width:4px;height:4px;border-radius:50%;background:#f4f5df;box-shadow:0 0 2px 1px #111}
 #exitMarker{transform:translate(-50%,-100%);color:var(--signal);text-align:center;white-space:nowrap}
 #exitMarker:after{content:"";display:block;margin:.2em auto 0;width:0;height:0;border:.38em solid transparent;border-top:.65em solid currentColor;filter:drop-shadow(0 1px 2px #111);transform:rotate(var(--turn,0deg));transform-origin:50% 30%}
@@ -237,7 +249,7 @@ dialog button+button{margin-left:2em}
   <div id="squadPins" aria-hidden="true"></div><div id="squad"></div>
   <div id="field" hidden><div id="radar"><img id="terrain" src="blackwood.svg" alt=""><i id="heading"></i></div><span id="zone"></span></div>
   <div id="radioCaption" role="status" hidden></div><div id="clock"></div><div id="fpsMeter" hidden></div><div id="boarding" hidden></div><div id="action"></div>
-  <div id="aim"></div><div id="exitMarker" hidden></div>
+  <div id="combatFeed"></div><div id="hitMarker" hidden></div><div id="aim"></div><div id="exitMarker" hidden></div>
   <div id="vitals">
     <small id="lives" hidden></small>
     <div><svg viewBox="0 0 20 20" aria-label="Health"><path d="M7 2h6v5h5v6h-5v5H7v-5H2V7h5z"/></svg><span id="hp"></span><i></i></div>
@@ -253,7 +265,7 @@ dialog button+button{margin-left:2em}
   <div id="bar" hidden></div>
 </div>
 <div id="world" role="img" aria-label="Blackwood map. Your position is marked in red." hidden><i id="marker"></i></div>
-<div id="roster" hidden><b id="counts"></b>Squad alive | Total alive<span id="personalScore"></span></div>
+<div id="roster" hidden><b id="counts"></b>Squad alive | Total alive<span id="personalScore"></span><div id="standings" hidden></div></div>
 <div id="hint" role="status">Loading map…</div>
 <a id="crashReport" hidden download="blackwood-crash.txt">Save crash report</a>
 </div>
@@ -262,6 +274,7 @@ dialog button+button{margin-left:2em}
 <script src="director.js"></script>
 <script src="telemetry.js"></script>
 <script src="graphics.js"></script>
+<script src="combat.js"></script>
 <script src="field.js"></script>
 <script src="music.js"></script>
 <script src="radio.js"></script>
@@ -284,6 +297,7 @@ const music=BlackwoodMusic.create(volume);
 const radioVolume=byId('radioVolume');
 try { radioVolume.value=localStorage.getItem('blackwood.radio') ?? radioVolume.value; } catch {}
 const radio=BlackwoodRadio.create(radioVolume,byId('radioCaption'),music);
+const combat=BlackwoodCombat.create(byId('combatFeed'),byId('hitMarker'),byId('standings'),radio);
 byId('radioLevel').value=radioVolume.value+'%';
 radioVolume.oninput=()=>{
   byId('radioLevel').value=radioVolume.value+'%';
@@ -477,7 +491,10 @@ var Module = {
   onShotSound: Gunfire.play,
   onGraphics(...args) { if(ready && !failed) Field.renderFrame(...args); },
   onGunfire: Field.shot,
-  onSoloEvent: Field.event,
+  onSoloEvent(...args) {
+    Field.event(...args);
+    if(Module.director) combat.event(...args);
+  },
   onCpuDecision: Field.cpu,
   onLoadout: Field.loadout,
   onExitOptions(mask,sites) { Module.exitMask=mask; Field.options(mask,sites); },
@@ -584,6 +601,7 @@ function launch(walkthrough) {
     Module.director = BlackwoodDirector.observe(result => {
       window.OUTBREAK_DIRECTOR = result;
       if(result) {
+        combat.update(result.state);
         Field.report(result);
         if(!failed) { radio.report(result.state,Module.exitMask); music.update(result); }
       }

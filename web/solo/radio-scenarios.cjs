@@ -75,4 +75,14 @@ for(const state of [{phase:'Results'},{players:[{id:0,life:'extracted'}]}]) {
   r.clock(890000);
   assert(caption.hidden && !timers.size);
 }
-console.log('Eight radio cues, repeated updates, defense interruption, mute, extraction and round end passed.');
+const threats=create({value:0},caption,{duck:on=>assert(!on)});
+threats.warn('Gold',10000);
+threats.warn('Gold',10001);
+threats.warn('Blue',11000);
+check('threatGold');
+assert.equal(timers.size,0);
+threats.warn('Blue',45000);
+check('threatBlue');
+threats.warn('Red',850000);
+assert.equal(timers.size,0);
+console.log('Command calls, threat cooldowns, repeated updates, mute and round end passed.');

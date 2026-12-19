@@ -14,6 +14,7 @@ routes = {
     '/checkpoint.svg': (HERE / 'checkpoint.svg', 'image/svg+xml'),
     '/desert.jpg': (HERE.parents[1] / 'packages/maps/official/preview/ac_desert.jpg', 'image/jpeg'),
     '/gunfire.js': (HERE / 'gunfire.js', 'application/javascript'),
+    '/combat.js': (HERE / 'combat.js', 'application/javascript'),
     '/radio.js': (HERE / 'radio.js', 'application/javascript'),
     '/music.js': (HERE / 'music.js', 'application/javascript'),
     '/telemetry.js': (HERE / 'telemetry.js', 'application/javascript'),

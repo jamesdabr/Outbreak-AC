@@ -210,6 +210,12 @@ namespace solo
         float distance = d.o.dist(end);
         bool hit = gun == GUN_KNIFE || rnd(100) < (enemy ? clamp(53 - int(distance), 12, 45) : 65);
         if(!hit) { end.x += rnd(2) ? 2 : -2; end.z += 1; }
+        if(solo_director::enabled() && gun != GUN_KNIFE)
+        {
+            vec goal(end);
+            sololoot::clipShot(d.o,end);
+            if(end.dist(goal) > .01f) hit = false;
+        }
         shotevent &e = c.addevent().shot;
         e.type = GE_SHOT; e.millis = e.id = now; e.gun = gun;
         loopi(3) { e.from[i] = d.o[i]; e.to[i] = end[i]; }
@@ -269,7 +275,7 @@ namespace solo
         const squadplan &plan = plans[team_base(c.team)];
         d.move = d.strafe = 0;
         if(blackwood) d.jumpnext = false;
-        client *frienddown = NULL, *enemy = NULL, *finish = NULL;
+        client *frienddown = NULL, *enemy = NULL, *finish = NULL, *avoid = NULL;
         float rescue = 36, danger = 49, finishRange = plan.style == OPPORTUNIST ? 26 : 14;
         loopv(clients)
         {
@@ -283,10 +289,10 @@ namespace solo
             }
             else if(blackwood && other->life.bleedend)
             {
-                if(distance < finishRange && visible(d.o,bodypoint(*other)) && hostile(c,*other,distance,now)) { finish = other; finishRange = distance; }
+                if(distance < finishRange && visible(d.o,bodypoint(*other)) && hostile(c,*other,distance,now,avoid)) { finish = other; finishRange = distance; }
             }
             else if(!other->life.locked() && distance < danger && visible(d.o, getclient(i)->o) &&
-                    (!blackwood || hostile(c,*other,distance,now)))
+                    (!blackwood || hostile(c,*other,distance,now,avoid)))
             { enemy = other; danger = distance; }
         }
         pressure local;
@@ -352,6 +358,16 @@ namespace solo
                 else if(!defending && gun != GUN_KNIFE) d.strafe = (now/1300 + c.clientnum)%2 ? 1 : -1;
                 return;
             }
+        }
+        if(avoid && !aiming && !frienddown && !threat && !board && !defending && !retreat && b.guard < 0)
+        {
+            vec away = vec(c.state.o).sub(avoid->state.o);
+            d.yaw = atan2f(away.y,away.x)/RAD + 90;
+            d.pitch = 0;
+            d.move = 1;
+            d.strafe = (c.clientnum & 1) ? 1 : -1;
+            decide(c,b,now,"avoid squad",local,ammo);
+            return;
         }
         int here = nearest(c.state.o);
         vec goal;

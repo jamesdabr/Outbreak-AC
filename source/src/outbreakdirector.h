@@ -23,11 +23,21 @@ namespace solo_director
     static unsigned visited[OUTBREAK_TEAM_COUNT];
     static solo_relations::pair relations[OUTBREAK_TEAM_COUNT][OUTBREAK_TEAM_COUNT];
 
+    static solo_relations::reputation standings[OUTBREAK_TEAM_COUNT];
+    static void recordAggression(int attacker, int victim, bool finish)
+    {
+        if(attacker == victim) return;
+        auto &r = standings[attacker];
+        if(r.record(sg->gamemillis,victim,relations[attacker][victim],relations[victim][attacker],finish))
+            solo_event("reputation",attacker,victim,r.level,int(finish));
+    }
+
     static void opponentHit(const client &target, const client &actor, int damage)
     {
         if(damage <= 0 || !team_isactive(target.team) || !team_isactive(actor.team)) return;
         int victim = team_base(target.team), attacker = team_base(actor.team);
         if(victim == attacker) return;
+        recordAggression(attacker,victim,false);
         relations[victim][attacker].attacked(sg->gamemillis);
         EM_ASM({
             if(Module.director) Module.director.pvp($0,$1,$2,$3);
@@ -64,6 +74,7 @@ namespace solo_director
         seats = boarding = 0;
         loopi(OUTBREAK_TEAM_COUNT)
         {
+            standings[i] = solo_relations::reputation();
             visited[i] = 0;
             loopj(OUTBREAK_TEAM_COUNT) relations[i][j] = solo_relations::pair();
         }

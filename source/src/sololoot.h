@@ -4,6 +4,8 @@
 
 namespace sololoot
 {
+    void clipShot(const vec &from, vec &end);
+    bool takeShot(int id, int gun, float *from, float *to);
     inline bool enabled() { return ob_browser_map::checkpoint && !ob_browser_map::walkthrough; }
     // Blackwood reserves the unused akimbo pickup ID for sniper rifles.
     inline int gun(int item) { return item == I_AKIMBO ? GUN_SNIPER : item == I_AMMO ? GUN_ASSAULT : item == I_CLIPS ? GUN_PISTOL : -1; }

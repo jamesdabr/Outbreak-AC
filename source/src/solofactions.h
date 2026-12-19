@@ -1,6 +1,6 @@
 // Called only for an opponent the CPU can see. The final exit is public
 // before its position or seat count can influence hostility.
-static bool hostile(client &c, client &other, float distance, int now)
+static bool hostile(client &c, client &other, float distance, int now, client *&avoid)
 {
     const int team = team_base(c.team), foe = team_base(other.team);
     solo_relations::pair &relation = solo_director::relations[team][foe];
@@ -18,13 +18,18 @@ static bool hostile(client &c, client &other, float distance, int now)
     const bool scarce = nearExit && solo_director::seats-sg->outbreakwinners < alive;
     const bool vulnerable = c.state.health < 40 || now < minds[c.clientnum].retreatUntil;
     const int reason = solo_relations::assess(relation,now,distance,style == AGGRESSIVE,
-        style == OPPORTUNIST,contested,scarce,nearExit,other.life.bleedend != 0,vulnerable);
+        style == OPPORTUNIST,contested,scarce,nearExit,other.life.bleedend != 0,vulnerable,solo_director::standings[foe].level);
     // Report stance changes and occasional sightings, not each target scan.
     if(now >= relation.nextReport || (reason != relation.last && now+4000 >= relation.nextReport))
     {
         solo_event("stance",team,foe,reason,int(distance));
         relation.last = reason;
         relation.nextReport = now+5000;
+    }
+    if(reason == solo_relations::AVOID)
+    {
+        if(!avoid || distance < c.state.o.dist(avoid->state.o)) avoid = &other;
+        return false;
     }
     return reason != solo_relations::PASS;
 }
