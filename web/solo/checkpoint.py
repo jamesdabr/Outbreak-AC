@@ -373,6 +373,13 @@ class Site:
                     self.model(x, center+10, 170)
                 for edge in (center-12, center+12):
                     self.rect(left, edge, right-left, 1, GRASS, 6, ROCK)
+                # The tall banks enclose the ground between the two roads.
+                # Break each inward-facing lip with a level dirt path. Offset
+                # the openings so the banks still provide cover across the gap.
+                north = center == 468
+                x = left+18 if north else right-18
+                edge = center+12 if north else center-12
+                self.rect(x-6, edge-4, 12, 9, DIRT)
 
     def ridge(self, x, y, rx, ry, height):
         # Broad, terraced contours. The outer skirt is traversable, the rocky

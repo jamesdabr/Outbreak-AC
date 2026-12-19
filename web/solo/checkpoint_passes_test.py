@@ -1,0 +1,35 @@
+"""Run with python3 -B web/solo/checkpoint_passes_test.py."""
+from unittest import TestCase, main
+
+import checkpoint as cp
+
+
+class BlackwoodPasses(TestCase):
+    def test_both_roads_reachable_from_each_hollow(self):
+        site = cp.Site()
+        site.build()
+        points, edges = site.routes()
+        # The route graph starts at A and checks clearance along every step.
+        # Stay inside each hollow so a detour around the outside of the
+        # embankments cannot make a sealed end appear accessible.
+        for name, west, east in [('B–A', 392, 432), ('A–C', 592, 624)]:
+            with self.subTest(hollow=name):
+                center = min(range(len(points)), key=lambda i:
+                             (points[i][0] - (west+east)//2)**2 + (points[i][1] - 504)**2)
+                x, y, _ = points[center]
+                self.assertTrue(west < x < east and 481 <= y < 528, (x, y))
+                seen = {center}
+                pending = [center]
+                while pending:
+                    for neighbor in edges[pending.pop()]:
+                        x, y, _ = points[neighbor]
+                        if neighbor not in seen and west < x < east and 468 <= y <= 540:
+                            seen.add(neighbor)
+                            pending.append(neighbor)
+                rows = {points[i][1] for i in seen}
+                self.assertIn(468, rows, 'no walkable route to the northern dirt track')
+                self.assertIn(540, rows, 'no walkable route to the southern highway')
+
+
+if __name__ == '__main__':
+    main()
