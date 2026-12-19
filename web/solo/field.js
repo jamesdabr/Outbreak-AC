@@ -255,6 +255,8 @@ const Field = (() => {
     const escaped=winners.some(p=>p.id===0);
     const offer=state.extraction;
     const details=[];
+    const arc=state.match;
+    if(arc) details.push(arc.beat+(arc.mode?' / '+arc.mode:'')+' · '+arc.left+' remaining in '+arc.teams+' groups');
     if(offer) {
       const left=offer.seats-winners.length;
       const seconds=Math.max(0,Math.ceil((offer.remainingMs ?? (offer.boarding-state.timeMs))/1000));

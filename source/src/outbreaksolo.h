@@ -59,7 +59,7 @@ namespace solo
         int noise[6] = {}, cursor = 0, cover = -1, coverUntil = 0, retreatUntil = 0;
         int hold = 0, sample = 0, flankUntil = 0;
         int role = 0, formationAt = 0, waitUntil = 0, waitAgain = 0;
-        int patient = -1, guard = -1, retryRescue = 0;
+        int patient = -1, guard = -1, retryRescue = 0, unsafeBody = -1, following = -1;
         bool regroup = false, hubVisited = false, waiting = false;
         const char *action = NULL;
         vec heading = vec(0,0,0), flank = vec(0,0,0), heard, previous;
@@ -227,6 +227,24 @@ namespace solo
         return GUN_KNIFE;
     }
 
+    static client *friendlyInLine(client &c, const vec &from, const vec &to)
+    {
+        float nearestHit = 1;
+        client *first = NULL;
+        loopv(clients)
+        {
+            client *mate = clients[i];
+            if(mate == &c || !rescueteam(c,*mate) || !available(mate)) continue;
+            float t;
+            if(getclient(i) && infectedintersection(from,to,*getclient(i),t) && t > 0 && t < nearestHit)
+            {
+                nearestHit = t;
+                first = mate;
+            }
+        }
+        return first;
+    }
+
     static void fire(client &c, playerent &d, client *enemy, vec end, int gun, int now)
     {
         brain &b = minds[c.clientnum];
@@ -253,19 +271,11 @@ namespace solo
             vec goal(end);
             sololoot::clipShot(d.o,end);
             if(end.dist(goal) > .01f) hit = false;
-            // A friendly crossing a CPU firing line can take the bullet.
-            float nearestHit = 1;
-            loopv(clients)
+            // Even a clear intended shot can spread into a squadmate.
+            if(client *mate = friendlyInLine(c,d.o,end))
             {
-                client *mate = clients[i];
-                if(mate == &c || !rescueteam(c,*mate) || !available(mate)) continue;
-                float t;
-                if(getclient(i) && infectedintersection(d.o,end,*getclient(i),t) && t > 0 && t < nearestHit)
-                {
-                    nearestHit = t;
-                    enemy = mate;
-                    hit = true;
-                }
+                enemy = mate;
+                hit = true;
             }
         }
         shotevent &e = c.addevent().shot;
@@ -349,6 +359,8 @@ namespace solo
         if(blackwood) d.jumpnext = false;
         client *frienddown = NULL, *enemy = NULL, *finish = NULL, *avoid = NULL;
         bool returning = false;
+        client *distrusted = NULL;
+        int allies = 0, opponents = 0;
         float rescue = 36, danger = 49, finishRange = plan.style == OPPORTUNIST ? 26 : 14;
         loopv(clients)
         {
@@ -357,6 +369,14 @@ namespace solo
             float distance = c.state.o.dist(other->state.o);
             if(rescueteam(*other,c))
             {
+                if(blackwood && available(other))
+                {
+                    const auto trust = solo_director::conduct[i].level(now);
+                    if(trust!=solo_safety::DISTRUST && distance<28) ++allies;
+                    if(trust==solo_safety::DISTRUST && distance<22 &&
+                       (!distrusted || distance < c.state.o.dist(distrusted->state.o)) &&
+                       visible(d.o,bodypoint(*other))) distrusted=other;
+                }
                 if(!blackwood && other->life.bleedend && distance < rescue && (other->life.helper < 0 || other->life.helper == c.clientnum))
                 { frienddown = other; rescue = distance; }
             }
@@ -365,10 +385,12 @@ namespace solo
                 if(distance < finishRange && visible(d.o,bodypoint(*other)) && hostile(c,*other,distance,now,avoid)) { finish = other; finishRange = distance; }
             }
             else if(!other->life.locked() && distance < 49 && getclient(i) &&
-                    ((!returning && distance < danger) || (blackwood && b.incoming.recent(i,now))) &&
+                    (blackwood || distance < danger) &&
                     visible(d.o, getclient(i)->o) &&
                     (!blackwood || hostile(c,*other,distance,now,avoid)))
             {
+                ++opponents;
+                if((returning || distance >= danger) && !(blackwood && b.incoming.recent(i,now))) continue;
                 enemy = other;
                 danger = distance;
                 returning = blackwood && b.incoming.recent(i,now);
@@ -385,6 +407,8 @@ namespace solo
         const bool fragile = (c.state.health < 50 && !c.state.armour) || c.life.lives == 1;
         if(local.count >= 6 || local.distance < 8 || (local.chasing && local.distance <= 15) ||
            (local.count >= 3 && (fragile || loud))) b.retreatUntil = now+1100;
+        const bool losing = blackwood && !board && !defending && opponents &&
+            solo_safety::withdraw(c.state.health,c.state.armour,opponents,allies,hasrounds(c));
         const bool retreat = now < b.retreatUntil;
         // Protect the rescuer at close range. Other squad members remain
         // free to defend when a teammate already has a helper.
@@ -392,7 +416,8 @@ namespace solo
         if(blackwood)
         {
             // A crowd can force a disengagement even before reaching the body.
-            bool unsafe = immediate || local.chasing >= 3 || (fragile && local.chasing >= 2);
+            bool unsafe = immediate || losing || distrusted || control[c.clientnum].acid>=0 ||
+                          control[c.clientnum].slot>=0 || local.chasing >= 3 || (fragile && local.chasing >= 2);
             frienddown = coordinate(c,b,now,unsafe,board);
         }
         if(frienddown && !immediate && canassist(c, *frienddown) && visible(d.o, blackwood ? bodypoint(*frienddown) : getclient(frienddown->clientnum)->o))
@@ -421,7 +446,7 @@ namespace solo
         const bool rival = enemy && (blackwood ?
             solo_combat::engage(danger,engagement[plan.style],returning,defending,board) :
             (!run || danger < 18) && (!exit || danger < 8));
-        const bool finishing = b.guard < 0 && !frienddown && !shoot && !enemy && finish && !board;
+        const bool finishing = !losing && !distrusted && b.guard < 0 && !frienddown && !shoot && !enemy && finish && !board;
         if(finishing) { enemy = finish; danger = finishRange; }
         const bool knife = gun == GUN_KNIFE;
         const auto target = solo_combat::select((rival || finishing) && (!knife || danger < 3.5f),
@@ -436,15 +461,26 @@ namespace solo
             d.yaw = atan2f(delta.y, delta.x)/RAD + 90;
             d.pitch = atan2f(delta.z, sqrtf(delta.sqrxy()))/RAD;
             int prior = b.shot;
-            fire(c, d, threat ? NULL : enemy, aim, gun, now);
+            if(blackwood && !knife && now>=b.shot && c.state.mag[gun]>0 && friendlyInLine(c,d.o,aim))
+            {
+                if(!board)
+                {
+                    vec side(-delta.y,delta.x,0);
+                    if(c.clientnum%2) side.mul(-1);
+                    decide(c,b,now,"clear firing lane",local,ammo);
+                    evade(d,b,local,side,retreat,now);
+                    return;
+                }
+            }
+            else fire(c, d, threat ? NULL : enemy, aim, gun, now);
             if(threat && prior != b.shot) { b.cover = focus; b.coverUntil = now+450; }
-            if(blackwood && !board && !threat && !finishing && (returning || fragile || !c.state.mag[gun]))
+            if(blackwood && !board && !threat && !finishing && (losing || returning || fragile || !c.state.mag[gun]))
             {
                 // Keep facing the opponent while stepping out of the firing lane.
                 vec away = vec(d.o).sub(getclient(enemy->clientnum)->o);
                 away.z = 0;
                 if(defending) away = vec(sg->outbreakexit).sub(c.state.o);
-                decide(c,b,now,returning ? "return fire" : "seek cover",local,ammo);
+                decide(c,b,now,losing ? "break contact" : returning ? "return fire" : "seek cover",local,ammo);
                 evade(d,b,local,away,retreat,now,getclient(enemy->clientnum));
                 return;
             }
@@ -456,12 +492,23 @@ namespace solo
                 return;
             }
         }
-        if(returning && knife && !aiming && !board && !defending)
+        if((losing || (returning && knife)) && !aiming && !board && !defending)
         {
             vec away = vec(d.o).sub(getclient(enemy->clientnum)->o);
             away.z = 0;
             decide(c,b,now,"seek cover",local,ammo);
             evade(d,b,local,away,true,now,getclient(enemy->clientnum));
+            return;
+        }
+        if(!board && !defending && !aiming && !frienddown && !urgent &&
+           (distrusted || (b.unsafeBody>=0 && c.state.o.dist(clients[b.unsafeBody]->state.o)<13)))
+        {
+            const client &risk = distrusted ? *distrusted : *clients[b.unsafeBody];
+            vec away = vec(c.state.o).sub(risk.state.o);
+            d.yaw = atan2f(away.y,away.x)/RAD + 90;
+            d.pitch = 0;
+            decide(c,b,now,distrusted ? "avoid teammate" : "unsafe rescue",local,ammo);
+            evade(d,b,local,away,true,now);
             return;
         }
         if(avoid && !aiming && !frienddown && !threat && !board && !defending && !retreat && b.guard < 0)
@@ -525,7 +572,7 @@ namespace solo
         {
             if(!board && retreat && local.count >= 3 && local.distance >= 8 && d.move && now >= b.flankUntil)
                 chooseflank(d,b,local,delta,now);
-            const char *action = board ? "board" : now < b.flankUntil && local.distance >= 8 ? "flank" : retreat ? (local.count >= 6 ? "escape crowd" :
+            const char *action = board ? "board" : b.unsafeBody>=0 && !frienddown && !retreat && !aiming ? "unsafe rescue" : now < b.flankUntil && local.distance >= 8 ? "flank" : retreat ? (local.count >= 6 ? "escape crowd" :
                 local.distance < 8 ? "escape close" : loud ? "break noise" : "withdraw") :
                 frienddown ? "approach rescue" : b.guard >= 0 ? "cover rescue" :
                 aiming ? "cover" : local.count ? "avoid" : b.waiting ? "wait for squad" : b.regroup ? "regroup" :

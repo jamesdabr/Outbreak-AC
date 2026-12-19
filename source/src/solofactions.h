@@ -18,8 +18,13 @@ static bool hostile(client &c, client &other, float distance, int now, client *&
     if(nearExit) loopv(clients) if(attackable(clients[i])) ++alive;
     const bool scarce = nearExit && solo_director::seats-sg->outbreakwinners < alive;
     const bool vulnerable = c.state.health < 40 || now < minds[c.clientnum].retreatUntil;
-    const int reason = solo_relations::assess(relation,now,distance,style == AGGRESSIVE,
+    int reason = solo_relations::assess(relation,now,distance,style == AGGRESSIVE,
         style == OPPORTUNIST,contested,scarce,nearExit,other.life.bleedend != 0,vulnerable,solo_director::standings[foe].level);
+    // Avoid initiating another supply fight after early wipes. Direct
+    // retaliation, known threats and the final seat contest keep priority.
+    if(solo_director::rebuilding && !outbreak_round::exit_open(now) && distance > 10 &&
+       (reason == solo_relations::SUPPLIES || reason == solo_relations::ENCOUNTER))
+        reason = solo_relations::AVOID;
     // Report stance changes and occasional sightings, not each target scan.
     if(now >= relation.nextReport || (reason != relation.last && now+4000 >= relation.nextReport))
     {

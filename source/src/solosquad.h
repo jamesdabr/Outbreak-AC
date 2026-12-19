@@ -40,6 +40,7 @@ static int rescuer(client &patient, int now)
         client &h = *clients[i];
         brain &m = minds[i];
         if(!rescueteam(h,patient) || !available(&h) || now < m.retryRescue ||
+           solo_director::conduct[i].level(now)==solo_safety::DISTRUST ||
            (m.patient >= 0 && m.patient != patient.clientnum)) continue;
         float gap = h.state.o.dist(patient.state.o);
         if(gap > 55 || patient.life.bleedend-now <= outbreak_round::REVIVE_MS + gap*40) continue;
@@ -61,6 +62,44 @@ static void rescuejob(client &c, brain &b, int patient, int cover)
     b.guard = cover;
 }
 
+// A rescue is reconsidered at every decision. Check danger at the body,
+// even if the prospective helper is still safe behind cover.
+static bool exposed(const client &patient, int now)
+{
+    const vec body = bodypoint(patient);
+    if(solo_director::conduct[patient.clientnum].level(now)==solo_safety::DISTRUST) return true;
+    loopv(clients)
+    {
+        const client &shooter = *clients[i];
+        if(&shooter == &patient || !available(clients[i]) || !getclient(i)) continue;
+        const bool friendly = rescueteam(shooter,patient);
+        const bool unsafeMate = friendly && solo_director::conduct[i].level(now)==solo_safety::DISTRUST;
+        const int fired = max(shooter.state.lastshot,solo_director::conduct[i].last);
+        const bool firing = fired > 0 && now-fired<4000;
+        const bool hostileFire = !friendly && (solorogue(i) || solorogue(patient.clientnum) ||
+            solo_director::relations[team_base(patient.team)][team_base(shooter.team)].until > now);
+        if(!unsafeMate && !(firing && (patient.life.downer == i || hostileFire))) continue;
+        if(shooter.state.o.dist(patient.state.o)<60 && visible(getclient(i)->o,body)) return true;
+    }
+    int close = 0;
+    loopi(POOL)
+    {
+        const infected &w = zombie(i);
+        if(!w.hp || w.o.squareddist(body)>8*8 || !visible(w.o,body)) continue;
+        if(w.strike || w.focus==patient.clientnum || ++close>=2) return true;
+    }
+    loopi(PREDATOR_CAP)
+    {
+        const acidpool &pool = pools[i];
+        if(now<pool.until && pool.foot.squareddist(patient.state.o)<6*6) return true;
+        const infected &w = zombie(WALKER_CAP+i);
+        if(!w.hp || !w.strike) continue;
+        if(w.kind==APEX && w.o.squareddist(body)<11*11) return true;
+        if(w.kind==SCREAMER && w.spit && w.target.squareddist(body)<6*6) return true;
+    }
+    return false;
+}
+
 static client *coordinate(client &c, brain &b, int now, bool unsafe, bool board)
 {
     client *leader = squadleader(c);
@@ -73,6 +112,8 @@ static client *coordinate(client &c, brain &b, int now, bool unsafe, bool board)
     }
     int patient = -1, cover = -1;
     float best = 65;
+    b.unsafeBody = -1;
+    unsafe = unsafe || solo_director::conduct[c.clientnum].level(now)==solo_safety::DISTRUST;
     if(unsafe) b.retryRescue = now+800;
     loopv(clients)
     {
@@ -80,8 +121,13 @@ static client *coordinate(client &c, brain &b, int now, bool unsafe, bool board)
         if(!rescueteam(other,c) || !other.life.bleedend || !attackable(&other)) continue;
         float gap = c.state.o.dist(other.state.o);
         if(gap > 65 || (board && other.life.helper != c.clientnum)) continue;
+        if(unsafe || exposed(other,now))
+        {
+            if(b.unsafeBody < 0 || gap < c.state.o.dist(clients[b.unsafeBody]->state.o)) b.unsafeBody = i;
+            continue;
+        }
         int helper = rescuer(other,now);
-        if(helper == c.clientnum && !unsafe)
+        if(helper == c.clientnum)
         {
             patient = i;
             cover = -1;
@@ -101,7 +147,8 @@ static bool waitforgroup(client &c, brain &b, int now)
     loopv(clients)
     {
         client *other = clients[i];
-        if(rescueteam(*other,c) && available(other) && now-other->state.spawn > 5000)
+        if(rescueteam(*other,c) && available(other) && now-other->state.spawn > 5000 &&
+           solo_director::conduct[i].level(now)!=solo_safety::DISTRUST)
             far = max(far,c.state.o.dist(other->state.o));
     }
     if(far < 28) b.waitUntil = 0;
@@ -119,6 +166,8 @@ static vec hubgoal(const client &c, const squadplan &plan)
     // Both adjoining districts can reach each hub. Choose from the squad's
     // public departure district once, without consulting the hidden exit.
     int index = (plan.rank & 1) ? (start.x < 512 ? 2 : 3) : (start.y < 512 ? 0 : 1);
+    if(solo_director::rebuilding || sg->gamemillis<90000)
+        index = solo_safety::separateHub(start.x>=512,start.y>=512,solo_director::alternate!=0);
     const outbreak_layout::point &hub = outbreak_layout::checkpoint_hubs[index];
     return vec(hub.x,hub.y,hub.z);
 }

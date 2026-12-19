@@ -28,7 +28,7 @@ static infected &zombie(int index)
     static infected pool[POOL];
     return pool[index];
 }
-static bool apexused;
+static bool apexused, interceptExit;
 static int laststep, nextscan, firstMover;
 static int downSince[SLOTS];
 
@@ -73,7 +73,7 @@ void resetinfected()
     loopi(POOL) zombie(i).hp = zombie(i).removeAt = 0;
     loopi(SLOTS) control[i] = restraint();
     loopi(PREDATOR_CAP) pools[i] = acidpool();
-    apexused = false;
+    apexused = interceptExit = false;
     nextscan = laststep = firstMover = 0;
 }
 
@@ -231,7 +231,9 @@ void directinfected()
         // The Director can accept 16 new spawns at once. Include a few
         // spare candidates and keep exit defenders separate from patrols.
         const int perArea = 20;
-        int offered[10] = {};
+        int offered[10] = {}, anchors = 0;
+        if(outbreak_round::exit_open(now) && sg->outbreakexitset) loopv(clients)
+            if(available(clients[i]) && vec(clients[i]->state.o).sub(sg->outbreakexit).sqrxy()<=80*80) ++anchors;
         static bool proposed[MAX_NODES];
         memset(proposed, 0, nodecount*sizeof(bool));
         // Rotate the first anchor instead of always using the human.
@@ -243,10 +245,17 @@ void directinfected()
             int sector = int(foot.x*3/1024) + 3*int(foot.y*3/1024);
             if(sector < 0 || sector >= 9) continue;
             if(outbreak_round::exit_open(now) && sg->outbreakexitset && vec(foot).sub(sg->outbreakexit).sqrxy() <= 80*80) sector = 9;
-            if(offered[sector] >= perArea) continue;
+            // Share candidate slots across defenders before choosing approaches.
+            int limit = perArea;
+            if(sector == 9 && anchors>0)
+            {
+                limit = offered[sector]+(perArea-offered[sector]+anchors-1)/anchors;
+                --anchors;
+            }
+            if(offered[sector] >= limit) continue;
             int start = (now/1000*137 + i*739) % nodecount;
             int tested = 0;
-            for(int j = 0; j < nodecount && tested < 96 && offered[sector] < perArea; ++j)
+            for(int j = 0; j < nodecount && tested < 96 && offered[sector] < limit; ++j)
             {
                 int node = (start + j*97) % nodecount;
                 const vec &p = nodes[node];
@@ -260,6 +269,8 @@ void directinfected()
         }
     }
     const int orders = EM_ASM_INT({ return Module.director.plan(); });
+    solo_director::rebuilding = EM_ASM_INT({ return +Module.director.rebuilding(); });
+    interceptExit = EM_ASM_INT({ return +Module.director.intercepting(); });
     if(now < outbreak_round::DURATION_MS) loopi(min(orders, int(POOL)))
     {
         int kind = EM_ASM_INT({ return Module.director.order($0).kind; }, i);
@@ -426,6 +437,9 @@ bool hitinfected(client &c, shotevent &shot)
 
 static void track(infected &w, int now)
 {
+    const int previousFocus = w.focus;
+    const vec previousTarget = w.target;
+    const int previousScan = w.think-240;
     w.think = now + 240;
     const float range = w.kind == WALKER ? 48 : 68;
     float best = range+32;
@@ -455,6 +469,21 @@ static void track(infected &w, int now)
         w.forget = now + 7000;
     }
     w.aim = w.target;
+    // Some Walkers cut across a visible defender's route. Use consecutive
+    // sightings only, give up at cover and close normally at striking range.
+    if(interceptExit && w.kind==WALKER && (&w-&zombie(0))%3==0 && w.waypoint<0 &&
+       w.focus>=0 && w.focus==previousFocus && now-previousScan<=500 &&
+       vec(w.target).sub(sg->outbreakexit).sqrxy()<=80*80 && w.o.dist(w.target)>6)
+    {
+        vec travel = vec(w.target).sub(previousTarget);
+        travel.z = 0;
+        const float speed = travel.magnitude();
+        if(speed>.25f && speed<12)
+        {
+            vec ahead = vec(w.target).add(travel.mul(min(3.f,9.f/speed)));
+            if(visible(w.target,ahead) && visible(w.o,ahead)) w.aim = ahead;
+        }
+    }
     if(w.kind==STALKER && w.focus>=0 && w.waypoint<0)
     {
         vec offset = vec(w.target).sub(w.o);

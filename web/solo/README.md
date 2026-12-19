@@ -95,7 +95,15 @@ Round up to a whole seat, with at least two seats when multiple squads remain. S
 
 The HUD shows the defense countdown and remaining seats. When it says **Board now**, move into the marked exit. Each survivor inside takes one seat. Simultaneous arrivals are processed in server slot order. Extracted survivors win individually. The round ends when the seats fill, nobody is left standing, or time expires. If nobody extracts, everyone loses.
 
-The Director groups survivors within 80 units of the final site across district boundaries. It aims for 25–40 nearby Walkers depending on defenders, competing squads and noise. The wider approach can attract a horde even while the defense timer is paused. Late in Make the run, the Director reserves room for the first exit wave.
+The Director groups survivors within 80 units of the final site across district boundaries. The wider approach can attract a horde even while the defense timer is paused. Late in Make the run, the Director reserves room for the first exit wave. It spreads new infected across available hidden approaches. Geometry, visibility, routes and population limits can reduce each wave.
+
+| Remaining competition | Exit defense |
+| --- | --- |
+| Contested | Multiple groups remain. The target is capped at 30 common infected when rivals share the approach, or 32 when one group has arrived. |
+| Squad | A single group has multiple survivors left. The Director can pair a Brute with a Screamer and raise the target by four at each defense milestone. |
+| Solo | One survivor remains. The Director favors approaches ahead of a moving runner, can send a Stalker to intercept, and raises the target by five per milestone. |
+
+The defense milestones are **40 and 20 seconds remaining** on the shared hold. Progress can decay back across a milestone. Squad and solo targets start at 25 plus adjustments for defenders and noise and cap at 40. Some Walkers in these two scenarios anticipate a visible defender’s movement. Stopping, changing direction or breaking sight can foil them. The Director reassesses surviving groups without changing the locked seats. New exit waves stop at boarding. Existing infected keep attacking.
 
 ## Blackwood map and match review
 
@@ -124,6 +132,14 @@ Periodic hordes aim for 15–25 Walkers. A seeded surprise can escalate a firefi
 
 The table gives base targets. The Director considers both firearm slots, health, armour, remaining lives, movement, nearby map pickups and recent PvP damage. Ordinary targets can fall by up to three Walkers or rise by up to two. A pickup within 80 units may still require a detour. Sustained gunfire can trigger a horde even during relief. The final defense keeps its own population target.
 
+### Match pacing
+
+The Director counts everyone still in contention, including downed players and those waiting to return. A Rogue is a separate group. **Match pacing** in the round review records changes in pressure and the exit scenario.
+
+- CPU leaders initially favor separate supply hubs. If squads disappear early, leaders favor separate routes again, skip optional gunfire investigations and avoid starting some fights. They can still defend themselves.
+- Routine patrols ease after early losses and around an unarmed player for up to 20 seconds after return. Heavy gunfire and Screamer calls can still bring a horde. Quiet patrols can grow when many survivors remain late in Make the run.
+- When only one squad or survivor remains before extraction, the Director can increase routine pressure if their supplies and health allow it. The exit stays hidden until the scheduled reveal. No survival count is guaranteed.
+
 ### Infected tactics in Blackwood
 
 The Director favors Stalkers against isolated runners, Screamers against stationary survivors and Brutes against clustered squads after Gather. It can direct the first approach. Each infected then tracks survivors independently. The Apex has a 20% chance to be eligible at extraction and needs a free Predator slot and a safe spawn site.
@@ -132,7 +148,11 @@ Crawlers share the 96 common slots with Walkers. The Director aims for about 5%,
 
 ### Squad decisions and rivalries
 
-You lead Red while standing. CPU squads select a standing leader, assign support to a healthy teammate, choose a rear guard by weapon and let the scout range ahead. Leaders can briefly wait for separated teammates. When someone falls, one CPU can approach to revive and others cover. A dangerous approach can be abandoned. Infected favor nearby standing targets for the first seven seconds after a down. A downed player can still be finished.
+You lead Red while standing and trusted. CPU squads select a standing leader, assign support to a healthy teammate, choose a rear guard by weapon and let the scout range ahead. Leaders can briefly wait for separated teammates. When someone falls, one CPU can approach to revive and others cover. A dangerous approach can be abandoned. Infected favor nearby standing targets for the first seven seconds after a down. A downed player can still be finished.
+
+**Rescue safety.** CPUs reconsider both their own position and the casualty’s surroundings. Recent hostile fire over the body, active infected attacks, a nearby cluster or an acid pool can interrupt a rescue. A helper can return once the lane clears. Wounded, unarmed or outnumbered CPUs can pull back from a firefight. CPU shooters also hold fire when a standing squadmate is in their intended firing lane and try to step sideways. Weapon spread can still cause friendly fire. Human revive controls are unchanged.
+
+**Squad trust.** One friendly down makes CPUs wary for 20 seconds. Another within a minute, or a first attributed friendly death, causes a minute of distrust. CPUs avoid the aggressor and choose another leader when possible. A revive clears death attribution while the squad still remembers the incident. Trust changes appear in the round review.
 
 **Scavenging after a return.** CPUs start each life with a knife. When both firearm slots have no usable ammunition, a CPU can temporarily leave formation to reach a gun up to 300 map units away. That limit falls to 65 when fleeing and 20 during extraction. CPUs stay on objective inside the defense area and during boarding. Nearby first aid can take priority at critical health. The CPU favors caches its squadmates are leaving free and skips a cache for 15 seconds after seven seconds without meaningful progress.
 

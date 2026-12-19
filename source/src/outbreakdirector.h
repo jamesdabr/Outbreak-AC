@@ -15,6 +15,7 @@ extern bool infectedintersection(const vec &, const vec &, const playerent &, fl
 #include <emscripten/emscripten.h>
 #include "soloextraction.h"
 #include "solorelations.h"
+#include "solosafety.h"
 namespace solo_director
 {
     static bool enabled()
@@ -22,6 +23,17 @@ namespace solo_director
         return m_fourteam && ob_browser_map::checkpoint && !ob_browser_map::walkthrough;
     }
 
+    static solo_safety::history conduct[MAXCLIENTS];
+    static bool rebuilding = false;
+    static void incident(int actor, int victim, bool death)
+    {
+        auto &h = conduct[actor];
+        int now = sg->gamemillis;
+        const auto before = h.level(now);
+        if(death) h.death(now);
+        else h.down(now);
+        if(before != h.level(now)) solo_event("trust",actor,victim,h.level(now),0);
+    }
     static unsigned visited[OUTBREAK_TEAM_COUNT];
     static solo_relations::pair relations[OUTBREAK_TEAM_COUNT][OUTBREAK_TEAM_COUNT];
 
@@ -76,7 +88,13 @@ namespace solo_director
     static void reset()
     {
         seats = boarding = 0;
-        loopi(MAXCLIENTS) { betrayals[i] = 0; friendlyDown[i] = -1; }
+        rebuilding = false;
+        loopi(MAXCLIENTS)
+        {
+            betrayals[i] = 0;
+            friendlyDown[i] = -1;
+            conduct[i] = solo_safety::history();
+        }
         loopi(OUTBREAK_TEAM_COUNT)
         {
             standings[i] = solo_relations::reputation();

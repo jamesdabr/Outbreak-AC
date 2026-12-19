@@ -38,7 +38,8 @@ static client *squadleader(client &c)
     loopv(clients)
     {
         client *other = clients[i];
-        if(!rescueteam(*other,c) || !available(other)) continue;
+        if(!rescueteam(*other,c) || !available(other) ||
+           solo_director::conduct[i].level(sg->gamemillis)==solo_safety::DISTRUST) continue;
         if(!other->clientnum) return other;
         if(other->state.spawn < leader->state.spawn ||
            (other->state.spawn == leader->state.spawn && other->clientnum < leader->clientnum)) leader = other;
@@ -101,6 +102,8 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
     const float leash = scout ? 42.f : b.role == SUPPORT ? 23.f : 32.f;
     b.regroup = leader && !exit && c.state.o.dist(leader->state.o) >
         (b.regroup ? 15.f : fleeing ? 22.f : leash);
+    const int leaderId = leader ? leader->clientnum : -1;
+    if(leaderId != b.following) { b.following = leaderId; b.retarget = 0; }
     b.waiting = false;
     if(b.guard >= 0 && !board && !fleeing)
     {
@@ -145,7 +148,7 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
         b.hubVisited = true;
     }
     bool investigateShots = plan.style == AGGRESSIVE || (plan.style == OPPORTUNIST && now+2000 < b.hearduntil);
-    if(!fleeing && !exit && !b.regroup && !unarmed && investigateShots && now < b.hearduntil &&
+    if(!solo_director::rebuilding && !fleeing && !exit && !b.regroup && !unarmed && investigateShots && now < b.hearduntil &&
        (!leader || leader->state.o.dist(b.heard) <= leash))
     {
         b.retarget = 0;
@@ -169,6 +172,8 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
             if(b.role == REAR) angle += 180*RAD;
             if(b.role == SUPPORT) angle += 90*RAD;
             float radius = b.regroup ? 4.f : scout ? 18.f : b.role == SUPPORT ? 8.f : 12.f;
+            if(solo_director::conduct[leader->clientnum].level(now)==solo_safety::CAUTIOUS)
+                radius = max(radius,16.f);
             b.goal = nearest(offsetpoint(leader->state.o,angle,radius));
             b.retarget = now + (b.regroup ? 650 : 1250);
         }

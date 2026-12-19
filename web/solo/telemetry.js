@@ -19,7 +19,8 @@ const BlackwoodTelemetry = (() => {
     const control={converted:0,grabs:0,pins:0,grabMs:0,pinMs:0,acid:0,interrupts:0,calls:0,rallied:0};
     const counts = species.map(()=>({spawn:0,attempt:0,hit:0,damage:0,down:0,killed:0,stall:0,longest:0}));
     const totals = {pvp:0,friendly:0,self:0,infected:0,downs:0,deaths:0,finishes:0,revives:0,returns:0};
-    const squad = [], periods = new Map(), objectives = [];
+    const squad = [], periods = new Map(), objectives = [], timeline=[];
+    let lastBeat='';
     let latest=0, board=null, waveCount=0, assigned=0, contacted=0, redirects=0, retired=0;
     let lastFrame=null, frames=0, elapsed=0, slow=0, longest=0;
     let peak=0, peakPredators=0, capMs=0, last=null, peakShots=0;
@@ -186,6 +187,12 @@ const BlackwoodTelemetry = (() => {
         const text=name(actor)+(kind==='rogue'?' declared Rogue':' received final warning')+' after losing '+name(target);
         objectives.push(clock(time)+' '+text);
         record(p,time,text);
+        return;
+      }
+      if(kind==='trust') {
+        const text='Squad '+(value===2?'avoiding ':'wary of ')+name(actor)+' after incident with '+name(target);
+        objectives.push(clock(time)+' '+text);
+        record(player(actor),time,text);
         return;
       }
       if(kind==='reputation') {
@@ -390,6 +397,16 @@ const BlackwoodTelemetry = (() => {
 
     function report({state,world,accepted,decisions,caps}) {
       const time=state.timeMs;
+      const arc=state.match;
+      if(arc && state.phase!=='Results' && state.players.length===16) {
+        const label=arc.mode && arc.beat==='Finale' ?
+          arc.mode+' · '+['Approach','Pressure','Last push'][arc.step] : arc.beat;
+        if(label!==lastBeat) {
+          if(timeline.length>=48) timeline.shift();
+          timeline.push(clock(time)+' '+label+' · '+count(arc.left,'survivor')+' in '+count(arc.teams,'group'));
+          lastBeat=label;
+        }
+      }
       latest=Math.max(latest,time);
       if(last) {
         const dt=Math.max(0,time-last.time);
@@ -459,6 +476,7 @@ const BlackwoodTelemetry = (() => {
           ' · '+r.headshots+' fatal headshots · '+r.assists+' predator assists'),
         'Qualified squads · '+(squads.map(s=>s.name+' '+s.total).join(' | ')||'none'),
         '', 'SQUADS AND EXTRACTION', ...squad.filter(Boolean),...objectives,
+        ...(timeline.length ? ['', 'MATCH PACING · includes downed and returning survivors',...timeline] : []),
         ...(beats.size ? ['', 'DIRECTOR PACING · regional decisions',...[...beats].map(([k,n])=>k+' '+n)] : []),
         ...(stances.length ? ['', 'RECENT SQUAD STANCES · sightings, not confirmed hits',...stances] : []),
         '', 'INFECTED · hits count victims, so slams can hit several',

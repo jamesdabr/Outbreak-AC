@@ -28,6 +28,48 @@
     return Math.min(alive, Math.max(2, Math.ceil(alive * (teams === 2 ? 2/3 : teams === 3 ? 0.6 : 0.5))));
   }
 
+  // Soft population targets for a full Blackwood roster. A temporary
+  // knockdown or a return queue does not count as a permanent loss.
+  function matchPace(time,phase,roster,extraction) {
+    const live=roster.filter(p=>['active','downed','waiting'].includes(p.life));
+    const left=live.length, teams=new Set(live.map(p=>p.team)).size;
+    const stage=phase===2 ? (extraction?.remainingMs ?? 60000) : 60000;
+    const mode=phase!==2 || !left ? null : teams>1 ? 'Contested' : left>1 ? 'Squad' : 'Solo';
+    const step=stage<=20000 ? 2 : stage<=40000 ? 1 : 0;
+    const match={left,teams,mode,step,beat:'Steady'};
+    if(phase===2) match.beat=stage===0 ? 'Boarding' : 'Finale';
+    else if(phase<2 && roster.length===16 && left) {
+      const [low,high]=time<=180000 ? [13,16] : time<=300000 ? [10,14] :
+        time<=480000 ? [8,12] : [6,10];
+      match.beat=left===1 ? 'Last survivor' : teams===1 ? 'Last squad' :
+        left<low || (time<300000 && teams<3) ? 'Regroup' : left>high ? 'Build' : 'Steady';
+    }
+    return match;
+  }
+
+  // Rank only the hidden, reachable sites offered by the server. Distribute
+  // consecutive orders around the approach, favoring gaps ahead of a runner.
+  function exitSites(sites,players,exit,match) {
+    const lanes=[[],[],[],[]];
+    for(const s of sites) {
+      const p=players.get(s.owner);
+      const dx=s.x-exit[0], dy=s.y-exit[1];
+      const lane=Math.abs(dx)>Math.abs(dy) ? (dx>0?0:2) : (dy>0?1:3);
+      const offset=p?.position ? [s.x-p.position[0],s.y-p.position[1]] : [dx,dy];
+      const range=Math.hypot(...offset);
+      const h=p?.heading;
+      const alignment=h ? (offset[0]*h[0]+offset[1]*h[1])/Math.max(1,range*Math.hypot(...h)) : 0;
+      const score=range-(match.mode==='Solo'?28:10)*alignment;
+      lanes[lane].push({site:s,score});
+    }
+    for(const lane of lanes) lane.sort((a,b)=>a.score-b.score);
+    const order=lanes.filter(l=>l.length).sort((a,b)=>a[0].score-b[0].score);
+    const ranked=[];
+    for(let i=0;ranked.length<sites.length;i++)
+      for(const lane of order) if(lane[i]) ranked.push(lane[i].site);
+    return ranked;
+  }
+
   function snapshot({time, phase, exit, players, events, seed, extraction, supplies=[], fights=[]}) {
     const emptyArea = () => ({
       active: [], squads: [], downed: 0, reviving: 0, shots15s: 0, downs15s: 0, nearExit: 0
@@ -70,7 +112,7 @@
       const pvp = fights.reduce((sum,f) => sum + (f.time>time-15000 && f.time<=time &&
         areaOf(f.position)===key ? f.damage : 0),0);
       area.resources = {
-        armed:count(p=>p.ammo>0), lowAmmo:count(p=>p.ammo<12), total:group.length,
+        rearming:count(p=>p.returning && !p.ammo), armed:count(p=>p.ammo>0), lowAmmo:count(p=>p.ammo<12), total:group.length,
         protected:count(p=>p.armour>0), hurt:count(p=>p.health<50), lastLife:count(p=>p.lives===1),
         teams:area.squads.length, shortHanded:area.squads.filter(team=>
           standing.filter(p=>p.team===team).length<=2).length,
@@ -78,7 +120,7 @@
         weapons:stock[0], medicine:stock[1], armor:stock[2], caches:stock[0]+stock[1]+stock[2]
       };
     }
-    return {timeMs: time, phase: phases[phase], exit: revealed, players: roster, regions, extraction, seed, rolls: rolls(seed)};
+    return {timeMs: time, phase: phases[phase], exit: revealed, players: roster, regions, extraction, match:matchPace(time,phase,roster,extraction), seed, rolls: rolls(seed)};
   }
 
   // Noise belongs to a district, so opposing teams contribute to the same
@@ -101,6 +143,7 @@
     const beat = (beat,reason,goalDelta=0) => ({...g,beat,reason,goalDelta});
     if(atExit) return beat('Finale','Exit defense');
     if(r.shots15s>30) return beat('Peak','Sustained fire');
+    if(g.rearming) return beat('Relief','Rearming after return',-3);
     if(g.pvp>0) return beat('Relief','Squads exchanging fire',-2);
     if(afterWave) return beat('Relief','Recent horde',-3);
     if(g.lowAmmo*2>=g.total)
@@ -140,6 +183,9 @@
     const positions = new Map(state.players.map(p => [p.id,p.position]));
     const now = state.timeMs;
     const phase = phases.indexOf(state.phase);
+    const match = state.match;
+    const regroup = match?.beat==='Regroup';
+    const unopposed = match?.beat==='Last survivor' || match?.beat==='Last squad';
     const used = {};
     for(const a of actors.values()) used[a.kind]=(used[a.kind]||0)+1;
     let population=walkers, crawlers=used.Crawler||0;
@@ -160,6 +206,8 @@
       const commands = [];
       const decision = (event, reason) => ({region:key, event, reason, commands,...(pace ? {pace} : {})});
       const atExit = key === 'Exit';
+      const finale=atExit && match?.mode ? match : null;
+      if(finale?.beat==='Boarding') return decision('HOLD','Boarding open');
       const nearby = world.local[key] || 0;
       const prior = world.responses?.[key];
       const noise = pressure(r);
@@ -169,6 +217,13 @@
       if(recoveryUntil[key] > now && !rising && !called) return decision('HOLD','Regional recovery');
       const continuing = !atExit && prior && prior.event !== 'HUNT' && prior.until > now && prior.remaining > 0 &&
         nearby < prior.goal && (!rising || noise.goal < prior.goal);
+      if(pace && !atExit && !continuing && noise.level<3) {
+        if(regroup && !pace.rearming) Object.assign(pace,{beat:'Relief',reason:'Early losses',goalDelta:Math.min(-2,pace.goalDelta)});
+        else if(match?.beat==='Build' && pace.goalDelta>=0)
+          Object.assign(pace,{beat:'Build',reason:'High survivor count',goalDelta:Math.max(1,pace.goalDelta)});
+        else if(unopposed && pace.goalDelta>=0)
+          Object.assign(pace,{beat:'Build',reason:match.beat,goalDelta:2});
+      }
       const build = !pace || pace.goalDelta>=0;
       const periodic = !continuing && hordeDue && build && !atExit && noise.level < 3 && r.active.length >= 2 && nearby < 15;
       const target = r.active.length === 1 && state.players.find(p => p.id === r.active[0]);
@@ -179,6 +234,12 @@
       if(atExit) {
         event = 'EXIT HORDE';
         goal = Math.min(40,25+2*(r.active.length-1)+3*(r.squads.length-1)+2*level);
+        if(finale) {
+          const contested=finale.mode==='Contested';
+          goal=contested ? Math.min(goal,r.squads.length>1 ? 30 : 32) :
+            Math.min(40,goal+finale.step*(finale.mode==='Solo'?5:4));
+          if(pace) pace.reason=finale.mode+' · '+['Approach','Pressure','Last push'][finale.step];
+        }
       } else if(continuing) {
         ({level,event,goal} = prior);
       } else if(periodic) {
@@ -203,6 +264,11 @@
         } else goal+=pace.goalDelta;
       }
       const blocked = [];
+      let ranked;
+      if(finale && sites) {
+        const safe=sites.filter(s=>s.region===key && s.hidden===true && s.safeDistance===true && s.reachable===true);
+        ranked=exitSites(safe,new Map(state.players.map(p=>[p.id,p])),state.exit,finale);
+      }
       function spawn(kind, count) {
         if(!count) return;
         if(limits[kind] && (used[kind]||0)>=limits[kind][phase]) { blocked.push(kind+' phase limit'); return; }
@@ -218,7 +284,7 @@
         if(!allowed) return;
         if(!sites) { blocked.push('Spawn checks unavailable'); return; }
         const selected = [];
-        for(const site of sites) {
+        for(const site of ranked || sites) {
           if(site.region !== key || site.id == null || usedSites.has(site.id) ||
              site.hidden !== true || site.safeDistance !== true || site.reachable !== true) continue;
           usedSites.add(site.id);
@@ -265,11 +331,18 @@
           (q.position && distance(p.position,q.position)>48)));
       let tactic=called?'Screamer call':'';
       if(apex) spawn('Apex',1);
-      else if(atExit && predatorsHere && !used.Screamer && !used.Apex && (camping || clustered)) {
+      else if(finale && finale.mode!=='Contested' && !used.Apex && predatorsHere<2 &&
+              (finale.step>0 || (predatorsHere && (camping || clustered)))) {
+        const kind=finale.mode==='Solo' && !used.Stalker && !group[0]?.restrained && group[0]?.moving ?
+          'Stalker' : !used.Screamer ? 'Screamer' : 'Brute';
+        spawn(kind,1);
+        tactic=kind==='Stalker' ? 'Intercept runner' : kind==='Screamer' ? 'Displace defenders' : 'Break formation';
+      }
+      else if(atExit && predatorsHere && predatorsHere<2 && !used.Screamer && !used.Apex && (camping || clustered)) {
         spawn('Screamer',1);
         tactic='Displace defenders';
       }
-      else if(atExit && predatorsHere < Math.min(3,r.squads.length)) spawn('Brute',1);
+      else if(atExit && predatorsHere < Math.min(finale?.mode==='Contested'?2:3,r.squads.length)) spawn('Brute',1);
       else if(!atExit && !predatorsHere && (level >= 4 || event === 'OVERRUN')) spawn('Screamer',1);
       else if(!predatorsHere && build && phase>0 && clustered) {
         spawn('Brute',1);
@@ -316,7 +389,7 @@
       result.goal = goal;
       if(commands.length) {
         result.response = {level,event,goal,remaining:need,until:continuing ? prior.until : now+18000};
-        result.recoveryMs = atExit ? 8000 : level >= 3 ? 6000 : level ? 9000 : 15000;
+        result.recoveryMs = atExit ? (finale?.mode==='Contested' ? 10000 : 8000-1000*(finale?.step||0)) : level >= 3 ? 6000 : level ? 9000 : 15000;
         result.startsHorde = !continuing && (periodic || (!atExit && level >= 3));
       }
       return result;
@@ -325,7 +398,7 @@
 
   function observe(publish, newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]) {
     let events, frame, seed, extraction, nextHorde, world, recoveryUntil, responses, apexUsed, overrunUsed, orders, report;
-    let fights, movement, reliefUntil, calls, anchors;
+    let fights, movement, reliefUntil, calls, anchors, returns;
     const kinds = ['Walker','Stalker','Screamer','Brute','Apex','Crawler'];
     return {
       reset() {
@@ -334,6 +407,7 @@
         fights = new Map();
         movement = new Map();
         anchors = new Map();
+        returns = new Map();
         calls = [];
         responses = {};
         extraction = null;
@@ -391,7 +465,10 @@
             history.push({time:frame.time,position});
           movement.set(id,history);
         } else { movement.delete(id); anchors.delete(id); }
-        frame.players.push({id,team,life:lives[life],health,helper:helper < 0 ? null : helper,position,ammo,armour,lives:livesLeft,moving,heading,stationaryMs,restrained});
+        if(life===4 && livesLeft<3) returns.set(id,frame.time+20000);
+        if(ammo>0 || life===2 || life===3) returns.delete(id);
+        const returning=life===0 && returns.get(id)>frame.time;
+        frame.players.push({id,team,life:lives[life],returning,health,helper:helper < 0 ? null : helper,position,ammo,armour,lives:livesLeft,moving,heading,stationaryMs,restrained});
       },
       distant(x,y) {
         const living = frame.players.filter(p=>p.life==='active' || p.life==='downed');
@@ -443,6 +520,11 @@
         }
         report = {dryRun:false,caps,state,world,decisions,accepted:[]};
         return orders.length;
+      },
+      rebuilding() { return report.state.match.beat==='Regroup'; },
+      intercepting() {
+        const m=report.state.match;
+        return m.beat==='Finale' && (m.mode==='Solo' || m.mode==='Squad');
       },
       order(i) { return orders[i]; },
       accept(i,slot) {

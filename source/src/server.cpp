@@ -2302,6 +2302,8 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
         {
             target->life.downer = attacker;
             friendlyDown[target->clientnum] = actor && actor != target && rescueteam(*actor,*target) ? attacker : -1;
+            if(friendlyDown[target->clientnum] >= 0)
+                solo_director::incident(attacker,target->clientnum,false);
             solo_event("down", attacker, target->clientnum, target->life.lives, source);
         }
     }

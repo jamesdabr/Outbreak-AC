@@ -28,6 +28,7 @@ namespace solo_life
         {
             client &offender = *clients[responsible];
             const int count = ++betrayals[responsible];
+            if(count == 1) solo_director::incident(responsible,cn,true);
             if(count == 2)
             {
                 stopassisting(offender);
