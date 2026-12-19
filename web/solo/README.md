@@ -86,11 +86,19 @@ Gunfire from opposing squads in the same region adds up over 15 seconds. A loude
 
 Periodic hordes aim for 15–25 Walkers. A seeded surprise can escalate a firefight during Make the run. A single update can request up to 16 new infected and redirect up to 16 idle Walkers. The engine rechecks visibility, clearance and routes before accepting each order. Spawn restrictions can leave waves below target. Revives and downs do not suppress reinforcements.
 
-Squads draw different strategies each round. Aggressive squads pursue gunfire, cautious squads favor supplies, opportunists seek weakened opponents, and objective squads stage near possible exits. Squads leave at different times and only learn the confirmed destination when you do.
+The table gives base targets. The Director considers both firearm slots, health, armour, remaining lives, movement, nearby map pickups and recent PvP damage. Ordinary targets can fall by up to three Walkers or rise by up to two. A pickup within 80 units may still require a detour. Sustained gunfire can trigger a horde even during relief. The final defense keeps its own population target.
+
+### Squad decisions and rivalries
+
+You lead Red while standing. CPU squads select a standing leader, assign support to a healthy teammate, choose a rear guard by weapon and let the scout range ahead. Leaders can briefly wait for separated teammates. When someone falls, one CPU can approach to revive and others cover. A dangerous approach can be abandoned. Infected favor nearby standing targets for the first seven seconds after a down. A downed player can still be finished.
+
+Rival squads can pass each other. Aggressive and opportunistic squads can initiate fights over shared supplies during Gather and at close encounters during Make the run. Damaging another squad gives it a minute to retaliate. Once the exit is confirmed, even cautious squads may fight nearby when seats are scarce. You can choose when to engage throughout.
+
+In **Settings → Director logs**, choose **CPU decisions** to see roles, leader separation and rescue assignments. The round review records each squad’s first arrival within 90 units of a supply destination, recent stances and regional pacing counts. A hostile stance records willingness to engage. Check opponent damage to confirm a hit.
 
 ## Blackwood survival round
 
-Choose **Play solo** on Blackwood. All 16 survivors spawn with a knife, 100 health and no armour. Follow the approach road to find a pistol, then check work areas and buildings for rifles and supplies. Walk over medicine and armour to collect them. Press **E** to take a new weapon. CPUs look for supplies too.
+Choose **Play solo** on Blackwood. All 16 survivors spawn with a knife, 100 health and no armour. Look for pistols around your starting district. For rifles, vests and grenades, travel to School & clinic in the north, Market Square in the south, Pine Trail in the west or Freight Road in the east. Walk over medicine and armour to collect them. Press **E** to take a new weapon. CPUs look for supplies too.
 
 When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators look for a short path around it using their own body size. They still follow the map routes around larger obstacles.
 

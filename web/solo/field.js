@@ -167,7 +167,10 @@ const Field = (() => {
       const plan=d.commands.map(c=>c.type+' '+(c.kind||'')+' '+(c.sites?.length??c.walkers?.length??c.initialTarget)).join(', ');
       const done=accepted.filter(a=>a.region===d.region).map(a=>a.kind);
       const counts=[...new Set(done)].map(k=>k+' '+done.filter(v=>v===k).length);
-      return context+(d.goal ? 'target '+d.goal+' ' : '')+d.event+' ('+d.reason+')'+(plan?' planned '+plan+' accepted '+(counts.join(', ')||'none'):'');
+      const p=d.pace;
+      const pace=p ? p.beat+' ('+p.reason+') '+p.armed+'/'+p.total+' armed, '+p.lowAmmo+' low ammo, '+
+        p.moving+' moving, '+p.caches+' pickups, '+p.pvp+' PvP damage, target bias '+p.goalDelta+' · ' : '';
+      return context+pace+(d.goal ? 'target '+d.goal+' ' : '')+d.event+' ('+d.reason+')'+(plan?' planned '+plan+' accepted '+(counts.join(', ')||'none'):'');
     });
     append(state.timeMs+'ms '+state.phase+' | '+world.walkers+' walkers, '+world.predators+' predators | '+details.concat(lines).join(' | '));
     if(state.phase==='Results') {

@@ -2269,6 +2269,7 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
             if(actor && actor->team == target->team) return;
             int taken = min(ts.health, damage);
             ts.health -= taken;
+            if(actor) solo_director::opponentHit(*target,*actor,taken);
             solo_event("damage", attacker, target->clientnum, taken, source);
             // Settle finishes after all attacks, before any revive or redeployment.
             if(!ts.health)
@@ -2281,6 +2282,7 @@ void serverdamage(client *target, client *actor, int damage, int gun, bool gib, 
         }
         const int before = ts.health;
         ts.dodamage(damage, gun);
+        if(actor) solo_director::opponentHit(*target,*actor,before-max(ts.health,0));
         solo_event("damage", attacker, target->clientnum, before-max(ts.health,0), source);
         if(ts.health <= 0)
         {

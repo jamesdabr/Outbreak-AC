@@ -12,11 +12,26 @@ namespace solo
 extern bool infectedintersection(const vec &, const vec &, const playerent &, float &);
 #include <emscripten/emscripten.h>
 #include "soloextraction.h"
+#include "solorelations.h"
 namespace solo_director
 {
     static bool enabled()
     {
         return m_fourteam && ob_browser_map::checkpoint && !ob_browser_map::walkthrough;
+    }
+
+    static unsigned visited[OUTBREAK_TEAM_COUNT];
+    static solo_relations::pair relations[OUTBREAK_TEAM_COUNT][OUTBREAK_TEAM_COUNT];
+
+    static void opponentHit(const client &target, const client &actor, int damage)
+    {
+        if(damage <= 0 || !team_isactive(target.team) || !team_isactive(actor.team)) return;
+        int victim = team_base(target.team), attacker = team_base(actor.team);
+        if(victim == attacker) return;
+        relations[victim][attacker].attacked(sg->gamemillis);
+        EM_ASM({
+            if(Module.director) Module.director.pvp($0,$1,$2,$3);
+        }, sg->gamemillis, target.state.o.x, target.state.o.y, damage);
     }
 
     static int seats, boarding, alternate;
@@ -47,6 +62,11 @@ namespace solo_director
     static void reset()
     {
         seats = boarding = 0;
+        loopi(OUTBREAK_TEAM_COUNT)
+        {
+            visited[i] = 0;
+            loopj(OUTBREAK_TEAM_COUNT) relations[i][j] = solo_relations::pair();
+        }
         alternate = enabled() ? rnd(2) : 0;
         defense = defenseClock();
         loopi(MAXCLIENTS) defending[i] = false;
@@ -126,6 +146,14 @@ namespace solo_director
         EM_ASM({
             if(Module.director) Module.director.begin(Module.extractionTime ?? $0, $1, $2 ? [$3,$4,$5] : null);
         }, now, phase, int(revealed), exit.x, exit.y, exit.z);
+        loopv(sg->sents)
+        {
+            const server_entity &item = sg->sents[i];
+            if(!item.spawned) continue;
+            int kind = sololoot::gun(item.type) >= 0 ? 0 : item.type == I_HEALTH ? 1 :
+                       item.type == I_ARMOUR || item.type == I_HELMET ? 2 : -1;
+            if(kind >= 0) EM_ASM({ Module.director.supply($0,$1,$2); }, int(item.x),int(item.y),kind);
+        }
         loopv(clients)
         {
             const client &c = *clients[i];
@@ -134,6 +162,20 @@ namespace solo_director
                              c.state.state == CS_ALIVE ? 0 : 4;
             const bool fresh = life < 2 && outbreakfreshposition(&c);
             if(!fresh || phase == outbreak_round::RESULTS) presence(i,false);
+            // First standing arrival per squad and hub, independent of loot
+            // availability. A planned route alone is not evidence of a visit.
+            if(fresh && life == 0)
+            {
+                const int team = team_base(c.team);
+                loopj(4)
+                {
+                    if(visited[team] & (1u<<j)) continue;
+                    const outbreak_layout::point &hub = outbreak_layout::checkpoint_hubs[j];
+                    if(c.state.o.dist(vec(hub.x,hub.y,0)) > 90) continue;
+                    visited[team] |= 1u<<j;
+                    solo_event("hub",i,team,j,0);
+                }
+            }
             const sololoot::kit &kit = sololoot::kits[i];
             const int gun = kit.type(kit.active);
             const bool firearm = gun == GUN_PISTOL || gun == GUN_ASSAULT;
@@ -141,9 +183,18 @@ namespace solo_director
                 if(Module.onLoadout) Module.onLoadout(Module.extractionTime ?? $0,$1,$2,$3,$4,$5,$6,$7);
             }, now, i, c.life.eliminated ? 0 : c.life.lives, life == 2 || life == 4 ? 0 : c.state.armour,
                gun, firearm ? c.state.mag[gun] : 0, firearm ? c.state.ammo[gun] : 0, kit.grenades);
+            // The equipped slot has live engine counters. Holstered guns
+            // retain their own magazines, even when both are the same type.
+            int rounds = 0;
+            loopj(2)
+            {
+                const sololoot::firearm &slot = kit.slots[j];
+                if(slot.type < 0) continue;
+                rounds += j == kit.active ? c.state.mag[slot.type]+c.state.ammo[slot.type] : slot.mag+slot.reserve;
+            }
             EM_ASM({
-                if(Module.director) Module.director.player($0, $1, $2, $3, $4, $5 ? [$6,$7,$8] : null);
-            }, i, team_base(c.team), life, c.state.health, c.life.helper, int(fresh), c.state.o.x, c.state.o.y, c.state.o.z);
+                Module.director.player($0,$1,$2,$3,$4,$5 ? [$6,$7,$8] : null,$9,$10,$11);
+            }, i, team_base(c.team), life, c.state.health, c.life.helper, int(fresh), c.state.o.x, c.state.o.y, c.state.o.z, rounds, c.state.armour, c.life.lives);
         }
         solo::directinfected();
     }

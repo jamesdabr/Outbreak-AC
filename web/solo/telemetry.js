@@ -62,10 +62,13 @@ const BlackwoodTelemetry = (() => {
     }
 
     // Keep CPU samples separate from the bounded survivor event histories.
-    const bots=new Map();
-    const withdrawals=new Set(['escape crowd','escape close','break noise','withdraw']);
+    const bots=new Map(), beats=new Map(), stances=[];
+    const roles=['lead','scout','support','rear guard'];
+    const attitudes=['pass','retaliate','supplies','encounter','seats'];
+    const withdrawals=new Set(['flank','escape crowd','escape close','break noise','withdraw']);
     function bot(id) {
       if(!bots.has(id)) bots.set(id,{shots:0,elapsed:new Map(),last:null,downs:[],changes:[],
+        formation:{samples:0,far:0,max:0,roles:new Set()}, rescue:[0,0,0],
         rescues:0,retreats:0,clear:0,caught:0,retreating:false,quietSince:null});
       return bots.get(id);
     }
@@ -107,7 +110,11 @@ const BlackwoodTelemetry = (() => {
       for(const [id,b] of [...bots].sort(([a],[b])=>a-b)) {
         const times=new Map(b.elapsed);
         if(b.last) times.set(b.last.action,(times.get(b.last.action)||0)+Math.max(0,latest-b.last.at));
+        const f=b.formation;
         lines.push('',name(id)+' · '+count(b.shots,'shot')+' · '+count(b.rescues,'revive attempt'),
+          ...(f.roles.size ? ['Roles '+[...f.roles].join(', ')+' · last leader '+name(f.leader)+
+            (f.samples ? ' · over 42 units '+f.far+'/'+f.samples+' follower samples · max gap '+f.max : ''),
+            'Rescue assignments '+b.rescue[0]+' · interrupted '+b.rescue[1]+' · cover '+b.rescue[2]] : []),
           'Retreats '+b.retreats+' · clear '+b.clear+' · caught '+b.caught+' · unresolved '+(b.retreats-b.clear-b.caught),
           [...times].map(([key,ms])=>key+' '+seconds(ms)).join(' | '),
           ...b.downs,'Recent changes',...b.changes);
@@ -116,6 +123,32 @@ const BlackwoodTelemetry = (() => {
     }
     function event(time,kind,actor,target,value,detail) {
       latest=Math.max(latest,time);
+      if(kind==='hub') {
+        const site=['School & clinic','Market Square','Pine Trail','Freight Road'][value];
+        objectives.push(clock(time)+' '+teams[target]+' reached '+site+' · '+name(actor));
+        return;
+      }
+      if(kind==='formation') {
+        const f=bot(actor).formation;
+        f.leader=target;
+        f.roles.add(roles[value]);
+        if(actor!==target && detail>=0) {
+          f.samples++;
+          if(detail>42) f.far++;
+          f.max=Math.max(f.max,detail);
+        }
+        return;
+      }
+      if(kind==='rescue') {
+        bot(actor).rescue[value]++;
+        record(player(actor),time,['Rescue assigned','Rescue interrupted','Covering rescue'][value]+' · '+name(target));
+        return;
+      }
+      if(kind==='stance') {
+        if(stances.length===24) stances.shift();
+        stances.push(clock(time)+' '+teams[actor]+' sees '+teams[target]+' · '+attitudes[value]+' at '+detail+' units');
+        return;
+      }
       if(kind==='cpuShot') { bot(actor).shots++; return; }
       if(['down','death','extract','out'].includes(kind) && bots.has(target)) {
         const b=bots.get(target);
@@ -242,6 +275,10 @@ const BlackwoodTelemetry = (() => {
       last={time,walkers:world.walkers,period};
       peak=Math.max(peak,world.walkers);
       peakPredators=Math.max(peakPredators,world.predators);
+      for(const d of decisions) if(d.pace) {
+        const key=state.phase+' · '+d.pace.beat;
+        beats.set(key,(beats.get(key)||0)+1);
+      }
       for(const r of Object.values(state.regions)) peakShots=Math.max(peakShots,r.shots15s);
       for(const survivor of state.players) {
         const p=player(survivor.id);
@@ -289,6 +326,8 @@ const BlackwoodTelemetry = (() => {
         frames ? 'Visible frame intervals · '+(elapsed/frames).toFixed(1)+' ms mean, '+Math.round(longest)+' ms max, '+slow+'/'+frames+' over 50 ms' : 'No visible frame intervals recorded',
         ...[...periods].filter(([,p])=>p.ms).map(([phase,p])=>phase+' · '+(p.total/p.ms).toFixed(1)+' walkers on average, '+p.spawn+' spawned'),
         '', 'SQUADS AND EXTRACTION', ...squad.filter(Boolean),...objectives,
+        ...(beats.size ? ['', 'DIRECTOR PACING · regional decisions',...[...beats].map(([k,n])=>k+' '+n)] : []),
+        ...(stances.length ? ['', 'RECENT SQUAD STANCES · sightings, not confirmed hits',...stances] : []),
         '', 'INFECTED · hits count victims, so one Apex attack can hit several',
         ...counts.map((c,i)=>species[i]+' · '+c.spawn+' spawned, '+c.killed+' killed, '+count(c.attempt,'attempt')+', '+count(c.hit,'hit')+', '+c.damage+' HP dealt, '+count(c.down,'down')+', '+count(c.stall,'stall')+' (longest '+seconds(c.longest)+')'),
         '', 'SURVIVORS · encounters reset after 15s without damage per PvP pair or against any infected'

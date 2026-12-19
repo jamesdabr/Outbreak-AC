@@ -41,6 +41,21 @@ static void decide(client &c, brain &b, int now, const char *action, const press
     }, now, c.clientnum, action, p.count, p.chasing, p.closest < 0 ? -1 : int(p.distance), ammo, gap);
 }
 
+// Keep a lateral escape direction briefly when a crowd cuts across the
+// route. Otherwise stepping just outside the scan radius reverses the bot
+// straight back into the same crowd. Close combat always overrides this.
+static void chooseflank(const playerent &d, brain &b, const pressure &p, const vec &route, int now)
+{
+    vec toward(0,0,0);
+    loopi(p.count) toward.add(vec(zombie(p.ids[i]).o).sub(d.o));
+    toward.z = 0;
+    float length = sqrtf(toward.sqrxy());
+    if(length < 1 || toward.dot(route) < .35f*length*sqrtf(route.sqrxy())) return;
+    b.flank = vec(-toward.y,toward.x,0).div(length);
+    if(b.flank.dot(route) < 0) b.flank.mul(-1);
+    b.flankUntil = now+1600;
+}
+
 static void evade(playerent &d, brain &b, const pressure &p, const vec &route, bool retreat, int now)
 {
     const float yaw = (d.yaw-90)*RAD;
@@ -66,7 +81,9 @@ static void evade(playerent &d, brain &b, const pressure &p, const vec &route, b
             worst = min(worst,gain);
             sum += gain;
         }
-        score += 2.f*worst + (retreat ? 3.f : .65f)*sum/max(1,p.count);
+        const bool flank = now < b.flankUntil && p.distance >= 8;
+        if(flank) score += 1.65f*step.dot(b.flank);
+        score += 2.f*worst + (retreat && !flank ? 3.f : .65f)*sum/max(1,p.count);
         if(score <= best) continue;
         physent probe;
         probe.type = ENT_CAMERA; // skip player collisions, still check props and terrain

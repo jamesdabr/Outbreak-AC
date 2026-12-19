@@ -282,6 +282,76 @@ assert.equal(director.order(0).kind,-1);
 assert.equal(director.order(0).id,6);
 director.finish();
 
+// Replay actual inventory, a rolling movement window and accepted wave history
+// through the same callbacks as the browser. No synthetic difficulty setting.
+const pacing = observe(r=>report=r,()=>1);
+function scene(time,{ammo=30,hp=100,lives=3,armor=0,size=2,loot=false,x=144,fire=0,
+                    phase=0,teams=1,accept=false,rescue=false}={}) {
+  for(let n=0;n<fire;n++) pacing.activity(time,x,144,false);
+  pacing.begin(time,phase,phase===2?[144,144,0]:null);
+  for(let i=0;i<size;i++) pacing.player(i,i%teams,0,hp,-1,[x+i*3,144,0],ammo,armor,lives);
+  if(rescue) pacing.player(9,0,1,1,0,[x,144,0],0,0,1);
+  if(loot) for(let kind=0;kind<3;kind++) pacing.supply(x+10,144,kind);
+  pacing.supply(x+100,144,0); // Outside every survivor's local search.
+  for(let i=0;i<24;i++) pacing.site(i,x+55+i,144,0);
+  const orders=pacing.plan();
+  if(accept) for(let i=0;i<orders;i++) pacing.accept(i,i);
+  pacing.finish();
+  const d=report.decisions[0];
+  assert.deepEqual(evaluate(report.state,report.world)[0].commands,d.commands);
+  return d;
+}
+pacing.reset();
+const scarce=scene(6000,{ammo:0,rescue:true});
+assert.equal(scarce.pace.beat,'Scavenge');
+assert.equal(scarce.pace.armed,0);
+assert.equal(scarce.goal,4);
+assert.equal(scarce.commands[0].sites.length,4);
+const access=scene(7000,{loot:true,ammo:9});
+assert.equal(access.pace.caches,3);
+assert.equal(access.pace.lowAmmo,2);
+assert.equal(access.goal,6);
+assert.equal(scene(8000,{hp:35}).pace.beat,'Relief');
+assert.equal(scene(9000,{lives:1}).pace.shortHanded,1);
+assert.equal(scene(10000,{lives:1,size:3}).pace.beat,'Steady');
+assert.equal(scene(12000,{loot:true}).pace.reason,'Holding supplies');
+assert.equal(scene(13000,{loot:true}).goal,9);
+const moving=scene(14000,{x:180,armor:25,size:3});
+assert.equal(moving.pace.moving,2);
+assert.equal(moving.pace.goalDelta,1);
+pacing.reset();
+scene(260000,{accept:true});
+scene(300000,{phase:1,teams:2});
+assert.equal(scene(307000,{x:180,phase:1,teams:2}).pace.reason,'Shared district on the run');
+pacing.reset();
+for(let i=0;i<100;i++) pacing.pvp(30001+i,144,144,1);
+pacing.pvp(30100,880,880,99);
+const firefight=scene(45000);
+assert.equal(firefight.pace.pvp,100);
+assert.equal(firefight.pace.tracked,0);
+assert.equal(firefight.event,'PATROL');
+assert.equal(firefight.goal,5);
+assert.equal(scene(45100).event,'HORDE'); // Unaccepted orders start no timers.
+const peak=scene(46000,{accept:true});
+assert.equal(peak.pace.beat,'Peak');
+assert.equal(peak.goal,17);
+assert.equal(scene(48999).reason,'Regional recovery');
+const partial=scene(50000);
+assert.equal(partial.pace.reason,'Completing wave');
+assert.equal(partial.commands[0].sites.length,1);
+const relief=scene(65000);
+assert.equal(relief.pace.reason,'Recent horde');
+assert.equal(relief.goal,4);
+assert.equal(scene(78000).goal,7);
+pacing.reset();
+pacing.pvp(45000,144,144,50);
+assert.equal(scene(45000,{fire:31,ammo:0,rescue:true}).event,'HORDE');
+pacing.reset();
+const finale=scene(600000,{phase:2,ammo:0,hp:20});
+assert.equal(finale.pace.beat,'Finale');
+assert.equal(finale.pace.goalDelta,0);
+assert.equal(finale.goal,27);
+
 let trials=0;
 for(const seed of [1,1973,8,1972]) for(const safe of [true,false]) {
   const state=generate({time:660000,seed,crowd:true,second:true,shots:111});
@@ -303,5 +373,5 @@ else {
     const d=decisions.find(d=>d.commands.length)||decisions[0];
     return {name,event:d.event,redirected,walkers,specials,reason:d.reason};
   }));
-  console.log(rows.length+' scenarios and '+trials+' population combinations passed');
+  console.log(rows.length+' scenarios, live resource and pacing replays, and '+trials+' population combinations passed');
 }

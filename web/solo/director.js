@@ -26,7 +26,7 @@
     return Math.min(alive, Math.max(2, Math.ceil(alive * (teams === 2 ? 2/3 : teams === 3 ? 0.6 : 0.5))));
   }
 
-  function snapshot({time, phase, exit, players, events, seed, extraction}) {
+  function snapshot({time, phase, exit, players, events, seed, extraction, supplies=[], fights=[]}) {
     const emptyArea = () => ({
       active: [], squads: [], downed: 0, reviving: 0, shots15s: 0, downs15s: 0, nearExit: 0
     });
@@ -53,6 +53,29 @@
       if(e.time > time-15000 && e.time <= time)
         regions[e.position ? areaOf(e.position) : e.region][e.down ? 'downs15s' : 'shots15s']++;
     }
+    // Count each live pickup only once per group. This is proximity, not a
+    // guarantee of a traversable route or a reservation for any one squad.
+    const standing = roster.filter(p => p.life === 'active' && p.region);
+    for(const [key,area] of Object.entries(regions)) {
+      if(!area.active.length) continue;
+      const group = standing.filter(p => p.region === key);
+      // Old captures without inventory data keep their original noise policy.
+      if(!group.every(p => Number.isFinite(p.ammo))) continue;
+      const count = fn => group.filter(fn).length;
+      const stock = [0,0,0];
+      for(const s of supplies)
+        if(group.some(p => distance(s.position,p.position)<=80)) stock[s.kind]++;
+      const pvp = fights.reduce((sum,f) => sum + (f.time>time-15000 && f.time<=time &&
+        areaOf(f.position)===key ? f.damage : 0),0);
+      area.resources = {
+        armed:count(p=>p.ammo>0), lowAmmo:count(p=>p.ammo<12), total:group.length,
+        protected:count(p=>p.armour>0), hurt:count(p=>p.health<50), lastLife:count(p=>p.lives===1),
+        teams:area.squads.length, shortHanded:area.squads.filter(team=>
+          standing.filter(p=>p.team===team).length<=2).length,
+        tracked:count(p=>p.moving!=null), moving:count(p=>p.moving===true), pvp,
+        weapons:stock[0], medicine:stock[1], armor:stock[2], caches:stock[0]+stock[1]+stock[2]
+      };
+    }
     return {timeMs: time, phase: phases[phase], exit: revealed, players: roster, regions, extraction, seed, rolls: rolls(seed)};
   }
 
@@ -66,6 +89,31 @@
     if(shots > 15) return {level:2, event:'REINFORCE', goal:Math.min(18, 13+count)};
     if(shots > 5) return {level:1, event:'INVESTIGATE', goal:Math.min(14, 9+count)};
     return {level:0, event:'PATROL', goal:Math.min(10, 5+count)};
+  }
+
+  // Adjust the next local target, never actors already in play. Gunfire
+  // remains dangerous even during a lull. No down/revive check gates spawns.
+  function pacing(r,atExit,afterWave,running) {
+    const g = r.resources;
+    if(!g) return null;
+    const beat = (beat,reason,goalDelta=0) => ({...g,beat,reason,goalDelta});
+    if(atExit) return beat('Finale','Exit defense');
+    if(r.shots15s>30) return beat('Peak','Sustained fire');
+    if(g.pvp>0) return beat('Relief','Squads exchanging fire',-2);
+    if(afterWave) return beat('Relief','Recent horde',-3);
+    if(g.lowAmmo*2>=g.total)
+      return beat('Scavenge',g.weapons ? 'Resupply nearby' : 'Ammunition scarce',g.weapons ? -1 : -3);
+    if(g.hurt*2>=g.total)
+      return beat('Relief',g.medicine ? 'Wounded near aid' : 'Wounded without aid',g.medicine ? -1 : -2);
+    if(g.shortHanded===g.teams && g.lastLife)
+      return beat('Relief','Depleted squad',-2);
+    if(g.tracked===g.total && !g.moving && g.caches>=3)
+      return beat('Build','Holding supplies',2);
+    if(running && g.teams>1 && g.moving)
+      return beat('Build','Shared district on the run',2);
+    if(g.protected*2>=g.total && !g.shortHanded && g.moving)
+      return beat('Build','Equipped and moving',1);
+    return beat('Steady','Patrol');
   }
 
   // The caller supplies confirmed population, reservations and spawn checks.
@@ -98,11 +146,13 @@
     let hordeDue = world.live && now >= world.nextHorde;
     let surge = !overrunUsed && state.rolls.overrun <= 10 && state.phase !== 'Gather';
     const active = Object.entries(state.regions).filter(([,r]) => r.active.length)
-      .sort(([,a],[,b]) => b.nearExit-a.nearExit || b.shots15s-a.shots15s || b.squads.length-a.squads.length || b.active.length-a.active.length);
+      .map(([key,r]) => [key,r,pacing(r,key==='Exit',world.reliefUntil?.[key]>now,state.phase==='Make the run')])
+      .sort(([,a,pa],[,b,pb]) => b.nearExit-a.nearExit || b.shots15s-a.shots15s ||
+        (pb?.goalDelta||0)-(pa?.goalDelta||0) || b.squads.length-a.squads.length || b.active.length-a.active.length);
     if(!active.length) return [hold('No active players with fresh positions')];
-    return active.map(([key,r]) => {
+    return active.map(([key,r,pace]) => {
       const commands = [];
-      const decision = (event, reason) => ({region:key, event, reason, commands});
+      const decision = (event, reason) => ({region:key, event, reason, commands,...(pace ? {pace} : {})});
       const atExit = key === 'Exit';
       const nearby = world.local[key] || 0;
       const prior = world.responses?.[key];
@@ -111,7 +161,8 @@
       if(recoveryUntil[key] > now && !rising) return decision('HOLD','Regional recovery');
       const continuing = !atExit && prior && prior.event !== 'HUNT' && prior.until > now && prior.remaining > 0 &&
         nearby < prior.goal && (!rising || noise.goal < prior.goal);
-      const periodic = !continuing && hordeDue && !atExit && noise.level < 3 && r.active.length >= 2 && nearby < 15;
+      const build = !pace || pace.goalDelta>=0;
+      const periodic = !continuing && hordeDue && build && !atExit && noise.level < 3 && r.active.length >= 2 && nearby < 15;
       const target = r.active.length === 1 && state.players.find(p => p.id === r.active[0]);
       const isolated = state.phase === 'Make the run' && target &&
         state.players.every(p => p.id === r.active[0] || p.life !== 'active' ||
@@ -128,9 +179,21 @@
       } else if(surge && level >= 3 && level < 5) {
         event = 'OVERRUN';
         goal = Math.min(60,40+3*(r.active.length-1));
-      } else if(!level && isolated) {
+      } else if(!level && isolated && build) {
         event = 'HUNT';
       } else if(!level && (!world.live || now < 6000)) return decision('HOLD','Quiet region');
+      if(pace && !atExit) {
+        if(continuing || periodic || level>=3) {
+          pace.goalDelta = 0;
+          if(periodic || level>=3 || event==='HORDE') {
+            pace.beat='Peak';
+            pace.reason=continuing ? 'Completing wave' : periodic ? 'Scheduled horde' : 'Sustained fire';
+          } else {
+            pace.beat='Steady';
+            pace.reason='Completing patrol';
+          }
+        } else goal+=pace.goalDelta;
+      }
       const blocked = [];
       function spawn(kind, count) {
         if(!count) return;
@@ -210,10 +273,14 @@
 
   function observe(publish, newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]) {
     let events, frame, seed, extraction, nextHorde, world, recoveryUntil, responses, apexUsed, overrunUsed, orders, report;
+    let fights, movement, reliefUntil;
     const kinds = ['Walker','Stalker','Screamer','Brute','Apex'];
     return {
       reset() {
         recoveryUntil = {};
+        reliefUntil = {};
+        fights = new Map();
+        movement = new Map();
         responses = {};
         extraction = null;
         nextHorde = 45000;
@@ -233,14 +300,36 @@
       activity(time,x,y,down) {
         events.push({time,position:[x,y],down:!!down});
       },
+      pvp(time,x,y,damage) {
+        // One bucket per second per district. Retain only the recent window.
+        if(!(damage>0)) return;
+        const position=[x,y], second=Math.floor(time/1000);
+        const key=region(position)+'/'+(second%16);
+        const old=fights.get(key);
+        fights.set(key,{time,position,second,damage:damage+(old?.second===second ? old.damage : 0)});
+      },
       begin(time,phase,exit) {
         events = events.filter(e => e.time > time-15000);
-        frame = {time,phase,exit,players:[],events,seed,extraction:extraction && {...extraction}};
+        for(const [key,f] of fights) if(f.time<=time-15000) fights.delete(key);
+        frame = {time,phase,exit,players:[],events,seed,supplies:[],fights:[...fights.values()],extraction:extraction && {...extraction}};
         world = {live:true,nextHorde,walkers:0,predators:0,pendingWalkers:0,pendingPredators:0,local:{},localPredators:{},responses:{...responses},
-          available:[],sites:[],recoveryUntil:{...recoveryUntil},apexUsed,overrunUsed,actors:[],retired:[]};
+          available:[],sites:[],recoveryUntil:{...recoveryUntil},reliefUntil:{...reliefUntil},apexUsed,overrunUsed,actors:[],retired:[]};
       },
-      player(id,team,life,health,helper,position) {
-        frame.players.push({id,team,life:lives[life],health,helper:helper < 0 ? null : helper,position});
+      supply(x,y,kind) {
+        frame.supplies.push({position:[x,y],kind});
+      },
+      player(id,team,life,health,helper,position,ammo,armour,livesLeft) {
+        let moving=null;
+        if(life===0 && position) {
+          const history=movement.get(id) || [];
+          while(history.length && frame.time-history[0].time>9000) history.shift();
+          if(history.length && frame.time-history[0].time>=6000)
+            moving=distance(position,history[0].position)>=20;
+          if(!history.length || frame.time-history[history.length-1].time>=1000)
+            history.push({time:frame.time,position});
+          movement.set(id,history);
+        } else movement.delete(id);
+        frame.players.push({id,team,life:lives[life],health,helper:helper < 0 ? null : helper,position,ammo,armour,lives:livesLeft,moving});
       },
       distant(x,y) {
         const living = frame.players.filter(p=>p.life==='active' || p.life==='downed');
@@ -303,7 +392,10 @@
         recoveryUntil[d.region] = frame.time + (wave.remaining ? 3000 : d.recoveryMs);
         if(kind === 4) apexUsed = true;
         if(kind <= 0 && d.event === 'OVERRUN') overrunUsed = true;
-        if(kind <= 0 && d.startsHorde) nextHorde = frame.time + 75000;
+        if(kind <= 0 && d.startsHorde) {
+          nextHorde = frame.time + 75000;
+          reliefUntil[d.region] = frame.time + 32000;
+        }
         report.accepted.push({region:d.region,event:d.event,kind:kinds[kind] || 'Redirect',id,owner,slot});
       },
       finish() { publish(report); }

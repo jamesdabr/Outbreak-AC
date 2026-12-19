@@ -21,6 +21,7 @@ static infected &zombie(int index)
 }
 static bool apexused;
 static int laststep, nextscan, firstMover;
+static int downSince[SLOTS];
 
 // A reverse route table depends only on the goal. Share it across a wave
 // instead of flooding the full grid once per infected pursuing the same goal.
@@ -35,7 +36,7 @@ static int pathstep(int here, int goal)
 
 void resetinfected()
 {
-    loopi(SLOTS) minds[i].hearduntil = 0;
+    loopi(SLOTS) { minds[i].hearduntil = 0; downSince[i] = 0; }
     loopi(SLOTS) paths[i].target = -1;
     nextpath = 0;
     loopi(POOL) zombie(i).hp = zombie(i).removeAt = 0;
@@ -271,16 +272,23 @@ bool hitinfected(client &c, shotevent &shot)
 static void track(infected &w, int now)
 {
     w.think = now + 240;
-    float best = w.kind == WALKER ? 48 : 68;
+    const float range = w.kind == WALKER ? 48 : 68;
+    float best = range+32;
     w.focus = -1;
     loopv(clients)
     {
         if(!attackable(clients[i])) continue;
         vec eye = bodypoint(*clients[i]);
         float distance = eye.dist(w.o);
-        if(distance >= best || !visible(w.o,eye)) continue;
+        if(distance >= range) continue;
+        // Draw pressure toward standing defenders, especially immediately
+        // after a down. An abandoned casualty remains a valid target.
+        float priority = distance;
+        if(clients[i]->life.bleedend)
+            priority += i < SLOTS && now-downSince[i] < 7000 ? 24.f : 8.f;
+        if(priority >= best || !visible(w.o,eye)) continue;
         w.focus = i;
-        best = distance;
+        best = priority;
         w.target = eye;
         w.forget = now + 7000;
     }
@@ -380,6 +388,11 @@ static void moveinfected(int now)
 {
     const int elapsed = clamp(now-laststep,0,250);
     laststep = now;
+    for(int i = 0; i < SLOTS && i < clients.length(); ++i)
+    {
+        if(!clients[i]->life.bleedend) downSince[i] = 0;
+        else if(!downSince[i]) downSince[i] = now;
+    }
     // Resume after the last search if a crowd exhausted the previous
     // frame's budget. Low-numbered actors cannot starve the rest.
     int searches = 4;

@@ -46,6 +46,8 @@ static client *squadleader(client &c)
     return leader == &c ? NULL : leader;
 }
 
+#include "solosquad.h"
+
 static int publicsite(int mask, int rank)
 {
     int count = 0;
@@ -95,12 +97,24 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
         publicsite(solo_director::candidateMask(now),plan.rank) : -1;
     client *leader = squadleader(c);
     bool fleeing = now < b.retreatUntil;
-    bool regroup = leader && !exit && c.state.o.dist(leader->state.o) > (fleeing ? 24 : 42);
+    const bool scout = b.role == SCOUT;
+    const float leash = scout ? 42.f : b.role == SUPPORT ? 23.f : 32.f;
+    b.regroup = leader && !exit && c.state.o.dist(leader->state.o) >
+        (b.regroup ? 15.f : fleeing ? 22.f : leash);
+    b.waiting = false;
+    if(b.guard >= 0 && !board && !fleeing)
+    {
+        vec guard = offsetpoint(clients[b.guard]->state.o, c.clientnum*137*RAD,9);
+        b.goal = nearest(guard);
+        b.retarget = 0;
+        vec goal(nodes[b.goal]); goal.z -= 2;
+        return goal;
+    }
     bool unarmed = gun == GUN_KNIFE;
     bool cautious = plan.style == CAUTIOUS;
     // Fresh redeployments need a weapon before crossing the map. During
     // defense only divert to nearby supplies while still outside the zone.
-    float radius = exit ? 20 : unarmed ? 160 : regroup ? 14 : candidate >= 0 ? 36 : cautious ? 160 : 100;
+    float radius = exit ? 20 : b.regroup ? 12 : unarmed ? 160 : candidate >= 0 ? 36 : cautious ? 160 : 100;
     if(fleeing) radius = min(radius,unarmed ? 40.f : 12.f);
     if(!board && (!exit || !inperimeter(c)))
         b.loot = supply(c,gun,now,radius);
@@ -108,7 +122,7 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
     {
         const server_entity &item = sg->sents[b.loot];
         vec goal(item.x,item.y,0);
-        if(!leader || exit || unarmed || goal.dist(leader->state.o) <= 72)
+        if(!leader || exit || goal.dist(leader->state.o) <= (unarmed ? 62 : leash))
         {
             b.retarget = 0;
             b.goal = nearest(goal);
@@ -116,15 +130,34 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
         }
         b.loot = -1;
     }
+    if(!exit && !leader && !fleeing && waitforgroup(c,b,now))
+    {
+        b.waiting = true;
+        b.retarget = 0;
+        b.goal = here;
+        return c.state.o;
+    }
+    if(!exit && !leader && now >= 18000 && now < outbreak_round::PHASE_MS &&
+       !b.hubVisited && gun != GUN_ASSAULT && !fleeing)
+    {
+        vec hub = hubgoal(c,plan);
+        if(c.state.o.dist(hub) > 36)
+        {
+            b.goal = nearest(hub);
+            b.retarget = 0;
+            return hub;
+        }
+        b.hubVisited = true;
+    }
     bool investigateShots = plan.style == AGGRESSIVE || (plan.style == OPPORTUNIST && now+2000 < b.hearduntil);
-    if(!fleeing && !exit && !regroup && !unarmed && investigateShots && now < b.hearduntil &&
-       (!leader || leader->state.o.dist(b.heard) <= 72))
+    if(!fleeing && !exit && !b.regroup && !unarmed && investigateShots && now < b.hearduntil &&
+       (!leader || leader->state.o.dist(b.heard) <= leash))
     {
         b.retarget = 0;
         b.goal = nearest(b.heard);
         return b.heard;
     }
-    if(exit || (candidate >= 0 && !regroup && (!leader || leader->clientnum != 0)))
+    if(exit || (candidate >= 0 && !leader))
     {
         vec goal = rallypoint(c,plan,now,candidate,board);
         b.goal = nearest(goal);
@@ -133,10 +166,16 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
     }
     else if(leader)
     {
-        if(now >= b.retarget || b.goal < 0 || nodes[b.goal].dist(leader->state.o) > 40)
+        if(now >= b.retarget || b.goal < 0 || nodes[b.goal].dist(leader->state.o) > leash)
         {
-            b.goal = nearest(offsetpoint(leader->state.o,c.clientnum*137*RAD,regroup ? 8 : 18));
-            b.retarget = now + 2500;
+            playerent *body = getclient(leader->clientnum);
+            vec ahead = body ? body->vel : vec(0,0,0);
+            float angle = ahead.sqrxy() > .01f ? atan2f(ahead.y,ahead.x) : c.clientnum*137*RAD;
+            if(b.role == REAR) angle += 180*RAD;
+            if(b.role == SUPPORT) angle += 90*RAD;
+            float radius = b.regroup ? 4.f : scout ? 18.f : b.role == SUPPORT ? 8.f : 12.f;
+            b.goal = nearest(offsetpoint(leader->state.o,angle,radius));
+            b.retarget = now + (b.regroup ? 650 : 1250);
         }
     }
     else if(now >= b.retarget || b.goal == here)

@@ -50,9 +50,12 @@ namespace solo
         int think, shot, goal, next, retarget, check, sequence, loot = -1;
         int hearduntil = 0, sidestepUntil = 0;
         int noise[6] = {}, cursor = 0, cover = -1, coverUntil = 0, retreatUntil = 0;
-        int hold = 0, sample = 0;
+        int hold = 0, sample = 0, flankUntil = 0;
+        int role = 0, formationAt = 0, waitUntil = 0, waitAgain = 0;
+        int patient = -1, guard = -1, retryRescue = 0;
+        bool regroup = false, hubVisited = false, waiting = false;
         const char *action = NULL;
-        vec heading = vec(0,0,0), heard, previous;
+        vec heading = vec(0,0,0), flank = vec(0,0,0), heard, previous;
         brain() : think(0), shot(0), goal(-1), next(-1), retarget(0), check(0), sequence(-1), previous(0,0,0) {}
     };
     static brain minds[SLOTS];
@@ -233,6 +236,7 @@ namespace solo
             else if(sololoot::gun(item.type) >= 0)
             {
                 if(gun == GUN_KNIFE) distance *= .3f;
+                else if(gun == GUN_PISTOL && sololoot::gun(item.type) == GUN_ASSAULT) distance *= .6f;
                 else if(c.state.mag[gun]+c.state.ammo[gun] >= 12) continue;
             }
             else if((item.type != I_ARMOUR && item.type != I_HELMET) || c.state.armour > 0) continue;
@@ -240,7 +244,7 @@ namespace solo
             // nearest approach clear during the opening scramble.
             if(now < 12000 && clients[0]->team == c.team &&
                clients[0]->state.o.dist(vec(item.x,item.y,0)) < 26) continue;
-            for(int j = 1; j < SLOTS; ++j)
+            for(int j = 1; j < SLOTS && j < clients.length(); ++j)
                 if(j != c.clientnum && minds[j].loot == i && clients[j]->team == c.team && available(clients[j])) distance += 120;
             if(distance < score) { best = i; score = distance; }
         }
@@ -249,6 +253,7 @@ namespace solo
 
     #include "solotactics.h"
     #include "solosurvival.h"
+    #include "solofactions.h"
 
     static void think(client &c, playerent &d, brain &b, int now)
     {
@@ -271,14 +276,15 @@ namespace solo
             float distance = c.state.o.dist(other->state.o);
             if(other->team == c.team)
             {
-                if(other->life.bleedend && distance < rescue && (other->life.helper < 0 || other->life.helper == c.clientnum))
+                if(!blackwood && other->life.bleedend && distance < rescue && (other->life.helper < 0 || other->life.helper == c.clientnum))
                 { frienddown = other; rescue = distance; }
             }
             else if(blackwood && other->life.bleedend)
             {
-                if(distance < finishRange && visible(d.o,bodypoint(*other))) { finish = other; finishRange = distance; }
+                if(distance < finishRange && visible(d.o,bodypoint(*other)) && hostile(c,*other,distance,now)) { finish = other; finishRange = distance; }
             }
-            else if(!other->life.locked() && distance < danger && visible(d.o, getclient(i)->o))
+            else if(!other->life.locked() && distance < danger && visible(d.o, getclient(i)->o) &&
+                    (!blackwood || hostile(c,*other,distance,now)))
             { enemy = other; danger = distance; }
         }
         pressure local;
@@ -293,7 +299,13 @@ namespace solo
         // Protect the rescuer at close range. Other squad members remain
         // free to defend when a teammate already has a helper.
         bool immediate = blackwood && danger < 8;
-        if(frienddown && !immediate && canassist(c, *frienddown) && visible(d.o, getclient(frienddown->clientnum)->o))
+        if(blackwood)
+        {
+            // A crowd can force a disengagement even before reaching the body.
+            bool unsafe = immediate || local.chasing >= 3 || (fragile && local.chasing >= 2);
+            frienddown = coordinate(c,b,now,unsafe,board);
+        }
+        if(frienddown && !immediate && canassist(c, *frienddown) && visible(d.o, blackwood ? bodypoint(*frienddown) : getclient(frienddown->clientnum)->o))
         {
             if(blackwood) decide(c,b,now,"revive",local,-1);
             c.life.intent = frienddown->clientnum;
@@ -306,7 +318,7 @@ namespace solo
             return;
         }
         const int gun = blackwood ? choosegun(c) : firearm(c.state);
-        bool finishing = !frienddown && !threat && !enemy && finish && !board;
+        bool finishing = b.guard < 0 && !frienddown && !threat && !enemy && finish && !board;
         if(finishing) { enemy = finish; danger = finishRange; }
         const float engagement[] = { 49, 18, 30, 24 };
         const int ammo = gun == GUN_KNIFE ? 0 : c.state.mag[gun]+c.state.ammo[gun];
@@ -314,8 +326,9 @@ namespace solo
         const bool conserve = loud || ammo < 12 || local.count >= 6;
         const bool support = threat && threat->focus >= 0 && clients.inrange(threat->focus) &&
                              clients[threat->focus]->team == c.team;
-        const bool shoot = threat && (immediate || (!board && support &&
-            danger <= (conserve ? 10 : threat->kind == SCREAMER ? 24 : pursuit[plan.style]) &&
+        const bool guard = b.guard >= 0 && threat && threat->o.dist(bodypoint(*clients[b.guard])) < 14;
+        const bool shoot = threat && (immediate || guard || (!board && support &&
+            danger <= (conserve ? 10 : threat->kind == SCREAMER ? 24 : pursuit[plan.style]+(b.role == REAR ? 3 : 0)) &&
             !covered(c,local.closest,now)));
         bool engage = blackwood ? (threat ? shoot : defending || finishing || danger < (board ? 8 : engagement[plan.style]))
                                : (!run || danger < 18) && (!exit || danger < 8);
@@ -330,7 +343,7 @@ namespace solo
             int prior = b.shot;
             fire(c, d, threat ? NULL : enemy, aim, gun, now);
             if(threat && prior != b.shot) { b.cover = local.closest; b.coverUntil = now+450; }
-            if(!board && !threat && !retreat)
+            if(!board && !threat && !retreat && b.guard < 0)
             {
                 if(blackwood) decide(c,b,now,"PvP",local,ammo);
                 if(!defending && danger > 15) d.move = 1;
@@ -387,12 +400,15 @@ namespace solo
         }
         if(blackwood)
         {
-            const char *action = board ? "board" : retreat ? (local.count >= 6 ? "escape crowd" :
+            if(!board && retreat && local.count >= 3 && local.distance >= 8 && d.move && now >= b.flankUntil)
+                chooseflank(d,b,local,delta,now);
+            const char *action = board ? "board" : now < b.flankUntil && local.distance >= 8 ? "flank" : retreat ? (local.count >= 6 ? "escape crowd" :
                 local.distance < 8 ? "escape close" : loud ? "break noise" : "withdraw") :
-                aiming ? "cover" : frienddown ? "approach rescue" : local.count ? "avoid" :
-                b.loot >= 0 ? "supply" : exit ? "defend" : "route";
+                frienddown ? "approach rescue" : b.guard >= 0 ? "cover rescue" :
+                aiming ? "cover" : local.count ? "avoid" : b.waiting ? "wait for squad" : b.regroup ? "regroup" :
+                b.loot >= 0 ? "supply" : defending ? "defend" : exit ? "approach exit" : "route";
             decide(c,b,now,action,local,ammo);
-            if(!board && (aiming || retreat || (local.count && d.move)))
+            if(!board && (aiming || retreat || ((local.count || now < b.flankUntil) && d.move)))
             {
                 evade(d,b,local,delta,retreat,now);
                 return;
@@ -801,7 +817,12 @@ namespace solo
             d.combat.downed = c.life.bleedend != 0;
             updatecrouch(&d, d.combat.downed);
             const bool decision = now >= b.think;
-            if(d.combat.downed) { d.move = d.strafe = 0; d.jumpnext = false; }
+            if(d.combat.downed)
+            {
+                if(b.patient >= 0 || b.guard >= 0) rescuejob(c,b,-1,-1);
+                d.move = d.strafe = 0;
+                d.jumpnext = false;
+            }
             else if(decision) think(c, d, b, now);
             moveplayer(&d, 4, true);
             c.state.o = d.o;
@@ -812,9 +833,21 @@ namespace solo
                 if(sololoot::enabled() && c.life.intent < 0)
                 {
                     sololoot::kit &k = sololoot::kits[i];
-                    if(k.type(0) < 0 || k.type(1) < 0 || (k.active != sololoot::KNIFE_SLOT &&
-                       c.state.mag[c.state.gunselect]+c.state.ammo[c.state.gunselect] < 4))
-                        sololoot::interact(c);
+                    if(k.type(0) < 0 || k.type(1) < 0) sololoot::interact(c);
+                    else if(k.active < sololoot::KNIFE_SLOT && k.doing == sololoot::READY)
+                    {
+                        // At a matching cache, draw a spent secondary so normal
+                        // ammo collection can refill it without losing the pistol.
+                        int spare = 1-k.active;
+                        bool low = c.state.mag[c.state.gunselect]+c.state.ammo[c.state.gunselect] < 4;
+                        sololoot::firearm item;
+                        if((low || k.slots[spare].mag+k.slots[spare].reserve == 0) &&
+                           sololoot::nearby(c,item) != -1)
+                        {
+                            if(item.type == k.type(spare)) sololoot::draw(i,spare);
+                            else if(low) sololoot::interact(c);
+                        }
+                    }
                 }
                 loopvj(sg->sents)
                 {
