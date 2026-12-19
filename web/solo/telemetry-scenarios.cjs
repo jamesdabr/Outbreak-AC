@@ -227,4 +227,13 @@ assert.match(result2.text,/Gather · Build 1/);
   assert.match(after.text,/CPU 04 died by squad wipe/);
   assert.equal(game.scores().rows.find(r=>!r.id).points.PvP,0);
 }
+{
+  const game=create();
+  game.event(8500,'cpuArmed',4,-1,8400,1);
+  game.event(38000,'redeploy',4,4,2,0);
+  assert.match(game.summary().cpu,/start pistol in 8.4s .*return 1 none recorded/);
+  game.event(44200,'cpuArmed',4,-1,6200,6);
+  game.event(80000,'redeploy',4,4,1,0);
+  assert.match(game.summary().cpu,/start pistol in 8.4s .*return 1 rifle in 6.2s .*return 2 none recorded/);
+}
 console.log('Solo telemetry and scoring scenarios passed.');

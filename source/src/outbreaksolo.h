@@ -1,4 +1,5 @@
 #include "solocombat.h"
+#include "solosupply.h"
 // Included only by the browser solo build's embedded mode 22 server.
 // Slot zero is the local browser. CPU slots share its map and physics, but have
 // their own server weapons, team membership, life timers and extraction state.
@@ -51,6 +52,9 @@ namespace solo
     {
         int think, shot, goal, next, retarget, check, sequence, loot = -1;
         solo_combat::attacker incoming;
+        solo_supply::search search;
+        int spawned = 0;
+        bool armed = false;
         int hearduntil = 0, sidestepUntil = 0;
         int noise[6] = {}, cursor = 0, cover = -1, coverUntil = 0, retreatUntil = 0;
         int hold = 0, sample = 0, flankUntil = 0;
@@ -165,24 +169,49 @@ void sololoot::blast(const vec &origin)
 namespace solo
 {
 
+    static bool hasrounds(client &c)
+    {
+        const auto &k = sololoot::kits[c.clientnum];
+        loopi(2)
+        {
+            const auto w = i == k.active ? sololoot::current(c) : k.slots[i];
+            if(w.type >= 0 && w.mag+w.reserve > 0) return true;
+        }
+        return false;
+    }
+
     static int choosegun(client &c)
     {
         sololoot::kit &k = sololoot::kits[c.clientnum];
-        int best = sololoot::KNIFE_SLOT;
+        int best = sololoot::KNIFE_SLOT, score = -1;
         loopi(2)
         {
             sololoot::firearm w = i == k.active ? sololoot::current(c) : k.slots[i];
             if(w.type < 0 || !(w.mag + w.reserve)) continue;
-            if(best == sololoot::KNIFE_SLOT || w.type > k.type(best)) best = i;
+            // A loaded sidearm beats waiting on a dry primary during contact.
+            int priority = w.type + (w.mag > 0 ? NUMGUNS : 0);
+            if(priority > score) { best = i; score = priority; }
         }
         if(k.doing == sololoot::READY)
         {
+            // After drawing an empty slot for a replacement, complete the
+            // normal timed swap before switching back to the loaded sidearm.
+            if(k.active < sololoot::KNIFE_SLOT && k.type(1-k.active) >= 0 &&
+               !c.state.mag[k.type(k.active)] && !c.state.ammo[k.type(k.active)])
+            {
+                sololoot::firearm item;
+                if(sololoot::nearby(c,item) >= 0 && item.type != k.type(1-k.active))
+                {
+                    sololoot::interact(c);
+                    return k.type(k.active);
+                }
+            }
             // Two exhausted firearms leave no free slot. Select a spent
             // weapon at a cache so the normal ammo or swap action can run.
             if(best == sololoot::KNIFE_SLOT && k.type(0) >= 0 && k.type(1) >= 0)
             {
                 sololoot::firearm item;
-                if(sololoot::nearby(c,item) != -1) best = k.type(1) == item.type ? 1 : 0;
+                if(sololoot::nearby(c,item) != -1 && item.mag+item.reserve > 0) best = k.type(1) == item.type ? 1 : 0;
             }
             if(best != k.active) sololoot::draw(c.clientnum, best);
             else if(best != sololoot::KNIFE_SLOT && !c.state.mag[k.type(best)]) sololoot::reload(c.clientnum);
@@ -253,31 +282,50 @@ namespace solo
         b.shot = now + (gun == GUN_KNIFE ? 750 : gun == GUN_SNIPER ? attackdelay(gun) : 320 + rnd(360));
     }
 
-    static int supply(client &c, int gun, int now, float radius)
+    static int supply(client &c, int gun, int now, float radius, bool dry, client *leader, float leash)
     {
         int best = -1;
-        float score = 170;
+        float score = 1e6f;
+        auto &search = minds[c.clientnum].search;
+        if(sg->sents.inrange(search.target) && ents.inrange(search.target))
+        {
+            const auto &item = sg->sents[search.target];
+            search.observe(search.target,c.state.o.dist(vec(item.x,item.y,ents[search.target].z)),now);
+        }
         loopv(sg->sents)
         {
             const server_entity &item = sg->sents[i];
-            if(!item.spawned || !c.state.canpickup(item.type)) continue;
-            float distance = c.state.o.dist(vec(item.x,item.y,0));
-            if(distance > radius) continue;
+            if(!item.spawned || !ents.inrange(i) || search.blocked(i,now)) continue;
+            const int weapon = sololoot::gun(item.type);
+            if(weapon < 0 && !c.state.canpickup(item.type)) continue;
+            const vec foot(item.x,item.y,ents[i].z);
+            float distance = c.state.o.dist(foot);
+            if(distance > radius || (leader && foot.dist(leader->state.o) > leash)) continue;
+            if(dry && weapon < 0 && !(item.type == I_HEALTH && c.state.health < 40 && distance <= 12)) continue;
             if(item.type == I_HEALTH && c.state.health < 80) distance *= c.state.health < 40 ? .2f : .65f;
-            else if(sololoot::gun(item.type) >= 0)
+            else if(weapon >= 0)
             {
-                if(gun == GUN_KNIFE) distance *= .3f;
-                else if(gun == GUN_PISTOL && sololoot::gun(item.type) != GUN_PISTOL) distance *= .6f;
+                if(sololoot::matching(c,weapon) && sololoot::collected[c.clientnum].find(i) >= 0) continue;
+                if(dry) distance *= .3f;
+                else if(gun == GUN_KNIFE) continue; // a loaded firearm is being drawn
+                else if(gun == GUN_PISTOL && weapon != GUN_PISTOL && sololoot::freehand(sololoot::kits[c.clientnum],weapon)>=0) distance *= .6f;
                 else if(c.state.mag[gun]+c.state.ammo[gun] >= (gun == GUN_SNIPER ? 4 : 12)) continue;
             }
             else if((item.type != I_ARMOUR && item.type != I_HELMET) || c.state.armour > 0) continue;
             // Spread squadmates over different caches. Leave the local player's
             // nearest approach clear during the opening scramble.
             if(now < 12000 && rescueteam(*clients[0],c) &&
-               clients[0]->state.o.dist(vec(item.x,item.y,0)) < 26) continue;
+               clients[0]->state.o.dist(foot) < 26) continue;
             for(int j = 1; j < SLOTS && j < clients.length(); ++j)
                 if(j != c.clientnum && minds[j].loot == i && rescueteam(*clients[j],c) && available(clients[j])) distance += 120;
+            if(i == search.target) distance *= .75f;
             if(distance < score) { best = i; score = distance; }
+        }
+        if(best < 0) search.target = -1;
+        else if(best != search.target)
+        {
+            const auto &item = sg->sents[best];
+            search.observe(best,c.state.o.dist(vec(item.x,item.y,ents[best].z)),now);
         }
         return best;
     }
@@ -481,7 +529,7 @@ namespace solo
                 local.distance < 8 ? "escape close" : loud ? "break noise" : "withdraw") :
                 frienddown ? "approach rescue" : b.guard >= 0 ? "cover rescue" :
                 aiming ? "cover" : local.count ? "avoid" : b.waiting ? "wait for squad" : b.regroup ? "regroup" :
-                b.loot >= 0 ? "supply" : defending ? "defend" : exit ? "approach exit" : "route";
+                b.loot >= 0 ? (!hasrounds(c) ? "find firearm" : "supply") : defending ? "defend" : exit ? "approach exit" : "route";
             decide(c,b,now,action,local,ammo);
             if(control[c.clientnum].acid>=0 || (!board && (aiming || retreat || ((local.count || now < b.flankUntil) && d.move))))
             {
@@ -885,7 +933,7 @@ namespace solo
             playerent &d = *getclient(i);
             if(b.sequence != d.lifesequence)
             {
-                b = brain(); b.sequence = d.lifesequence;
+                b = brain(); b.sequence = d.lifesequence; b.spawned = now;
                 b.shot = now + 2500; b.think = now + rnd(500);
             }
             d.lastupdate = totalmillis;
@@ -908,18 +956,25 @@ namespace solo
                 if(sololoot::enabled() && c.life.intent < 0)
                 {
                     sololoot::kit &k = sololoot::kits[i];
+                    if(!b.armed && k.active < sololoot::KNIFE_SLOT && k.doing == sololoot::READY && c.state.mag[k.type(k.active)] > 0)
+                    {
+                        b.armed = true;
+                        solo_event("cpuArmed",i,-1,now-b.spawned,k.type(k.active));
+                    }
                     if(k.type(0) < 0 || k.type(1) < 0) sololoot::interact(c);
                     else if(k.active < sololoot::KNIFE_SLOT && k.doing == sololoot::READY)
                     {
                         // At a matching cache, draw a spent secondary so normal
                         // ammo collection can refill it without losing the pistol.
                         int spare = 1-k.active;
-                        bool low = c.state.mag[c.state.gunselect]+c.state.ammo[c.state.gunselect] < 4;
+                        bool low = c.state.mag[c.state.gunselect]+c.state.ammo[c.state.gunselect] < (c.state.gunselect == GUN_SNIPER ? 4 : 12);
                         sololoot::firearm item;
                         if((low || k.slots[spare].mag+k.slots[spare].reserve == 0) &&
-                           sololoot::nearby(c,item) != -1)
+                           sololoot::nearby(c,item) != -1 && item.mag+item.reserve > 0)
                         {
                             if(item.type == k.type(spare)) sololoot::draw(i,spare);
+                            else if(low && k.slots[spare].mag+k.slots[spare].reserve == 0 && hasrounds(c))
+                                sololoot::draw(i,spare);
                             else if(low) sololoot::interact(c);
                         }
                     }

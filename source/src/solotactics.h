@@ -110,25 +110,20 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
         vec goal(nodes[b.goal]); goal.z -= 2;
         return goal;
     }
-    bool unarmed = gun == GUN_KNIFE;
+    const bool unarmed = !hasrounds(c);
     bool cautious = plan.style == CAUTIOUS;
     // Fresh redeployments need a weapon before crossing the map. During
     // defense only divert to nearby supplies while still outside the zone.
-    float radius = exit ? 20 : b.regroup ? 12 : unarmed ? 160 : candidate >= 0 ? 36 : cautious ? 160 : 100;
-    if(fleeing) radius = min(radius,unarmed ? 40.f : 12.f);
+    float radius = solo_supply::radius(unarmed,b.regroup,fleeing,exit,candidate >= 0,cautious);
     if(!board && (!exit || !inperimeter(c)))
-        b.loot = supply(c,gun,now,radius);
+        b.loot = supply(c,gun,now,radius,unarmed,unarmed || exit ? NULL : leader,leash);
     if(b.loot >= 0)
     {
         const server_entity &item = sg->sents[b.loot];
-        vec goal(item.x,item.y,0);
-        if(!leader || exit || goal.dist(leader->state.o) <= (unarmed ? 62 : leash))
-        {
-            b.retarget = 0;
-            b.goal = nearest(goal);
-            return goal;
-        }
-        b.loot = -1;
+        vec goal(item.x,item.y,ents[b.loot].z);
+        b.retarget = 0;
+        b.goal = nearest(goal);
+        return goal;
     }
     if(!exit && !leader && !fleeing && waitforgroup(c,b,now))
     {

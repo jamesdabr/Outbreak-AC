@@ -108,7 +108,7 @@ const BlackwoodTelemetry = (() => {
     const attitudes=['pass','retaliate','supplies','encounter','seats','threat','avoid'];
     const withdrawals=new Set(['flank','escape crowd','escape close','break noise','withdraw']);
     function bot(id) {
-      if(!bots.has(id)) bots.set(id,{shots:0,aims:new Map(),elapsed:new Map(),last:null,downs:[],changes:[],
+      if(!bots.has(id)) bots.set(id,{shots:0,firstGun:[null],aims:new Map(),elapsed:new Map(),last:null,downs:[],changes:[],
         formation:{samples:0,far:0,max:0,roles:new Set()}, rescue:[0,0,0],
         rescues:0,retreats:0,clear:0,caught:0,retreating:false,quietSince:null});
       return bots.get(id);
@@ -154,6 +154,7 @@ const BlackwoodTelemetry = (() => {
         if(b.last) times.set(b.last.action,(times.get(b.last.action)||0)+Math.max(0,latest-b.last.at));
         const f=b.formation;
         lines.push('',name(id)+' · '+count(b.shots,'shot')+' · '+count(b.rescues,'revive attempt'),
+          'First loaded gun · '+b.firstGun.map((gun,i)=>(i?'return '+i:'start')+' '+(gun || 'none recorded')).join(' | '),
           ...[...b.aims].map(([target,a])=>'Aimed at '+name(target)+' · '+count(a.attempts,'attempt')+
             ' · '+a.returns+' returning fire · mean range '+Math.round(a.range/a.attempts)),
           ...(f.roles.size ? ['Roles '+[...f.roles].join(', ')+' · last leader '+name(f.leader)+
@@ -216,6 +217,13 @@ const BlackwoodTelemetry = (() => {
       if(kind==='stance') {
         if(stances.length===24) stances.shift();
         stances.push(clock(time)+' '+teams[actor]+' sees '+teams[target]+' · '+attitudes[value]+' at '+detail+' units');
+        return;
+      }
+      if(kind==='cpuArmed') {
+        const guns=bot(actor).firstGun;
+        const entry=weapons[detail]+' in '+seconds(value);
+        guns[guns.length-1]=entry;
+        record(player(actor),time,'First loaded gun · '+entry);
         return;
       }
       if(kind==='cpuAim') {
@@ -361,7 +369,12 @@ const BlackwoodTelemetry = (() => {
         record(p,time,'Revived by '+name(actor)+' at '+value+' HP');
         record(player(actor),time,'Revived '+name(target));
       } else if(kind==='queued') record(p,time,'Return due '+clock(time+value));
-      else if(kind==='redeploy') { accountLife(p,time,'active'); totals.returns++; record(p,time,'Returned with '+count(value,'life','lives')); }
+      else if(kind==='redeploy') {
+        if(target>0) bot(target).firstGun.push(null);
+        accountLife(p,time,'active');
+        totals.returns++;
+        record(p,time,'Returned with '+count(value,'life','lives'));
+      }
       else if(kind==='out') record(p,time,'Eliminated');
       else if(kind==='presence') {
         if(value && p.entered===null) { p.entered=time; p.visits++; }
