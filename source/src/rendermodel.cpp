@@ -1033,13 +1033,15 @@ void renderclient(playerent *d, const char *mdlname, const char *vwepname, int t
         const sololoot::kit &k = sololoot::kits[d->clientnum];
         int slot = k.shown(sololoot::now());
         bool handsfree = (anim & ANIM_INDEX) == ANIM_TRIGGER || (anim & ANIM_INDEX) == ANIM_GUN_IDLE || d->combat.downed;
-        vwepname = handsfree ? NULL : slot == sololoot::GRENADE_SLOT ? "weapons/grenade/world" : k.type(slot) == GUN_ASSAULT ? "weapons/assault/world" :
+        vwepname = handsfree ? NULL : slot == sololoot::GRENADE_SLOT ? "weapons/grenade/world" : k.type(slot) == GUN_SNIPER ? "weapons/sniper/world" :
+                   k.type(slot) == GUN_ASSAULT ? "weapons/assault/world" :
                    k.type(slot) == GUN_PISTOL ? "weapons/pistol/world" : "weapons/knife/world";
         if(vwepname) a[numattach++] = modelattach("tag_weapon", vwepname);
         loopi(3)
         {
             if((i == slot && !handsfree) || k.type(i) < 0) continue;
-            const char *name = i == 2 ? "outbreak/belt" : k.type(i) == GUN_ASSAULT ?
+            const char *name = i == 2 ? "outbreak/belt" : k.type(i) == GUN_SNIPER ?
+                (i ? "outbreak/sniper_right" : "outbreak/sniper_left") : k.type(i) == GUN_ASSAULT ?
                 (i ? "outbreak/rifle_right" : "outbreak/rifle_left") :
                 (i ? "outbreak/pistol_right" : "outbreak/pistol_left");
             a[numattach++] = modelattach("tag_weapon", name);

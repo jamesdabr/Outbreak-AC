@@ -74,6 +74,11 @@ void selectweapon(weapon *w)
 }
 
 #ifdef OUTBREAK_BROWSER_SOLO
+COMMANDF(soloscope, "d", (int held) {
+    if(sololoot::enabled() && player1->weaponsel->type == GUN_SNIPER)
+        static_cast<sniperrifle *>(player1->weaponsel)->setscope(held && !ispaused &&
+            !player1->combat.downed && sololoot::kits[0].doing == sololoot::READY);
+});
 COMMANDF(solotake, "d", (int held) { if(!ispaused || !held) sololoot::take(held != 0); });
 COMMANDF(solodrop, "", () { if(keypressed && !ispaused) sololoot::drop(); });
 #endif
@@ -1168,7 +1173,7 @@ float weapon::dynrecoil() { return info.recoil; }
 bool weapon::selectable()
 {
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(sololoot::enabled() && (type == GUN_ASSAULT || type == GUN_PISTOL) && !mag && !ammo) return false;
+    if(sololoot::enabled() && (type == GUN_ASSAULT || type == GUN_PISTOL || type == GUN_SNIPER) && !mag && !ammo) return false;
 #endif
     return this != owner->weaponsel && owner->state == CS_ALIVE && !owner->weaponchanging;
 }

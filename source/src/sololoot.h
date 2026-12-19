@@ -5,11 +5,12 @@
 namespace sololoot
 {
     inline bool enabled() { return ob_browser_map::checkpoint && !ob_browser_map::walkthrough; }
-    inline int gun(int item) { return item == I_AMMO ? GUN_ASSAULT : item == I_CLIPS ? GUN_PISTOL : -1; }
+    // Blackwood reserves the unused akimbo pickup ID for sniper rifles.
+    inline int gun(int item) { return item == I_AKIMBO ? GUN_SNIPER : item == I_AMMO ? GUN_ASSAULT : item == I_CLIPS ? GUN_PISTOL : -1; }
     inline bool manual(int item) { return gun(item) >= 0 || item == I_GRENADE; }
     inline const char *groundmodel(int g)
     {
-        return g == GUN_ASSAULT ? "outbreak/ground_assault" : "outbreak/ground_pistol";
+        return g == GUN_SNIPER ? "outbreak/ground_sniper" : g == GUN_ASSAULT ? "outbreak/ground_assault" : "outbreak/ground_pistol";
     }
     inline void start(playerstate &p)
     {

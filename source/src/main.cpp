@@ -186,6 +186,9 @@ void inputgrab(bool on, bool delay = false)
         browserlocked = browserlockpending = false;
     }
     grabinput = relativemouse = on && browserrunning && browserfocused && browservisible && browserlocked;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(!grabinput && player1 && player1->scoping) setscope(false);
+#endif
     SDL_ShowCursor(grabinput ? SDL_FALSE : SDL_TRUE);
 #else
 #ifdef SDL_VIDEO_DRIVER_X11
@@ -1722,9 +1725,9 @@ static void browserrendered()
                 if(!action) action = sololoot::prompt();
             }
             publishsolo(outbreakroundhud(), action, count, ours, total, player1->o.x, player1->o.y, player1->yaw, sololoot::now(),
-                        player1->health, player1->armour, guns[gun].title,
+                        player1->health, player1->armour, gun == GUN_SNIPER ? "AD-81 Sniper" : guns[gun].title,
                         gun == GUN_KNIFE || gun == GUN_GRENADE ? -1 : mag, reserve, player1->state == CS_ALIVE, slots, equipped,
-                        sololoot::kits[0].type(0) == GUN_ASSAULT, sololoot::kits[0].type(1) == GUN_ASSAULT, sololoot::kits[0].grenades, sololoot::enabled() ? sololives(0) : -1);
+                        sololoot::kits[0].type(0), sololoot::kits[0].type(1), sololoot::kits[0].grenades, sololoot::enabled() ? sololives(0) : -1);
         }
     }
 #endif

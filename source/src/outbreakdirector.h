@@ -178,7 +178,7 @@ namespace solo_director
             }
             const sololoot::kit &kit = sololoot::kits[i];
             const int gun = kit.type(kit.active);
-            const bool firearm = gun == GUN_PISTOL || gun == GUN_ASSAULT;
+            const bool firearm = gun == GUN_PISTOL || gun == GUN_ASSAULT || gun == GUN_SNIPER;
             EM_ASM({
                 if(Module.onLoadout) Module.onLoadout(Module.extractionTime ?? $0,$1,$2,$3,$4,$5,$6,$7);
             }, now, i, c.life.eliminated ? 0 : c.life.lives, life == 2 || life == 4 ? 0 : c.state.armour,

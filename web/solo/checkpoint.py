@@ -6,7 +6,8 @@ import struct
 EXITS = [(512, 456, 0), (320, 504, 0), (704, 504, 0)]
 # Public scavenging destinations, in north, south, west, east order.
 HUBS = [(512, 270, 0), (512, 818, 0), (192, 504, 0), (840, 504, 0)]
-PISTOL, RIFLE, GRENADE, HEALTH, HELMET, ARMOUR = range(3, 9)
+# Blackwood uses the otherwise unused akimbo map pickup for the sniper.
+PISTOL, RIFLE, GRENADE, HEALTH, HELMET, ARMOUR, SNIPER = range(3, 10)
 WALKS = [(512, 572, 0), (320, 556, 0), (704, 556, 0)]
 DISTRICTS = ("Cedar Heights", "North Orchard", "Blackwood Dairy", "Motor Works")
 SQUADS = [(144, 144, 148), (880, 144, 212), (144, 880, 32), (880, 880, 328)]
@@ -640,19 +641,21 @@ class Site:
             self.entity(x, y, 1, PISTOL, 0)
 
     def shared_supplies(self):
-        # Redistribute the twenty removed starter pickups. Matching weapons
+        # Redistribute starter pickups across shared sites. Matching weapons
         # replenish reserves, so split rifles between both sides of each road.
         for x, y, kind in [
+            # Keep the existing rifle stock alongside the four sniper positions.
+            (504, 282, RIFLE), (526, 804, RIFLE), (196, 510, RIFLE), (832, 514, RIFLE),
             # Campus, between the school bus and triage lane.
-            (440, 272, RIFLE), (460, 284, GRENADE), (484, 262, ARMOUR),
+            (440, 272, SNIPER), (460, 284, GRENADE), (484, 262, ARMOUR),
             (546, 268, PISTOL), (578, 276, HEALTH),
             # Market, across the stalls and the southern highway crossing.
             (472, 818, RIFLE), (486, 794, PISTOL), (536, 818, ARMOUR),
-            (558, 798, RIFLE), (598, 818, GRENADE),
+            (558, 798, SNIPER), (598, 818, GRENADE),
             # Western logging camp and eastern freight yard.
-            (192, 480, RIFLE), (168, 492, GRENADE), (216, 516, ARMOUR),
+            (192, 480, SNIPER), (168, 492, GRENADE), (216, 516, ARMOUR),
             (180, 528, PISTOL), (228, 492, HELMET),
-            (840, 480, RIFLE), (852, 492, GRENADE), (816, 516, ARMOUR),
+            (840, 480, SNIPER), (852, 492, GRENADE), (816, 516, ARMOUR),
             (852, 528, PISTOL), (804, 492, HELMET),
         ]:
             self.entity(x, y, 1, kind, 0)
@@ -881,6 +884,7 @@ class Site:
             dx, dy = (1 if x < 512 else -1), (1 if y < 512 else -1)
             for across, along in [(12, 18), (-4, 28)]:
                 self.entity(x+dx*across, y+dy*along, 1, PISTOL, 0)
+            self.entity(x+dx*5, y+dy*43, 1, GRENADE, 0)
             for sx, sy, _ in group:
                 self.entity(sx, sy, 5, 2, yaw*10, 100)
 

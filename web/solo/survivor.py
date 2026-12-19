@@ -82,7 +82,7 @@ def carry(points, pose, kind, side):
     spine = min(pose[i][0] for i in (2, 32, 33, 38))
     hip = pose[1 if side > 0 else 44]
     for x, y, z in points:
-        if kind == 'assault':
+        if kind in ('assault','sniper'):
             along = x-10
             # Lay the barrel diagonally across the back, with the two
             # possible sling positions offset from one another.
@@ -112,7 +112,7 @@ def write(folder, data, h, frames):
 
 
 def build(models):
-    for name, count in [('playermodels', 280), ('assault', 122), ('pistol', 64), ('knife', 39), ('grenade', 54)]:
+    for name, count in [('playermodels', 280), ('assault', 122), ('sniper', 131), ('pistol', 64), ('knife', 39), ('grenade', 54)]:
         body = name == 'playermodels'
         folder = models/name if body else models/'weapons'/name/'world'
         data = (folder/'tris.md2').read_bytes()

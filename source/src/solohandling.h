@@ -12,7 +12,7 @@ namespace sololoot
     static int serial;
     // A respawned map gun needs a new approach before it awards more ammo.
     static vector<int> collected[MAXCLIENTS];
-    static int capacity(int g) { return g == GUN_PISTOL ? 20 : 30; }
+    static int capacity(int g) { return g == GUN_SNIPER ? magsize(g) : g == GUN_PISTOL ? 20 : 30; }
     static firearm fresh(int g) { return firearm(g, capacity(g), 2*capacity(g)); }
     static const int MAX_DROPS = 96;
     static const float REACH = 4.0f;
@@ -46,6 +46,7 @@ namespace sololoot
         k.active = k.destination = slot;
         int g = k.type(slot);
         playerent &d = *getclient(c.clientnum);
+        if(d.weaponsel && d.weaponsel->type == GUN_SNIPER) d.weaponsel->ondeselecting();
         c.state.gunselect = g;
         d.selectweapon(g);
         d.nextweaponsel = d.weaponsel;
@@ -109,7 +110,7 @@ namespace sololoot
         if(k.doing != READY || k.active >= KNIFE_SLOT) return false;
         firearm w = current(*clients[cn]);
         if(w.mag >= capacity(w.type) || w.reserve <= 0) return false;
-        k.begin(RELOAD, now(), w.type == GUN_PISTOL ? 1800 : 2500);
+        k.begin(RELOAD, now(), w.type == GUN_SNIPER ? reloadtime(w.type) : w.type == GUN_PISTOL ? 1800 : 2500);
         return true;
     }
 
@@ -240,7 +241,7 @@ namespace sololoot
         if(slot == k.active)
         {
             equip(c, slot);
-            k.begin(DRAW, now(), item.type == GUN_ASSAULT ? 800 : 500);
+            k.begin(DRAW, now(), item.type == GUN_PISTOL ? 500 : 800);
         }
     }
 
@@ -276,6 +277,8 @@ namespace sololoot
     {
         int cn = c.clientnum;
         kit &k = kits[cn];
+        if(!cn && player1->scoping && (k.doing != READY || !available(cn)))
+            player1->weaponsel->ondeselecting();
         if(!cn && k.fuseEnd && (!available(cn) || lastmillis >= k.fuseEnd)) grenadeinput(false);
         if(available(cn) && outbreakfreshposition(&c)) scavenge(c);
         if(k.doing == READY) return;
@@ -300,6 +303,29 @@ namespace sololoot
         }
     }
 
+    // Small pickups are easy to miss in third person. Show only the nearest
+    // visible special pickup, and let direct interaction cues take priority.
+    static const char *pickupHint(client &c)
+    {
+        float range = 22;
+        int nearest = -1;
+        loopv(sg->sents)
+        {
+            const server_entity &e = sg->sents[i];
+            if(!e.spawned || !ents.inrange(i)) continue;
+            if(e.type == I_GRENADE ? kits[0].grenades >= MAX_GRENADES : gun(e.type) != GUN_SNIPER) continue;
+            if(reachable(c,vec(e.x,e.y,ents[i].z),range)) nearest = i;
+        }
+        if(nearest < 0) return NULL;
+        const server_entity &e = sg->sents[nearest];
+        const char *directions[] = {"ahead","ahead right","right","behind right","behind","behind left","left","ahead left"};
+        float bearing = atan2f(e.y-c.state.o.y,e.x-c.state.o.x)/RAD+90-player1->yaw;
+        static string cue;
+        formatstring(cue)("%s · %s · %d units", e.type == I_GRENADE ? "Grenade" : "Sniper",
+                         directions[int(floorf((bearing+22.5f)/45))&7],int(ceilf(range)));
+        return cue;
+    }
+
     const char *prompt()
     {
         if(!available(0)) return NULL;
@@ -317,9 +343,14 @@ namespace sololoot
             return text;
         }
         firearm item;
-        if(nearby(*clients[0], item) == -1) return k.active == GRENADE_SLOT ? "Hold Mouse 1 to prime | Release to throw" : NULL;
+        if(nearby(*clients[0], item) == -1)
+        {
+            if(k.active == GRENADE_SLOT) return "Hold Mouse 1 to prime | Release to throw";
+            if(player1->scoping) return NULL;
+            return pickupHint(*clients[0]);
+        }
         if(item.type == GUN_GRENADE) return "[E] Pick up grenade";
-        const char *name = guns[item.type].title;
+        const char *name = item.type == GUN_SNIPER ? "AD-81 sniper" : guns[item.type].title;
         if(freehand(k, item.type) >= 0) formatstring(text)("[E] Pick up %s | %d / %d", name, item.mag, item.reserve);
         else if(k.active >= KNIFE_SLOT) return "Select a firearm to swap";
         else formatstring(text)("[Hold E] Swap %s for %s | %d / %d", guns[k.type(k.active)].title, name, item.mag, item.reserve);

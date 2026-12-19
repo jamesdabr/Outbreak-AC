@@ -185,6 +185,7 @@ namespace solo
     static int firearm(const clientstate &s)
     {
         if(s.mag[GUN_ASSAULT] || s.ammo[GUN_ASSAULT]) return GUN_ASSAULT;
+        if(s.mag[GUN_SNIPER] || s.ammo[GUN_SNIPER]) return GUN_SNIPER;
         if(s.mag[GUN_PISTOL] || s.ammo[GUN_PISTOL]) return GUN_PISTOL;
         return GUN_KNIFE;
     }
@@ -219,7 +220,7 @@ namespace solo
             vec dir = vec(end).sub(d.o).div(max(distance, .01f));
             loopi(3) h.dir[i] = dir[i];
         }
-        b.shot = now + (gun == GUN_KNIFE ? 750 : 320 + rnd(360));
+        b.shot = now + (gun == GUN_KNIFE ? 750 : gun == GUN_SNIPER ? attackdelay(gun) : 320 + rnd(360));
     }
 
     static int supply(client &c, int gun, int now, float radius)
@@ -236,8 +237,8 @@ namespace solo
             else if(sololoot::gun(item.type) >= 0)
             {
                 if(gun == GUN_KNIFE) distance *= .3f;
-                else if(gun == GUN_PISTOL && sololoot::gun(item.type) == GUN_ASSAULT) distance *= .6f;
-                else if(c.state.mag[gun]+c.state.ammo[gun] >= 12) continue;
+                else if(gun == GUN_PISTOL && sololoot::gun(item.type) != GUN_PISTOL) distance *= .6f;
+                else if(c.state.mag[gun]+c.state.ammo[gun] >= (gun == GUN_SNIPER ? 4 : 12)) continue;
             }
             else if((item.type != I_ARMOUR && item.type != I_HELMET) || c.state.armour > 0) continue;
             // Spread squadmates over different caches. Leave the local player's

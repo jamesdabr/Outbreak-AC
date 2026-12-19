@@ -91,6 +91,7 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #slots{display:flex;justify-content:flex-end;align-items:center;gap:.8em;margin-top:.3em;
   font-size:clamp(11px,1.08cqw,20px);text-transform:uppercase}
 #slots span{border-bottom:2px solid transparent;padding-bottom:.12em}
+#slots span.empty{opacity:.55}
 #slots span.active{color:var(--signal);border-color:currentColor}
 #slots kbd{font:inherit;color:inherit;border:1px solid currentColor;border-radius:0;padding:0 .28em;
   background:#10151380;box-shadow:0 1px 3px #0008}
@@ -179,7 +180,7 @@ dialog button+button{margin-left:2em}
 <div class="row"><span id="exitRule">Exit confirmed</span><b>05:00 left</b></div>
 </aside>
 </main>
-<footer><span><kbd>WASD</kbd>Move</span><span><kbd>Mouse 1</kbd>Fire</span><span><kbd>E</kbd>Take / hold to swap</span><span><kbd>G</kbd>Drop</span><span><kbd>1 / 2</kbd>Firearms</span><span><kbd>3</kbd>Knife</span><span><kbd>4</kbd>Grenade</span><span><kbd>Wheel</kbd>Switch</span><span><kbd>R</kbd>Reload</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>M</kbd>Map</span><span><kbd>Tab</kbd>Alive</span><span><kbd>Esc</kbd>Release mouse</span></footer>
+<footer><span><kbd>WASD</kbd>Move</span><span><kbd>Mouse 1</kbd>Fire / throw</span><span><kbd>Mouse 2</kbd>Scope</span><span><kbd>E</kbd>Take / hold to swap</span><span><kbd>G</kbd>Drop</span><span><kbd>1 / 2</kbd>Firearms</span><span><kbd>3</kbd>Knife</span><span><kbd>4</kbd>Grenade</span><span><kbd>Wheel</kbd>Switch</span><span><kbd>R</kbd>Reload</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>M</kbd>Map</span><span><kbd>Tab</kbd>Alive</span><span><kbd>Esc</kbd>Release mouse</span></footer>
 </section>
 <dialog id="options">
 <form method="dialog"><div class="tag">Solo play</div><h2>Settings</h2>
@@ -518,8 +519,10 @@ var Module = {
     strip.hidden = !slots;
     byId('wheelHint').hidden = !(slots & (slots - 1));
     strip.querySelectorAll('span').forEach((el, i) => {
-      if(i < 2) el.lastChild.nodeValue = (i ? second : first) ? 'Rifle' : 'Pistol';
-      el.hidden = !(slots & (1 << i));
+      if(i < 2) el.lastChild.nodeValue = ({1:'Pistol',5:'Sniper',6:'Rifle'})[i ? second : first] || '';
+      const emptyFrag = i===3 && lives>=0 && !(slots & 8);
+      el.hidden = !emptyFrag && !(slots & (1 << i));
+      el.classList.toggle('empty',emptyFrag);
       el.classList.toggle('active', equipped === (1 << i));
     });
     byId('aim').hidden = byId('loadout').hidden = byId('vitals').hidden = !alive;
