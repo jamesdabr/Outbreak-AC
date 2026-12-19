@@ -125,7 +125,7 @@ Hold **Tab** to check each squad’s reputation. Squads start each round **Unkno
 
 At one point a squad becomes **Suspicious**, at two **Hostile**, and at four **Ruthless** if it has targeted multiple squads or finished a rival. CPUs weigh that reputation when deciding whether to engage or move away. Command can warn you once per hostile rival squad, with at least 30 seconds between warnings and none in the final minute.
 
-The three-line feed shows PvP downs, survivor deaths, Apex kills and reputation changes. Ordinary infected kills stay out of the feed. Director logs include reputation changes and CPU responses.
+The feed below your squad shows the five newest survivor downs and deaths, special infected kills, squad eliminations, reputation changes and revives on your team. Each line lasts eight seconds and fades over the last two. Weapon icons identify reported player attacks. Walker kills stay out of the feed. Director logs include reputation changes and CPU responses.
 
 Rival squads can pass each other. Aggressive and opportunistic squads can initiate fights over shared supplies during Gather and at close encounters during Make the run. Damaging another squad gives it a minute to retaliate. Once the exit is confirmed, even cautious squads may fight nearby when seats are scarce. You can choose when to engage throughout.
 

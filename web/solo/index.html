@@ -59,7 +59,8 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #hud{inset:0;color:#eeeedd;font:400 clamp(11px,1.38cqw,26px)/1.4 "Courier New",monospace;
   letter-spacing:.035em;text-shadow:0 1px 2px #090d08,0 0 3px #090d08;--signal:#d9e9ae}
 #hud>div{position:absolute}
-#squad{top:3%;left:2.4%;color:var(--signal);font-size:clamp(12px,1.04cqw,19px);line-height:1.35}
+#squadColumn{top:3%;left:2.4%}
+#squad{color:var(--signal);font-size:clamp(12px,1.04cqw,19px);line-height:1.35}
 #squad>div{display:flex;align-items:center;gap:.5em;white-space:nowrap}
 #squad>div+div{margin-top:.2em}
 #squad span{max-width:12ch;overflow:hidden;text-overflow:ellipsis}
@@ -118,9 +119,15 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
   linear-gradient(currentColor 0 0) top center/2px 28%,linear-gradient(currentColor 0 0) bottom center/2px 28%;
   background-repeat:no-repeat;filter:drop-shadow(0 0 1px #000)}
 #hitMarker.head{color:#ff8059;width:1.8em;height:1.8em}
-#combatFeed{right:2.4%;top:41%;text-align:right;font-size:clamp(11px,1cqw,17px);text-transform:uppercase}
-#combatFeed>div{margin-bottom:.3em;padding:.15em .42em;background:linear-gradient(90deg,transparent,#0b1011b8);animation:feedFade 4.8s forwards}
-@keyframes feedFade{0%,78%{opacity:1}100%{opacity:0}}
+#combatFeed{margin-top:1em;font-size:clamp(11px,1.1cqw,18px);text-transform:uppercase;white-space:nowrap;
+  text-shadow:0 1px 2px #000,0 0 4px #000}
+#combatFeed>div{margin-bottom:.35em;animation:feedFade 8s linear forwards}
+#combatFeed svg{width:2em;height:1em;vertical-align:middle;fill:currentColor;filter:drop-shadow(0 1px 1px #000)}
+#combatFeed [data-team="0"]{color:#ff9287}
+#combatFeed [data-team="1"]{color:#90caff}
+#combatFeed [data-team="2"]{color:#a7ed96}
+#combatFeed [data-team="3"]{color:#ffda78}
+@keyframes feedFade{0%,75%{opacity:1}100%{opacity:0}}
 #standings{font-size:.85em;line-height:1.65;padding-top:.6em;margin-top:.7em;border-top:1px solid #eeeedd47}
 #hud [data-level="1"]{color:#e9d78c}
 #hud [data-level="2"]{color:#ffac6b}
@@ -246,10 +253,10 @@ dialog button+button{margin-left:2em}
 <div id="stage">
 <canvas id="canvas" width="960" height="540" tabindex="0" aria-label="Outbreak solo match"></canvas>
 <div id="hud" hidden>
-  <div id="squadPins" aria-hidden="true"></div><div id="squad"></div>
+  <div id="squadPins" aria-hidden="true"></div><div id="squadColumn"><div id="squad"></div><div id="combatFeed"></div></div>
   <div id="field" hidden><div id="radar"><img id="terrain" src="blackwood.svg" alt=""><i id="heading"></i></div><span id="zone"></span></div>
   <div id="radioCaption" role="status" hidden></div><div id="clock"></div><div id="fpsMeter" hidden></div><div id="boarding" hidden></div><div id="action"></div>
-  <div id="combatFeed"></div><div id="hitMarker" hidden></div><div id="aim"></div><div id="exitMarker" hidden></div>
+  <div id="hitMarker" hidden></div><div id="aim"></div><div id="exitMarker" hidden></div>
   <div id="vitals">
     <small id="lives" hidden></small>
     <div><svg viewBox="0 0 20 20" aria-label="Health"><path d="M7 2h6v5h5v6h-5v5H7v-5H2V7h5z"/></svg><span id="hp"></span><i></i></div>
