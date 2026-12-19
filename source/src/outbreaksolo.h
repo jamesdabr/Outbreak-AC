@@ -871,7 +871,7 @@ void renderinfected()
     loopi(POOL)
     {
         infected &w = zombie(i);
-        if(!w.hp && !w.falling()) continue;
+        if(!w.hp && (!w.falling() || w.nocorpse)) continue;
         vec foot(w.o); foot.z -= w.eyeheight;
         const char *name = w.kind ? models[w.kind] : outbreak_layout::walker_models[w.variant];
         const bool oneshot = w.strike || !w.hp;
@@ -883,7 +883,14 @@ void renderinfected()
         const int base = solo_render::poseBase(lastmillis, w.since, level, i);
         solo_render::View &view = solo_render::view;
         const int before = view.models;
-        rendermodel(path, anim, 0,0,foot,0,w.yaw,0,0,base,&w);
+        w.wounds = !level && (w.stains.pending || w.stains.tint.length()) ? &w.stains : NULL;
+        float recoil = 0;
+        if(w.hp && lastmillis < w.flinchUntil)
+        {
+            float t = (w.flinchUntil-lastmillis)/180.f;
+            recoil = sinf(t*PI)*(w.kind == WALKER ? 6.f : 3.f);
+        }
+        rendermodel(path, anim, 0,0,foot,recoil*w.flinchSide,w.yaw,-recoil,0,base,&w);
         if(view.active && view.models > before) view.infected[level]++;
     }
 }

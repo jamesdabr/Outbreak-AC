@@ -138,11 +138,37 @@ const Field = (() => {
     graphics.reset();
     if(document.hidden && match?.outcome==='Interrupted') save();
   });
+  function showScore(final) {
+    const {rows,mvp,squads}=telemetry.scores();
+    const you=rows.find(r=>r.id===0);
+    if(!you) return;
+    const count=(n,label)=>n+' '+label+(n===1?'':'s');
+    el('personalScore').textContent=you.total+' pts · '+count(you.kills,'kill')+' · '+count(you.revives,'revive');
+    if(!final) return;
+    const report=el('afterAction');
+    report.replaceChildren();
+    function line(parent,tag,text) {
+      const child=document.createElement(tag);
+      child.textContent=text;
+      parent.append(child);
+      return child;
+    }
+    line(report,'strong',you.total+' POINTS');
+    line(report,'div',you.kills+' infected killed · '+count(you.headshots,'fatal headshot')+' · '+count(you.revives,'revive'));
+    const table=line(report,'dl','');
+    for(const [category,value] of Object.entries(you.points)) {
+      line(table,'dt',category);
+      line(table,'dd',value);
+    }
+    line(report,'div','MVP · '+(mvp||'No survivors extracted'));
+    if(squads.length) line(report,'div','Squads · '+squads.map(s=>s.name+' '+s.total).join(' / '));
+  }
   function report({state,world,decisions,accepted,caps}) {
     if(!match) match={start:Date.now(),seed:state.seed,rolls:state.rolls,caps,outcome:'Interrupted',log:[],omitted:0};
     if(match.outcome!=='Interrupted') return;
     telemetry.report({state,world,decisions,accepted,caps});
     match.time=state.timeMs;
+    showScore(state.phase==='Results');
     const winners=state.players.filter(p=>p.life==='extracted');
     const escaped=winners.some(p=>p.id===0);
     const offer=state.extraction;

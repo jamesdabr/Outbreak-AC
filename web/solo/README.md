@@ -13,6 +13,21 @@ Move with **WASD**, aim with the mouse, fire with left click, reload with **R**,
 
 Each phase lasts five minutes. During Gather, scavenge and keep a squadmate standing. During Make the run, hold **M** to scout the remaining options. In the final five minutes, reach the confirmed exit and defend it to open boarding.
 
+## Blackwood hit feedback and points
+
+Hits make infected recoil briefly and spray blood. Nearby firearm hits leave a mark that follows the animated mesh. Scoped shots can leave marks at range. A fatal firearm shot through the head triggers a burst of fragments. Other kills use the collapse animation. The hit reaction has no stun or damage bonus. Distant CPU fights skip these effects beyond 60 units.
+
+Hold **Tab** for your points, infected kills and revives alongside the alive counts. The results screen breaks down your score. **Settings → Director logs → Round review** includes the individual scores. Extraction still decides victory. Everyone keeps earned points. The highest-scoring escapees share MVP. Squads with an escape rank by all their members’ combined points.
+
+| Category | First playtest rules |
+| --- | --- |
+| Survival | 10 per full active minute. Be active at the end of Gather for 50 and Make the Run for 100. Earn another 150 for reaching the latter milestone without dying. Escape without being downed for 100 and with three lives for another 100. |
+| Infected | Walker 5, Stalker 25, Screamer 35, Brute 50, Apex 200. Each other player who damaged a slain predator gets 15 once. Fatal headshots are counted separately with no extra points. |
+| Teamwork | 100 per teammate revived, limited to once per rescuer and recipient per minute. Each teammate who escapes earns you 100. A full squad escape earns each member another 300. |
+| PvP | 75 for downing an opponent and 50 for an opponent's death credited to you. Friendly fire and self-damage earn nothing. |
+| Objective | 100 for entering the confirmed defense area once. Earn 5 per full second defending before boarding opens, up to 60 seconds across all visits. |
+| Extraction | 1,000 for escaping. |
+
 ## Blackwood graphics and diagnostics
 
 Open **Settings → Show Blackwood FPS and frame time** for a live meter. It refreshes about twice per second and shows average FPS, mean frame time and the slowest frame in that window. The target is 60 FPS, or about 16.7 ms per frame. **High resolution** renders Blackwood at 1280 × 720. Turning it off selects 960 × 540. The canvas scales to fit the browser in both modes.

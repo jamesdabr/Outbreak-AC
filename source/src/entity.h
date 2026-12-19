@@ -157,11 +157,17 @@ public:
     virtual void onmoved(const vec &dist) {}
 };
 
+#ifdef OUTBREAK_BROWSER_SOLO
+namespace solo_render { struct Wounds; }
+#endif
 class dynent : public physent                 // animated ent
 {
 public:
     bool k_left, k_right, k_up, k_down;         // see input code
 
+#ifdef OUTBREAK_BROWSER_SOLO
+    solo_render::Wounds *wounds = NULL;
+#endif
     animstate prev[2], current[2];              // md2's need only [0], md3's need both for the lower&upper model
     int lastanimswitchtime[2];
     void *lastmodel[2];

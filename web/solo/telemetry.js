@@ -14,6 +14,7 @@ const BlackwoodTelemetry = (() => {
     name(actor)+' ('+weapons[detail]+')';
 
   function create() {
+    const hunters = new Map();
     const players = new Map(), waves = [], slots = new Map(), regions = new Map();
     const counts = species.map(()=>({spawn:0,attempt:0,hit:0,damage:0,down:0,killed:0,stall:0,longest:0}));
     const totals = {pvp:0,friendly:0,self:0,infected:0,downs:0,deaths:0,finishes:0,revives:0,returns:0};
@@ -23,11 +24,49 @@ const BlackwoodTelemetry = (() => {
     let peak=0, peakPredators=0, capMs=0, last=null, peakShots=0;
     function player(id) {
       if(!players.has(id)) players.set(id,{
-        id, history:[], omitted:0, dealt:0, received:0, infected:0, hunted:0,
+        id, headshots:0, assists:0, rescues:0, rescuedAt:new Map(), enemyDowns:0, enemyKills:0,
+        activeMs:0, accounted:0, milestones:0, history:[], omitted:0, dealt:0, received:0, infected:0, hunted:0,
         kills:species.map(()=>0), revives:0, downs:0, deaths:0, finishes:0, visits:0,
         entered:null, defense:0, foes:new Map(), fights:0, swarms:0, lastContact:-Infinity, lastSample:-Infinity
       });
       return players.get(id);
+    }
+    // Stop the survival clock on a down, death or extraction, even between snapshots.
+    function accountLife(p,time,life) {
+      if(p.life==='active') {
+        p.activeMs+=Math.max(0,time-p.accounted);
+        if(p.accounted<300000 && time>=300000) p.milestones+=50;
+        if(p.accounted<600000 && time>=600000) p.milestones+=100+(p.deaths===0?150:0);
+      }
+      p.accounted=Math.max(time,p.accounted);
+      p.life=life;
+    }
+    function scores() {
+      const roster=[...players.values()].filter(p=>p.team!==undefined);
+      const rows=roster.map(p=>{
+        const escaped=p.life==='extracted';
+        const squad=roster.filter(q=>q.team===p.team);
+        const rescued=squad.filter(q=>q.id!==p.id && q.life==='extracted').length;
+        const defense=p.defense+(p.entered===null?0:Math.max(0,(board ?? latest)-p.entered));
+        const points={
+          Survival:10*Math.floor(p.activeMs/60000)+p.milestones+
+            (escaped && !p.downs?100:0)+(escaped && p.lives===3?100:0),
+          Infected:p.kills.reduce((sum,n,i)=>sum+n*[5,25,35,50,200][i],0)+15*p.assists,
+          Teamwork:100*(p.rescues+rescued)+(escaped && rescued===3?300:0),
+          PvP:75*p.enemyDowns+50*p.enemyKills,
+          Objective:(p.visits?100:0)+5*Math.min(60,Math.floor(defense/1000)),
+          Extraction:escaped?1000:0
+        };
+        return {id:p.id,name:name(p.id),team:p.team,escaped,points,total:Object.values(points).reduce((a,b)=>a+b,0),
+          kills:p.kills.reduce((a,b)=>a+b,0),headshots:p.headshots,revives:p.revives,assists:p.assists};
+      }).sort((a,b)=>b.total-a.total || a.id-b.id);
+      const winners=rows.filter(r=>r.escaped);
+      const mvp=winners.filter(r=>r.total===winners[0].total).map(r=>r.name).join(' / ');
+      const squads=teams.map((name,i)=>{
+        const members=rows.filter(r=>r.team===i);
+        return {name,escapes:members.filter(r=>r.escaped).length,total:members.reduce((n,r)=>n+r.total,0)};
+      }).filter(s=>s.escapes).sort((a,b)=>b.total-a.total);
+      return {rows,mvp,squads};
     }
     function record(p,time,text) {
       if(p.history.length===80) { p.history.shift(); p.omitted++; }
@@ -169,12 +208,23 @@ const BlackwoodTelemetry = (() => {
         objectives.push(clock(time)+' boarding opened');
         return;
       }
+      if(kind==='headshot') { player(actor).headshots++; return; }
       if(kind==='zombieHit' || kind==='zombieKill') {
         const p=player(actor);
-        if(kind==='zombieHit') { p.hunted+=value; contact(p,time,species[detail]); }
+        if(kind==='zombieHit') {
+          p.hunted+=value; contact(p,time,species[detail]);
+          if(detail>0) {
+            if(!hunters.has(target)) hunters.set(target,new Set());
+            hunters.get(target).add(actor);
+          }
+        }
         else {
           counts[detail].killed++;
           p.kills[detail]++;
+          if(detail>0) for(const helper of hunters.get(target)||[]) {
+            if(helper!==actor) player(helper).assists++;
+          }
+          hunters.delete(target);
           slots.delete(-target-1);
         }
         return;
@@ -194,6 +244,8 @@ const BlackwoodTelemetry = (() => {
       }
       if(target<0) return;
       const p=player(target);
+      const opponent=actor>=0 && actor!==target && p.team!==undefined &&
+        player(actor).team!==undefined && player(actor).team!==p.team;
       if(kind==='damage') {
         if(actor<0) {
           const c=counts[-detail-1];
@@ -225,11 +277,15 @@ const BlackwoodTelemetry = (() => {
           }
         }
       } else if(kind==='down') {
+        accountLife(p,time,'downed');
+        if(opponent) player(actor).enemyDowns++;
         totals.downs++; p.downs++;
         if(actor<0) counts[-detail-1].down++;
         if(slot) slot.wave.downs++;
         record(p,time,'Downed by '+source(actor,detail));
       } else if(kind==='death') {
+        accountLife(p,time,'waiting');
+        if(opponent) player(actor).enemyKills++;
         totals.deaths++; p.deaths++;
         const attr=actor<0 ? 'infected #'+(-actor-1) : name(actor);
         const cause=detail===-10 ? 'Bled out after down by '+attr :
@@ -244,17 +300,25 @@ const BlackwoodTelemetry = (() => {
         record(p,time,cause);
         leave(p,time);
       } else if(kind==='revive') {
-        totals.revives++; player(actor).revives++;
+        const helper=player(actor);
+        if(p.life==='downed' && actor!==target && p.team!==undefined && p.team===helper.team &&
+           time-(helper.rescuedAt.get(target) ?? -Infinity)>=60000) {
+          helper.rescues++;
+          helper.rescuedAt.set(target,time);
+        }
+        accountLife(p,time,'active');
+        totals.revives++; helper.revives++;
         record(p,time,'Revived by '+name(actor)+' at '+value+' HP');
         record(player(actor),time,'Revived '+name(target));
       } else if(kind==='queued') record(p,time,'Return due '+clock(time+value));
-      else if(kind==='redeploy') { totals.returns++; record(p,time,'Returned with '+count(value,'life','lives')); }
+      else if(kind==='redeploy') { accountLife(p,time,'active'); totals.returns++; record(p,time,'Returned with '+count(value,'life','lives')); }
       else if(kind==='out') record(p,time,'Eliminated');
       else if(kind==='presence') {
         if(value && p.entered===null) { p.entered=time; p.visits++; }
         if(!value) leave(p,time);
         record(p,time,(value?'Entered':'Left')+' defense area · '+seconds(detail)+' remaining');
       } else if(kind==='extract') {
+        accountLife(p,time,'extracted');
         leave(p,time);
         record(p,time,'Extracted · seat '+value+'/'+detail);
         objectives.push(clock(time)+' '+name(target)+' extracted');
@@ -283,14 +347,15 @@ const BlackwoodTelemetry = (() => {
       for(const survivor of state.players) {
         const p=player(survivor.id);
         p.team=survivor.team;
-        p.life=survivor.life;
+        accountLife(p,time,survivor.life);
+        p.lives=survivor.lives;
         if(p.life!=='active') leave(p,time);
         if((p.life==='active' || p.life==='downed') && time-p.lastSample>=30000) {
           p.lastSample=time;
           record(p,time,(survivor.region || 'Unknown area')+' · '+survivor.health+' HP'+(p.loadout?', '+p.loadout:''));
         }
       }
-      for(const actor of world.retired || []) { retired++; slots.delete(actor.id); }
+      for(const actor of world.retired || []) { retired++; slots.delete(actor.id); hunters.delete(-actor.id-1); }
       for(const a of accepted) {
         if(a.kind==='Redirect') redirects++;
         else {
@@ -312,11 +377,12 @@ const BlackwoodTelemetry = (() => {
           waves.push(wave);
         }
         wave.orders++;
-        if(Number.isInteger(a.slot) && a.slot>=0) { assigned++; slots.set(a.slot,{wave,hit:false}); }
+        if(Number.isInteger(a.slot) && a.slot>=0) { assigned++; hunters.delete(-a.slot-1); slots.set(a.slot,{wave,hit:false}); }
       }
     }
 
     function summary() {
+      const {rows,mvp,squads}=scores();
       const lines=[
         'ROUND REVIEW · '+clock(latest)+' elapsed',
         'HP lost · infected '+totals.infected+' | opponents '+totals.pvp+' | friendly '+totals.friendly+' | self '+totals.self,
@@ -325,6 +391,10 @@ const BlackwoodTelemetry = (() => {
         'Redirected '+redirects+' | retired '+retired+' | peak regional shots in 15s '+peakShots,
         frames ? 'Visible frame intervals · '+(elapsed/frames).toFixed(1)+' ms mean, '+Math.round(longest)+' ms max, '+slow+'/'+frames+' over 50 ms' : 'No visible frame intervals recorded',
         ...[...periods].filter(([,p])=>p.ms).map(([phase,p])=>phase+' · '+(p.total/p.ms).toFixed(1)+' walkers on average, '+p.spawn+' spawned'),
+        '', 'SCORES · MVP '+(mvp||'none'),
+        ...rows.map(r=>r.name+' · '+r.total+' pts · '+Object.entries(r.points).map(([k,n])=>k+' '+n).join(' | ')+
+          ' · '+r.headshots+' fatal headshots · '+r.assists+' predator assists'),
+        'Qualified squads · '+(squads.map(s=>s.name+' '+s.total).join(' | ')||'none'),
         '', 'SQUADS AND EXTRACTION', ...squad.filter(Boolean),...objectives,
         ...(beats.size ? ['', 'DIRECTOR PACING · regional decisions',...[...beats].map(([k,n])=>k+' '+n)] : []),
         ...(stances.length ? ['', 'RECENT SQUAD STANCES · sightings, not confirmed hits',...stances] : []),
@@ -348,7 +418,7 @@ const BlackwoodTelemetry = (() => {
       for(const w of waves) lines.push(clock(w.time)+' '+w.region+' '+w.event+' · '+w.contacted+'/'+w.orders+' made contact, '+count(w.attempts,'attempt')+', '+count(w.hits,'hit')+', '+w.damage+' HP dealt, '+count(w.downs,'down')+', '+count(w.stalls,'stall'));
       return {text:lines.join('\n'),histories,cpu:cpuReport()};
     }
-    return {event,cpu,loadout,frame,report,summary};
+    return {event,cpu,loadout,frame,report,summary,scores};
   }
   return {create};
 })();

@@ -104,4 +104,77 @@ assert.match(result2.cpu,/Rescue assignments 1 · interrupted 1 · cover 0/);
 assert.match(result2.text,/Red reached Pine Trail · CPU 04/);
 assert.match(result2.text,/Red sees Blue · seats at 12 units/);
 assert.match(result2.text,/Gather · Build 1/);
-console.log('Solo telemetry scenarios passed');
+// The playtest example has no shared awards. Repeated visits cannot farm defense.
+{
+  const game=create();
+  const snapshot=(timeMs,life='active')=>game.report({
+    state:{timeMs,phase:life==='extracted'?'Results':'Gather',regions:{},players:[{id:0,team:0,life,lives:3}]},
+    world:{walkers:0,predators:0},caps:{walkers:96},accepted:[],decisions:[]
+  });
+  snapshot(0);
+  for(let i=1;i<=45;i++) game.event(i*1000,'zombieKill',0,-i,10,0);
+  game.event(50000,'zombieKill',0,-97,10,1);
+  game.event(60000,'headshot',0,-98,1,3);
+  game.event(60000,'zombieKill',0,-98,10,3);
+  game.event(605000,'presence',0,0,1,60000);
+  game.event(620000,'presence',0,0,0,45000);
+  game.event(650000,'presence',0,0,1,45000);
+  game.event(740000,'board',-1,-1,1,0);
+  game.event(892000,'extract',0,0,1,1);
+  snapshot(892000,'extracted');
+  const result=game.scores();
+  assert.equal(result.rows[0].total,2340);
+  assert.equal(result.rows[0].headshots,1);
+  assert.equal(result.mvp,'You');
+  assert.equal(result.squads[0].total,2340);
+  assert.deepEqual(game.scores(),result);
+  assert.match(game.summary().text,/You · 2340 pts/);
+}
+{
+  const game=create();
+  const snapshot=(timeMs,escaped=[])=>game.report({
+    state:{timeMs,phase:'Gather',regions:{},players:[0,1,4,8,12].map(id=>({
+      id,team:id%4,life:escaped.includes(id)?'extracted':'active',lives:3}))},
+    world:{walkers:0,predators:0},caps:{walkers:96},accepted:[],decisions:[]
+  });
+  snapshot(0);
+  const me=()=>game.scores().rows.find(r=>r.id===0);
+  game.event(1,'zombieHit',0,-97,5,1);
+  game.event(2,'zombieHit',0,-97,5,1);
+  game.event(3,'zombieKill',4,-97,5,1);
+  game.event(4,'zombieKill',4,-97,5,1);
+  assert.equal(me().points.Infected,15);
+  for(const time of [100,200]) {
+    game.event(time,'down',-1,4,3,-1);
+    game.event(time+1,'revive',0,4,40,3);
+  }
+  assert.equal(me().points.Teamwork,100);
+  game.event(300,'down',0,1,3,1);
+  game.event(301,'death',0,1,2,1);
+  game.event(302,'down',0,4,3,1);
+  game.event(303,'death',0,4,2,1);
+  assert.equal(me().points.PvP,125);
+  game.event(400,'down',1,0,3,1);
+  game.event(60500,'revive',4,0,40,3);
+  snapshot(61000);
+  assert.equal(me().points.Survival,0);
+  assert.equal(game.scores().mvp,'');
+  assert.equal(game.scores().squads.length,0);
+  snapshot(62000,[0,4,8,12]);
+  assert.equal(me().points.Teamwork,700);
+  assert.equal(game.scores().squads.length,1);
+  assert.equal(game.scores().squads[0].name,'Red');
+}
+// A high-scoring player who missed extraction cannot take MVP. Ties share it.
+{
+  const game=create();
+  for(let i=0;i<8;i++) game.event(i,'zombieKill',0,-97,10,4);
+  game.report({state:{timeMs:900000,phase:'Results',regions:{},players:[0,1,2].map(id=>({
+    id,team:id,life:id?'extracted':'eliminated',lives:1}))},
+    world:{walkers:0,predators:0},caps:{walkers:96},accepted:[],decisions:[]});
+  const result=game.scores();
+  assert.equal(result.rows[0].id,0);
+  assert.equal(result.mvp,'CPU 01 / CPU 02');
+  assert.deepEqual(result.squads.map(s=>s.name),['Blue','Green']);
+}
+console.log('Solo telemetry and scoring scenarios passed.');

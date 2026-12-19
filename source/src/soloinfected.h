@@ -4,7 +4,9 @@ struct infected : farmhand_actor
 {
     int hp = 0, kind = WALKER, variant = 0, focus = -1;
     int think = 0, strike = 0, cooldown = 0, forget = 0, distantSince = 0;
-    int removeAt = 0;
+    int removeAt = 0, flinchUntil = 0;
+    float flinchSide = 0;
+    solo_render::Wounds stains;
     bool falling() const { return !hp && lastmillis < removeAt; }
     vec aim = vec(0,0,0);
     enum { DETOUR_LIMIT = 14 };
@@ -119,6 +121,11 @@ static int deploy(int kind, int id, int owner, int now)
     static const int health[] = {WALKER_HP, 66, 110, 176, 352};
     w.kind = kind;
     w.hp = health[kind];
+    w.resetanim();
+    w.nocorpse = false;
+    w.flinchUntil = 0;
+    w.stains.clear();
+    w.wounds = NULL;
     w.removeAt = 0;
     w.variant = (id + slot) % (sizeof(outbreak_layout::walker_models)/sizeof(const char *));
     w.strike = w.cooldown = 0;
@@ -225,15 +232,32 @@ void directinfected()
     EM_ASM({ Module.director.finish(); });
 }
 
-static void hurtinfected(infected &w, int damage, const vec &noise, int shooter = 0)
+static void hurtinfected(infected &w, int damage, const vec &noise, int shooter = 0,
+                         const vec *impact = NULL, bool headshot = false)
 {
     if(!w.hp || damage <= 0) return;
     int target = -int(&w - &zombie(0)) - 1;
     damage = min(w.hp, damage);
     w.hp -= damage;
     solo_event("zombieHit", shooter, target, damage, w.kind);
+    // Visual recoil never changes targeting, hitboxes, speed or strike timers.
+    const float distance = camera1 ? camera1->o.dist(w.o) : 1e9f;
+    const bool showHit = shooter == 0 || distance < 60;
+    if(showHit)
+    {
+        const vec point = impact ? *impact : w.o;
+        particle_splash(PART_BLOOD, !w.hp && headshot ? 18 : 5, 380, point);
+        if(impact && (distance < 20 || (shooter == 0 && player1->scoping))) w.stains.hit(point);
+        w.flinchUntil = lastmillis + 180;
+        w.flinchSide = (noise.x-w.o.x)*cosf(w.yaw*RAD) + (noise.y-w.o.y)*sinf(w.yaw*RAD) < 0 ? -1 : 1;
+    }
     if(!w.hp)
     {
+        if(headshot)
+        {
+            solo_event("headshot", shooter, target, 1, w.kind);
+            if(showHit) addgib(&w);
+        }
         solo_event("zombieKill", shooter, target, damage, w.kind);
         w.strike = 0;
         w.animate(ANIM_DEATH);
@@ -265,7 +289,17 @@ bool hitinfected(client &c, shotevent &shot)
         float t;
         if(clients.inrange(cn) && getclient(cn) && infectedintersection(from,to,*getclient(cn),t) && t < best) return false;
     }
-    hurtinfected(*hit, guns[shot.gun].damage, c.state.o, c.clientnum);
+    vec ray = vec(to).sub(from);
+    const vec impact = vec(ray).mul(best).add(from);
+    // The existing body cylinder still decides the hit. Only a firearm ray
+    // passing through the central upper part of it can trigger a headshot.
+    vec head(hit->o);
+    head.z += hit->aboveeye*.55f;
+    const float t = clamp(vec(head).sub(from).dot(ray)/max(ray.squaredlen(),.0001f), best, 1.f);
+    const bool headshot = shot.gun != GUN_KNIFE &&
+        vec(ray).mul(t).add(from).dist(head) <= hit->radius*.65f;
+    hurtinfected(*hit, guns[shot.gun].damage, c.state.o, c.clientnum,
+                 shot.gun == GUN_KNIFE ? NULL : &impact, headshot);
     return true;
 }
 

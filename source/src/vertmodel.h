@@ -444,7 +444,7 @@ struct vertmodel : model
             }
         }
 
-        void render(animstate &as, anpos &cur, anpos *prev, float ai_t)
+        void render(animstate &as, anpos &cur, anpos *prev, float ai_t, dynent *actor)
         {
             if(!(as.anim&ANIM_NOSKIN))
             {
@@ -567,6 +567,20 @@ struct vertmodel : model
             glDisableClientState(GL_COLOR_ARRAY);
             lastvertexarray = lasttexcoordarray = lastcolorarray = NULL;
             const bool textured = !(as.anim&ANIM_NOSKIN && !isstat);
+#ifdef OUTBREAK_BROWSER_SOLO
+            solo_render::Wounds *marks = actor && textured && !vlight ? actor->wounds : NULL;
+            uchar red = 255, green = 255, blue = 255;
+            if(marks)
+            {
+                marks->project(matrixstack[matrixpos],buf,numverts);
+                int x = int(modelpos.x), y = int(modelpos.y);
+                if(!OUTBORD(x,y))
+                {
+                    sqr *s = S(x,y);
+                    red = s->r; green = s->g; blue = s->b;
+                }
+            }
+#endif
             glBegin(GL_TRIANGLES);
             loopi(numtris) loopj(3)
             {
@@ -576,13 +590,20 @@ struct vertmodel : model
                     const lightvert &light = vlight[index];
                     glColor4ub(light.r, light.g, light.b, light.a);
                 }
+#ifdef OUTBREAK_BROWSER_SOLO
+                if(marks)
+                {
+                    int shade = 255 - marks->tint[index];
+                    glColor4ub(red,green*shade/255,blue*shade/255,255);
+                }
+#endif
                 if(textured) glTexCoord2f(tcverts[index].u, tcverts[index].v);
                 glVertex3fv(buf[index].v);
             }
             glEnd();
 #ifdef OUTBREAK_BROWSER_SOLO
-            // WebGL cannot query GL_CURRENT_COLOR. Only lit meshes change it.
-            if(vlight) glColor4f(1, 1, 1, 1);
+            // Restore the color after per-vertex lighting or wound tinting.
+            if(vlight || marks) glColor4f(1, 1, 1, 1);
 #else
             glColor4f(color[0], color[1], color[2], color[3]);
 #endif
@@ -944,7 +965,7 @@ struct vertmodel : model
 
             glPushMatrix();
             glMultMatrixf(matrixstack[matrixpos].v);
-            loopv(meshes) meshes[i]->render(as, cur, doai ? &prev : NULL, ai_t);
+            loopv(meshes) meshes[i]->render(as, cur, doai ? &prev : NULL, ai_t, d);
             glPopMatrix();
 
             loopi(numtags)
