@@ -13,6 +13,16 @@ Move with **WASD**, aim with the mouse, fire with left click, reload with **R**,
 
 Each phase lasts five minutes. During Gather, scavenge and keep a squadmate standing. During Make the run, hold **M** to scout the remaining options. In the final five minutes, reach the confirmed exit and defend it to open boarding.
 
+## Blackwood graphics and diagnostics
+
+Open **Settings → Show Blackwood FPS and frame time** for a live meter. It refreshes about twice per second and shows average FPS, mean frame time and the slowest frame in that window. The target is 60 FPS, or about 16.7 ms per frame. **High resolution** renders Blackwood at 1280 × 720. Turning it off selects 960 × 540. The canvas scales to fit the browser in both modes.
+
+Solo records diagnostics even with the meter off. After a match or a return to the menu, open **Settings → Director logs**, select the round, choose **Graphics performance** and press **Copy log**. The complete report includes the same section. Walkthroughs have the live meter only.
+
+For a repeatable check, stand still near a pickup for a few seconds, look straight ahead, tilt down partway, then look nearly straight down. Repeat while running or during a horde. The report compares those views and records the slowest intervals from up to twelve distinct seconds. Each sample includes the district, camera coordinates and angles, infected count, terrain work, model count and an estimate of the model near the center of the view. A nearby model alone cannot establish the cause of a stall.
+
+Frame intervals include browser scheduling and presentation delays. The p95 and p99 values show the times within which 95% and 99% of frames completed, rounded to milliseconds. The CPU timings cover simulation and audio, visibility checks, terrain and sky, props, characters, items, effects and HUD. They include any time waiting for the graphics driver. GPU execution is not measured directly. Hidden-tab gaps are excluded.
+
 ## Command radio, gunfire and music
 
 Blackwood Solo uses eight prerecorded, synthetic Command transmissions. At 15:00, 10:00, 07:00 and 05:00 remaining, the operator reports the same extraction information shown on the map. The first defense, boarding, one-minute warning and last ten seconds also have calls. Music drops while Command speaks. **Settings → Radio volume** controls the voice independently. Set it to zero to keep just the captions.

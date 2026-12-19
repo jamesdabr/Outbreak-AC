@@ -17,6 +17,7 @@ routes = {
     '/radio.js': (HERE / 'radio.js', 'application/javascript'),
     '/music.js': (HERE / 'music.js', 'application/javascript'),
     '/telemetry.js': (HERE / 'telemetry.js', 'application/javascript'),
+    '/graphics.js': (HERE / 'graphics.js', 'application/javascript'),
     '/field.js': (HERE / 'field.js', 'application/javascript'),
     '/director.js': (HERE / 'director.js', 'application/javascript'),
     '/game.js': (bundle / 'game.js', 'application/javascript'),

@@ -2,6 +2,9 @@
 // be rendered and how (depending on neighbouring cubes), then calls functions in rendercubes.cpp
 
 #include "cube.h"
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "solorender.h"
+#endif
 
 void render_wall(sqr *o, sqr *s, int x1, int y1, int x2, int y2, int mip, sqr *d1, sqr *d2, bool topleft, int dir)
 {
@@ -120,7 +123,23 @@ void render_seg_new(float vx, float vy, float vh, int mip, int x, int y, int xs,
     for(int oy = y; oy<ys; oy++)       // first collect occlusion information for this block
     {
         sqr *s = SWS(w,x,oy,mfactor);
-        for(int ox = x; ox<xs; ox++, s++) s->occluded = isoccluded(camera1->o.x, camera1->o.y, (float)(ox<<mip), (float)(oy<<mip), fsize);
+        for(int ox = x; ox<xs; ox++, s++)
+        {
+            const float wx = float(ox<<mip), wy = float(oy<<mip);
+#ifdef OUTBREAK_BROWSER_SOLO
+            // Bound the full column, including neighboring wall faces and the
+            // highest ceiling. Rejecting a parent must also be safe for children.
+            if(solo_render::view.active && clmapdims.maxceil > clmapdims.minfloor &&
+               solo_render::view.outside(wx+fsize*.5f, wy+fsize*.5f,
+                   (clmapdims.minfloor+clmapdims.maxceil)*.5f, fsize*.5f+1,
+                   (clmapdims.maxceil-clmapdims.minfloor)*.5f+1))
+            {
+                s->occluded = 1;
+                continue;
+            }
+#endif
+            s->occluded = isoccluded(camera1->o.x, camera1->o.y, wx, wy, fsize);
+        }
     }
 
     int pvx = (int)vx>>mip;

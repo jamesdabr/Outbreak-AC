@@ -1,5 +1,6 @@
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
+#include "solorender.h"
 #include "sololoot.h"
 #include "stalker.h"
 #include "predator.h"
@@ -789,6 +790,23 @@ void rendermodel(const char *mdl, int anim, int tex, float rad, const vec &o, fl
             rad *= scale;
         }
         if(isoccluded(camera1->o.x, camera1->o.y, o.x-rad, o.y-rad, rad*2)) return;
+#ifdef OUTBREAK_BROWSER_SOLO
+        solo_render::View &view = solo_render::view;
+        if(view.active)
+        {
+            // Pad animated bounds for attachments, movement and ground shadows.
+            const float extent = max(rad, (m->radius+m->zradius)*scale) + (d || a ? 12.f : 4.f);
+            if(view.outside(o.x, o.y, o.z, extent, extent)) { view.rejected++; return; }
+            view.models++;
+            const vec delta = vec(o).sub(camera1->o);
+            const float depth = delta.dot(camdir);
+            if(depth > 0 && depth < view.nearest && delta.squaredlen()-depth*depth < (rad+2)*(rad+2))
+            {
+                view.nearest = depth;
+                copystring(view.model, mdl);
+            }
+        }
+#endif
     }
 
     if(stenciling && d && !raycubelos(camera1->o, o, d->radius))

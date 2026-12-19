@@ -3,6 +3,8 @@
 #include "browser_map_profile.h"
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
+#include "solorender.h"
+#include "outbreaklayout.h"
 #include "sololoot.h"
 #endif
 
@@ -647,6 +649,11 @@ void setupscreen(int &useddepthbits, int &usedfsaa)
     if(scr_w < 0 || scr_h < 0) { scr_w = desktopw; scr_h = desktoph; } // first run: set to fullscreen res
 
     int modes = SDL_GetNumDisplayModes(0);
+#ifdef OUTBREAK_BROWSER_SOLO
+    // Blackwood uses a CSS-sized 16:9 stage with a fixed render target.
+    // SDL otherwise overrides the chosen pixel budget with the window size.
+    if(ob_browser_map::checkpoint) modes = 0;
+#endif
     if(modes >= 1)
     {
         bool hasmode = false;
@@ -662,6 +669,9 @@ void setupscreen(int &useddepthbits, int &usedfsaa)
     int winh = fullscreen && fullscreendesktop ? desktoph : scr_h;
 
     int flags = SDL_WINDOW_RESIZABLE;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::checkpoint) flags &= ~SDL_WINDOW_RESIZABLE;
+#endif
     if(fullscreen) flags |= fullscreendesktop ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_FULLSCREEN;
 
     static int configs[] =
@@ -1650,6 +1660,13 @@ EM_JS(void, browserfoundationmetrics, (int frames, int rendered, int actor, doub
 
 #ifdef OUTBREAK_BROWSER_SOLO
 namespace ob_browser_map { bool checkpoint, walkthrough; int walksite; }
+EM_JS(void, publishgraphics, (double start, double sim, double visibility, double terrain, double props,
+    double actors, double items, double end, double x, double y, double z, double yaw, double pitch,
+    int draws, int vertices, int models, int rejected, const char *nearModel), {
+    if(Module.onGraphics) Module.onGraphics(start, sim, visibility, terrain, props, actors, items, end,
+        x, y, z, yaw, pitch, draws, vertices, models, rejected, UTF8ToString(nearModel));
+});
+
 EM_JS(void, publishsolo, (const char *round, const char *action, int count, int ours, int total, float x, float y, float yaw, int time,
                           int health, int armour, const char *weapon, int magazine, int reserve, int alive, int slots, int equipped, int first, int second, int grenades, int lives), {
     if (Module.onSolo) Module.onSolo(UTF8ToString(round), action ? UTF8ToString(action) : "", count,
@@ -1732,6 +1749,10 @@ static void mainloopframe()
 {
 #ifdef __EMSCRIPTEN__
     if(!browserrunning) return;
+#ifdef OUTBREAK_BROWSER_SOLO
+    solo_render::View &profile = solo_render::view;
+    profile.start = emscripten_get_now();
+#endif
     browserpollpointer(); // recover before this frame can process held input
 #endif
     int millis = SDL_GetTicks() - clockrealbase;
@@ -1812,12 +1833,27 @@ static void mainloopframe()
     audiomgr.browserproofpoll(); // query real completion/errors; never starts playback
 #endif
 
+#ifdef OUTBREAK_BROWSER_SOLO
+    profile.simulation = emscripten_get_now();
+#endif
     computeraytable(camera1->o.x, camera1->o.y, dynfov());
+#ifdef OUTBREAK_BROWSER_SOLO
+    profile.visibility = emscripten_get_now();
+#endif
     if(frame.frames>3 && !minimized)
     {
         gl_drawframe(screenw, screenh, frame.fps<lowfps ? frame.fps/lowfps : (frame.fps>highfps ? frame.fps/highfps : 1.0f), frame.fps, elapsed);
 #ifdef __EMSCRIPTEN__
         browserrendered();
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(ob_browser_map::checkpoint && !editmode && profile.objects >= profile.start)
+        {
+            extern vector<vertex> verts;
+            publishgraphics(profile.start, profile.simulation, profile.visibility, profile.terrain, profile.props,
+               profile.actors, profile.objects, emscripten_get_now(), camera1->o.x, camera1->o.y, camera1->o.z,
+               camera1->yaw, camera1->pitch, profile.draws, verts.length(), profile.models, profile.rejected, profile.model);
+        }
+#endif
 #endif
         if(frame.frames>4) SDL_GL_SwapWindow(screen);
     }
@@ -2045,6 +2081,16 @@ static int browsermain()
 #if defined(__EMSCRIPTEN__) && defined(OUTBREAK_NETWORK_CLIENT) && !defined(STANDALONE)
     // No local handshake. Only T061's real remote parser can assign cn/life/join.
 #else
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::checkpoint && !ob_browser_map::walkthrough)
+    {
+        // Decode infected meshes and skins before the round clock starts.
+        // Otherwise the first visible wave stalls the character pass.
+        for(const char *name : outbreak_layout::walker_models) loadmodel(name);
+        const char *predators[] = { "outbreak/stalker", "outbreak/screamer", "outbreak/brute", "outbreak/apex" };
+        for(const char *name : predators) loadmodel(name);
+    }
+#endif
     localconnect(); // real deferred local handshake; never standalone multiplayer proof
 #endif
     resetcamera();

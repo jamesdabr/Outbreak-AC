@@ -1,6 +1,9 @@
 // rendercubes.cpp: sits in between worldrender.cpp and rendergl.cpp and fills the vertex array for different cube surfaces.
 
 #include "cube.h"
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "solorender.h"
+#endif
 
 vector<vertex> verts;
 
@@ -47,6 +50,63 @@ void setupstrips()
 
 struct strips { vector<GLint> first; vector<GLsizei> count; };
 
+#ifdef OUTBREAK_BROWSER_SOLO
+// One upload per material and primitive type, even when the map builder
+// interleaves thousands of short strips. Keep the legacy GL quad origin at 0.
+static void solostrips(strips &ranges, GLenum type)
+{
+    const int capacity = 8192;
+    static vertex batch[capacity];
+    int used = 0;
+    auto flush = [&]()
+    {
+        if(!used) return;
+        glVertexPointer(3, GL_FLOAT, sizeof(vertex), &batch->x);
+        glTexCoordPointer(2, GL_FLOAT, sizeof(vertex), &batch->u);
+        glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(vertex), &batch->r);
+        glDrawArrays(type, 0, used);
+        solo_render::view.draws++;
+        used = 0;
+    };
+    loopv(ranges.first)
+    {
+        const int first = ranges.first[i], n = ranges.count[i];
+        if(first < 0 || n <= 0 || first > verts.length() || n > verts.length()-first)
+            fatal("Invalid Blackwood terrain strip");
+        if(used + n + 3 > capacity) flush();
+        if(n > capacity)
+        {
+            browserdrawstrip(type, first, n);
+            solo_render::view.draws++;
+            continue;
+        }
+        if(used && type == GL_TRIANGLE_STRIP)
+        {
+            // Degenerate triangles disconnect strips. Restart on even parity
+            // so backface culling sees the original winding.
+            const vertex last = batch[used-1];
+            if(used & 1) batch[used++] = last;
+            batch[used++] = last;
+            batch[used++] = verts[first];
+        }
+        memcpy(batch + used, &verts[first], n*sizeof(vertex));
+        used += n;
+    }
+    flush();
+}
+#endif
+
+#ifdef __EMSCRIPTEN__
+static void browserstrips(strips &ranges, GLenum type)
+{
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(solo_render::view.active && browserstripcolour)
+        return solostrips(ranges, type);
+#endif
+    loopv(ranges.first) browserdrawstrip(type, ranges.first[i], ranges.count[i]);
+}
+#endif
+
 struct stripbatch
 {
     int tex;
@@ -64,7 +124,7 @@ extern int ati_mda_bug;
 #define RENDERSTRIPS(strips, type) \
     if(strips.first.length()) \
     { \
-        loopv(strips.first) browserdrawstrip(type, strips.first[i], strips.count[i]); \
+        browserstrips(strips, type); \
         strips.first.setsize(0); \
         strips.count.setsize(0); \
     }

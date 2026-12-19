@@ -1,6 +1,10 @@
 // rendergl.cpp: core opengl rendering stuff
 
 #include "cube.h"
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "solorender.h"
+solo_render::View solo_render::view = {};
+#endif
 #include "bot/bot.h"
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "predator.h"
@@ -852,6 +856,12 @@ VARFP(minimapres, 7, 9, 10, clearminimap());
 void drawminimap(int w, int h)
 {
     if(!minimapdirty) return;
+#ifdef OUTBREAK_BROWSER_SOLO
+    // The browser HUD draws its own radar. Defer the engine's full-map
+    // texture until a native view actually requests it.
+    extern int hideradar, showmap;
+    if(ob_browser_map::checkpoint && hideradar && !showmap && !editmode) return;
+#endif
     int size = 1<<minimapres, sizelimit = min(hwtexsize, min(w, h));
     while(size > sizelimit) size /= 2;
     if(size!=minimaplastsize && minimaptex)
@@ -1219,6 +1229,10 @@ void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
     glEnable(GL_TEXTURE_2D);
 
     resetcubes();
+#ifdef OUTBREAK_BROWSER_SOLO
+    solo_render::View &profile = solo_render::view;
+    profile.begin();
+#endif
 
     render_world(camera1->o.x, camera1->o.y, camera1->o.z, changelod,
             (int)camera1->yaw, (int)camera1->pitch, dynfov(), fovy, w, h);
@@ -1252,6 +1266,9 @@ void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
     renderstrips();
 
 
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(profile.active) profile.terrain = emscripten_get_now();
+#endif
     xtraverts = 0;
 
     startmodelbatches();
@@ -1264,12 +1281,18 @@ void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
     rendereditentities();
     endmodelbatches();
 
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(profile.active) profile.props = emscripten_get_now();
+#endif
     readdepth(w, h, worldpos);
 
     startmodelbatches();
     renderclients();
     endmodelbatches();
 
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(profile.active) profile.actors = emscripten_get_now();
+#endif
     startmodelbatches();
     renderentities();
     renderbounceents();
@@ -1279,6 +1302,9 @@ void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
     WaypointClass.Think();// Rick: Need to do here because of drawing the waypoints
 #endif
     
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(profile.active) profile.objects = emscripten_get_now();
+#endif
     drawhudgun();
 
     resettmu(0);
@@ -1312,6 +1338,9 @@ void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
     tagclipcubes.setsize(0);
 
     extern vector<vertex> verts;
+#ifdef OUTBREAK_BROWSER_SOLO
+    profile.active = false;
+#endif
     gl_drawhud(w, h, int(curfps + 0.5f), nquads, verts.length(), underwater, elapsed);
 
     glEnable(GL_CULL_FACE);

@@ -1,6 +1,10 @@
 // worldocull.cpp: occlusion map and occlusion test
 
 #include "cube.h"
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "browser_map_profile.h"
+static bool validRays = false;
+#endif
 
 #define NUMRAYBITS 9
 #define NUMRAYS (1 << NUMRAYBITS)
@@ -20,6 +24,9 @@ COMMAND(toggleocull, "");
 
 void disableraytable()
 {
+#ifdef OUTBREAK_BROWSER_SOLO
+    validRays = false;
+#endif
     odist = 1e16f;
     loopi(NUMRAYS) rdist[i] = 1e16f;
 }
@@ -31,6 +38,22 @@ void computeraytable(float vx, float vy, float fov)
     odist = fog * 1.5f;
 
     float apitch = (float)fabs(camera1->pitch);
+#ifdef OUTBREAK_BROWSER_SOLO
+    // Only the immutable Blackwood geometry participates in this 2D test.
+    // Beyond 45 degrees every ray is traced regardless of yaw or FOV.
+    static sqr *map = NULL;
+    static float x, y, yaw, pitch, width;
+    const bool cache = ob_browser_map::checkpoint && !editmode && m_fourteam && ssize == 1024;
+    if(cache && validRays && map == world && x == vx && y == vy &&
+       ((apitch > 45 && pitch > 45) || (apitch == pitch && camera1->yaw == yaw && fov == width))) return;
+    validRays = cache;
+    map = world;
+    x = vx;
+    y = vy;
+    yaw = camera1->yaw;
+    pitch = apitch;
+    width = fov;
+#endif
     float af = fov/2+max(apitch/1.5f,4.2f);
     float byaw = (camera1->yaw-90+af)/360*PI2;
     float syaw = (camera1->yaw-90-af)/360*PI2;

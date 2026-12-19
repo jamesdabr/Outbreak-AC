@@ -68,6 +68,7 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #squad small{grid-column:3;font:inherit;text-transform:uppercase}
 #squad small:empty{display:none}
 #boarding{top:3%;left:50%;transform:translateX(-50%);text-align:center;text-transform:uppercase;color:var(--signal);white-space:pre-line}
+#fpsMeter{top:6.5%;right:2.4%;font-size:.79em;background:#080d0cb8;padding:.2em .5em}
 #clock{right:2.4%;top:3%;text-align:right;text-transform:uppercase;color:var(--signal)}
 #action,#bar{left:50%;transform:translateX(-50%);text-align:center;width:90%}
 #action{bottom:17%}
@@ -107,7 +108,7 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #counts{display:block;font-size:3em;color:var(--lime)}
 #field{right:2.4%;top:10%;width:15cqw;text-align:right;font-size:.85em;text-transform:uppercase}
 #radar{position:relative;overflow:hidden;aspect-ratio:1;background:#111b19dc;border:1px solid #bcc89b88}
-#terrain{position:absolute;width:426.6667%;top:50%;left:50%;opacity:.76}
+#terrain{position:absolute;width:426.6667%;height:auto;will-change:transform;top:50%;left:50%;opacity:.76}
 #radar #heading{position:absolute;left:calc(50% - .45em);top:calc(50% - .55em);width:.9em;height:1.1em;background:white;clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%);z-index:1}
 #radar:after{content:'N';position:absolute;left:48%;top:0}
 .pip{position:absolute;transform:translate(-50%,-50%);width:.65em;aspect-ratio:1;border-radius:50%;background:#c9ff81;box-shadow:0 0 0 1px #101a13}
@@ -184,6 +185,7 @@ dialog button+button{margin-left:2em}
 <form method="dialog"><div class="tag">Solo play</div><h2>Settings</h2>
 <label>Mouse sensitivity <output id="value">3</output><input type="range" id="sense" min="0.5" max="10" value="3" step="0.5"></label>
 <label><input type="checkbox" id="high" checked> High resolution (1280 × 720)</label>
+<label><input type="checkbox" id="showFps"> Show Blackwood FPS and frame time</label>
 <label><input type="checkbox" id="cues" checked> Predator encounter sounds</label>
 <label>Gunfire volume <output id="gunLevel"></output><input type="range" id="gunVolume" min="0" max="100" value="65"></label>
 <label>Radio volume <output id="radioLevel"></output><input type="range" id="radioVolume" min="0" max="100" value="80"></label>
@@ -203,7 +205,7 @@ dialog button+button{margin-left:2em}
 <div id="hud" hidden>
   <div id="squad"></div>
   <div id="field" hidden><div id="radar"><img id="terrain" src="blackwood.svg" alt=""><i id="heading"></i></div><span id="zone"></span></div>
-  <div id="radioCaption" role="status" hidden></div><div id="clock"></div><div id="boarding" hidden></div><div id="action"></div>
+  <div id="radioCaption" role="status" hidden></div><div id="clock"></div><div id="fpsMeter" hidden></div><div id="boarding" hidden></div><div id="action"></div>
   <div id="aim"></div><div id="exitMarker" hidden></div>
   <div id="vitals">
     <small id="lives" hidden></small>
@@ -228,6 +230,7 @@ dialog button+button{margin-left:2em}
 </section>
 <script src="director.js"></script>
 <script src="telemetry.js"></script>
+<script src="graphics.js"></script>
 <script src="field.js"></script>
 <script src="music.js"></script>
 <script src="radio.js"></script>
@@ -236,6 +239,14 @@ dialog button+button{margin-left:2em}
 const byId = id => document.getElementById(id);
 const canvas = byId('canvas'), hint = byId('hint'), quit = byId('quit');
 let ready = false, failed = false;
+const showFps=byId('showFps');
+try { showFps.checked=localStorage.getItem('blackwood.showFps')==='1'; } catch {}
+showFps.onchange=()=>{
+  try { localStorage.setItem('blackwood.showFps',showFps.checked?'1':'0'); } catch {}
+};
+function setText(el,text) {
+  if(el.textContent!==String(text)) el.textContent=text;
+}
 const volume=byId('volume'), tracks=byId('tracks');
 try { volume.value=localStorage.getItem('blackwood.music') ?? volume.value; } catch {}
 const music=BlackwoodMusic.create(volume);
@@ -280,6 +291,18 @@ site.onchange = () => {
   byId('character').hidden = !['12','13'].includes(site.value);
 };
 site.onchange();
+// Rasterize the static map once. Moving a detailed SVG under the radar
+// on every frame is especially expensive on software compositors.
+const terrain=byId('terrain');
+terrain.decode().then(()=>{
+  const surface=document.createElement('canvas');
+  surface.width=surface.height=1024;
+  surface.getContext('2d').drawImage(terrain,0,0,1024,1024);
+  surface.id=terrain.id;
+  surface.setAttribute('aria-hidden','true');
+  surface.style.transform=terrain.style.transform;
+  terrain.replaceWith(surface);
+}).catch(()=>{}); // Keep the SVG fallback if the canvas is unavailable.
 const roster = byId('roster');
 const world = byId('world'), marker = byId('marker');
 function showPosition() {
@@ -421,6 +444,7 @@ var Module = {
     byId('clock').textContent = 'Stalker   ' + (3-hits) + ' / 3 HP';
   },
   onShotSound: Gunfire.play,
+  onGraphics(...args) { if(ready && !failed) Field.renderFrame(...args); },
   onGunfire: Field.shot,
   onSoloEvent: Field.event,
   onLoadout: Field.loadout,
@@ -434,7 +458,7 @@ var Module = {
       list.append(row);
     }
     row.dataset.state = state;
-    row.firstChild.textContent = name;
+    setText(row.firstChild, name);
     row.children[1].hidden = state !== 'Active';
     row.children[1].style.setProperty('--fill', Math.max(0, Math.min(100, health)) + '%');
     if(Module.director) Field.mate(row,position,state);
@@ -470,26 +494,26 @@ var Module = {
       byId('clock').textContent = 'Stalker';
       byId('action').textContent = 'Dodge with A or D when it crouches';
     } else if(Module.walksite !== 15) {
-      byId('clock').textContent = round;
+      setText(byId('clock'), round);
       const cue = byId('action');
-      cue.textContent = action;
+      setText(cue, action);
       const progress = action.match(/(\d+)%$/);
       cue.classList.toggle('working', !!progress);
       if(progress) cue.style.setProperty('--progress', progress[0]);
     }
     for(const [id, value] of [['hp',health], ['armour',armour]]) {
       const el = byId(id);
-      el.textContent = Math.max(0, value);
+      setText(el, Math.max(0, value));
       el.nextElementSibling.style.setProperty('--fill', Math.max(0, Math.min(100, value)) + '%');
     }
     const lifeLabel = byId('lives');
     lifeLabel.hidden = lives < 0;
     const lifeText = time >= 600000 ? 'Final life' : lives + (lives === 1 ? ' life' : ' lives');
     if(lifeLabel.textContent !== lifeText) lifeLabel.textContent = lifeText;
-    byId('weapon').textContent = weapon;
-    byId('ammo').textContent = magazine < 0 ? '' : magazine + ' / ' + reserve;
+    setText(byId('weapon'), weapon);
+    setText(byId('ammo'), magazine < 0 ? '' : magazine + ' / ' + reserve);
     const strip = byId('slots');
-    byId('fragCount').textContent = '×' + grenades;
+    setText(byId('fragCount'), '×' + grenades);
     strip.hidden = !slots;
     byId('wheelHint').hidden = !(slots & (slots - 1));
     strip.querySelectorAll('span').forEach((el, i) => {
@@ -520,6 +544,7 @@ function launch(walkthrough) {
   Gunfire.init(music.unlock());
   Module.checkpoint = map.value === 'checkpoint';
   Module.walkthrough = walkthrough;
+  byId('fpsMeter').hidden=!Module.checkpoint || !showFps.checked;
   if(Module.checkpoint && !walkthrough && window.BlackwoodDirector)
     Module.director = BlackwoodDirector.observe(result => {
       window.OUTBREAK_DIRECTOR = result;

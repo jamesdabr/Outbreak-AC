@@ -63,6 +63,7 @@ const Field = (() => {
     return dir+' '+Math.round(distance)+' u';
   }
   function update(x,y,yaw,time) {
+    roundTime=time;
     if(match?.outcome==='Interrupted') telemetry.frame(document.hidden ? null : performance.now());
     el('field').hidden=false;
     el('terrain').style.transform='translate('+(-x*100/1024)+'%,'+(-y*100/1024)+'%)';
@@ -86,6 +87,17 @@ const Field = (() => {
 
   const prefix='blackwood.director.v1.';
   const telemetry=BlackwoodTelemetry.create();
+  const graphics=BlackwoodGraphics.create();
+  let roundTime=0;
+  function renderFrame(start,sim,visibility,terrain,props,actors,items,end,x,y,z,yaw,pitch,draws,vertices,models,rejected,model) {
+    if(document.hidden || (match && match.outcome!=='Interrupted')) return;
+    const world=window.OUTBREAK_DIRECTOR?.world;
+    const text=graphics.frame({start,x,y,z,yaw,pitch,draws,vertices,models,rejected,model,
+      time:roundTime,zone:zone(x,y),infected:world ? world.walkers+world.predators : 0,
+      costs:[sim-start,visibility-sim,terrain-visibility,props-terrain,actors-props,items-actors,end-items]});
+    const meter=el('fpsMeter');
+    if(text && !meter.hidden) meter.textContent=text;
+  }
   let match, lastSave=-Infinity, logSize=0;
   function append(line) {
     match.log.push(line);
@@ -105,7 +117,10 @@ const Field = (() => {
     try {
       const key=prefix+match.start;
       const old=keys().filter(k=>k!==key);
-      const data=JSON.stringify({...match,review:telemetry.summary()});
+      const review=telemetry.summary();
+      const canvas=el('canvas');
+      review.graphics=graphics.summary(canvas.width+'×'+canvas.height);
+      const data=JSON.stringify({...match,review});
       while(true) {
         try { localStorage.setItem(key,data); break; }
         catch(error) {
@@ -120,6 +135,7 @@ const Field = (() => {
   window.addEventListener('pagehide',save);
   document.addEventListener('visibilitychange',()=>{
     telemetry.frame(null);
+    graphics.reset();
     if(document.hidden && match?.outcome==='Interrupted') save();
   });
   function report({state,world,decisions,accepted,caps}) {
@@ -189,12 +205,14 @@ const Field = (() => {
         section.add(new Option('Complete report','all'));
         section.add(new Option('Round review','summary'));
         section.add(new Option('Director decisions','decisions'));
+        if(review.graphics) section.add(new Option('Graphics performance','graphics'));
         review.histories.forEach((p,i)=>section.add(new Option(p.label,String(i))));
       }
       section.onchange=()=>{
         const key=section.value;
         const text=!review || key==='decisions' ? raw : key==='summary' ? review.text :
-          key==='all' ? [review.text,'SURVIVOR HISTORIES',...review.histories.map(p=>p.text),'DIRECTOR DECISIONS',raw].join('\n\n') :
+          key==='graphics' ? review.graphics :
+          key==='all' ? [review.text,...(review.graphics?[review.graphics]:[]),'SURVIVOR HISTORIES',...review.histories.map(p=>p.text),'DIRECTOR DECISIONS',raw].join('\n\n') :
           review.histories[Number(key)].text;
         log.value=[...header,text].join('\n');
         log.scrollTop=0;
@@ -218,5 +236,5 @@ const Field = (() => {
     };
     el('history').showModal();
   }
-  return {update,mate,shot,report,history,options,event:telemetry.event,loadout:telemetry.loadout};
+  return {renderFrame,update,mate,shot,report,history,options,event:telemetry.event,loadout:telemetry.loadout};
 })();
