@@ -1,5 +1,6 @@
 #include "solocombat.h"
 #include "solosupply.h"
+#include "solowalker.h"
 // Included only by the browser solo build's embedded mode 22 server.
 // Slot zero is the local browser. CPU slots share its map and physics, but have
 // their own server weapons, team membership, life timers and extraction state.
@@ -200,18 +201,18 @@ namespace solo
                !c.state.mag[k.type(k.active)] && !c.state.ammo[k.type(k.active)])
             {
                 sololoot::firearm item;
-                if(sololoot::nearby(c,item) >= 0 && item.type != k.type(1-k.active))
+                if(sololoot::nearby(c,item) != -1 && item.mag+item.reserve > 0)
                 {
                     sololoot::interact(c);
                     return k.type(k.active);
                 }
             }
-            // Two exhausted firearms leave no free slot. Select a spent
-            // weapon at a cache so the normal ammo or swap action can run.
+            // Matching ammo collects automatically. Draw a spent firearm
+            // only when we need to swap it for a different type.
             if(best == sololoot::KNIFE_SLOT && k.type(0) >= 0 && k.type(1) >= 0)
             {
                 sololoot::firearm item;
-                if(sololoot::nearby(c,item) != -1 && item.mag+item.reserve > 0) best = k.type(1) == item.type ? 1 : 0;
+                if(sololoot::nearby(c,item) != -1 && item.mag+item.reserve > 0) best = 0;
             }
             if(best != k.active) sololoot::draw(c.clientnum, best);
             else if(best != sololoot::KNIFE_SLOT && !c.state.mag[k.type(best)]) sololoot::reload(c.clientnum);
@@ -315,7 +316,8 @@ namespace solo
             if(item.type == I_HEALTH && c.state.health < 80) distance *= c.state.health < 40 ? .2f : .65f;
             else if(weapon >= 0)
             {
-                if(sololoot::matching(c,weapon) && sololoot::collected[c.clientnum].find(i) >= 0) continue;
+                int slot = sololoot::carried(sololoot::kits[c.clientnum],weapon);
+                if(slot >= 0 && (!sololoot::room(c,slot) || sololoot::collected[c.clientnum].find(i) >= 0)) continue;
                 if(dry) distance *= .3f;
                 else if(gun == GUN_KNIFE) continue; // a loaded firearm is being drawn
                 else if(gun == GUN_PISTOL && weapon != GUN_PISTOL && sololoot::freehand(sololoot::kits[c.clientnum],weapon)>=0) distance *= .6f;
@@ -1011,18 +1013,15 @@ namespace solo
                     if(k.type(0) < 0 || k.type(1) < 0) sololoot::interact(c);
                     else if(k.active < sololoot::KNIFE_SLOT && k.doing == sololoot::READY)
                     {
-                        // At a matching cache, draw a spent secondary so normal
-                        // ammo collection can refill it without losing the pistol.
+                        // Swap the empty spare first so we keep the last loaded gun.
                         int spare = 1-k.active;
                         bool low = c.state.mag[c.state.gunselect]+c.state.ammo[c.state.gunselect] < (c.state.gunselect == GUN_SNIPER ? 4 : 12);
                         sololoot::firearm item;
-                        if((low || k.slots[spare].mag+k.slots[spare].reserve == 0) &&
-                           sololoot::nearby(c,item) != -1 && item.mag+item.reserve > 0)
+                        if(low && sololoot::nearby(c,item) != -1 && item.mag+item.reserve > 0)
                         {
-                            if(item.type == k.type(spare)) sololoot::draw(i,spare);
-                            else if(low && k.slots[spare].mag+k.slots[spare].reserve == 0 && hasrounds(c))
+                            if(k.slots[spare].mag+k.slots[spare].reserve == 0 && hasrounds(c))
                                 sololoot::draw(i,spare);
-                            else if(low) sololoot::interact(c);
+                            else sololoot::interact(c);
                         }
                     }
                 }

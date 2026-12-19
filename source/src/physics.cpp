@@ -898,6 +898,14 @@ void updatecrouch(playerent *p, bool on)
 
 void crouch(bool on)
 {
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(m_fourteam && !editmode)
+    {
+        if(on && player1->state == CS_ALIVE && !player1->combat.downed && !intermission && !ispaused)
+            player1->trycrouch = !player1->trycrouch;
+        return;
+    }
+#endif
     if(player1->isspectating() && on) return;
     player1->trycrouch = on;
 }

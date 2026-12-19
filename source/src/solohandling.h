@@ -31,7 +31,6 @@ namespace sololoot
     }
 
     // Only the equipped slot uses the engine's type-indexed live ammo counters.
-    // Two pistols can therefore keep different magazines.
     static firearm current(client &c)
     {
         const kit &k = kits[c.clientnum];
@@ -148,10 +147,19 @@ namespace sololoot
         return true;
     }
 
-    static bool matching(const client &c, int g)
+    static int carried(const kit &k, int g)
     {
+        if(g >= 0) loopi(KNIFE_SLOT) if(k.type(i) == g) return i;
+        return -1;
+    }
+
+    static int room(const client &c, int slot)
+    {
+        if(slot < 0) return 0;
         const kit &k = kits[c.clientnum];
-        return k.active < KNIFE_SLOT && k.type(k.active) == g;
+        const firearm &w = k.slots[slot];
+        const int reserve = slot == k.active ? c.state.ammo[w.type] : w.reserve;
+        return max(0, 6*capacity(w.type) - reserve);
     }
 
     static int nearby(client &c, firearm &item)
@@ -163,11 +171,11 @@ namespace sololoot
             const server_entity &e = sg->sents[i];
             int g = gun(e.type);
             if(e.type == I_GRENADE && !c.clientnum && kits[0].grenades < MAX_GRENADES) g = GUN_GRENADE;
-            if(g < 0 || matching(c,g) || !e.spawned || !ents.inrange(i) || !reachable(c, vec(e.x,e.y,ents[i].z), best)) continue;
+            if(g < 0 || carried(kits[c.clientnum],g) >= 0 || !e.spawned || !ents.inrange(i) || !reachable(c, vec(e.x,e.y,ents[i].z), best)) continue;
             item = g == GUN_GRENADE ? firearm(g,1) : fresh(g);
             id = i;
         }
-        loopv(loose) if(!matching(c,loose[i].item.type) && reachable(c, loose[i].foot, best))
+        loopv(loose) if(carried(kits[c.clientnum],loose[i].item.type) < 0 && reachable(c, loose[i].foot, best))
         {
             id = loose[i].id;
             item = loose[i].item;
@@ -206,30 +214,35 @@ namespace sololoot
             const server_entity &e = sg->sents[id];
             if(c.state.o.dist(vec(e.x,e.y,ents[id].z)) > REACH) taken.remove(i);
         }
-        if(k.active >= KNIFE_SLOT || (k.doing != READY && k.doing != RELOAD)) return;
-        int g = k.type(k.active), rounds = 0;
+        if(k.doing == SWAP || k.doing == RISE || (k.type(0) < 0 && k.type(1) < 0)) return;
+        const auto collect = [&](int id, const vec &foot, int g, int rounds)
+        {
+            int slot = carried(k,g);
+            int add = min(rounds, room(c,slot));
+            float reach = REACH;
+            if(!add || !reachable(c,foot,reach)) return;
+            if(slot == k.active)
+            {
+                c.state.ammo[g] += add;
+                getclient(cn)->ammo[g] = c.state.ammo[g];
+                k.slots[slot] = current(c);
+            }
+            else k.slots[slot].reserve += add;
+            consume(c,id);
+        };
         loopv(sg->sents)
         {
             const server_entity &e = sg->sents[i];
-            if(!e.spawned || gun(e.type) != g || !ents.inrange(i) || taken.find(i) >= 0) continue;
-            float reach = REACH;
-            if(!reachable(c, vec(e.x,e.y,ents[i].z), reach)) continue;
-            rounds += fresh(g).reserve;
-            consume(c, i);
+            int g = gun(e.type);
+            if(!e.spawned || g < 0 || !ents.inrange(i) || taken.find(i) >= 0) continue;
+            collect(i,vec(e.x,e.y,ents[i].z),g,fresh(g).reserve);
         }
         loopvrev(loose)
         {
             const firearm &item = loose[i].item;
-            float reach = REACH;
-            if(item.type != g || !reachable(c, loose[i].foot, reach)) continue;
             // A discarded firearm cannot create ammunition by being dropped.
-            rounds += min(item.mag + item.reserve, fresh(g).reserve);
-            consume(c, loose[i].id);
+            collect(loose[i].id,loose[i].foot,item.type,min(item.mag + item.reserve, fresh(item.type).reserve));
         }
-        if(!rounds) return;
-        c.state.ammo[g] += rounds;
-        getclient(cn)->ammo[g] = c.state.ammo[g];
-        k.slots[k.active] = current(c);
     }
 
     static void acquire(client &c, int id, firearm item, int slot)
@@ -314,6 +327,11 @@ namespace sololoot
             const server_entity &e = sg->sents[i];
             if(!e.spawned || !ents.inrange(i)) continue;
             if(e.type == I_GRENADE ? kits[0].grenades >= MAX_GRENADES : gun(e.type) != GUN_SNIPER) continue;
+            if(e.type != I_GRENADE)
+            {
+                const int slot = carried(kits[0],GUN_SNIPER);
+                if(slot >= 0 && (!room(c,slot) || collected[0].find(i) >= 0)) continue;
+            }
             if(reachable(c,vec(e.x,e.y,ents[i].z),range)) nearest = i;
         }
         if(nearest < 0) return NULL;

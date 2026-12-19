@@ -13,6 +13,7 @@ struct infected : farmhand_actor
     int bruteState = HUNT, phaseEnd = 0, nextRush = 0, footstep = 0;
     vec heading = vec(0,0,0);
     float flinchSide = 0;
+    solo_walker::alarm alarm;
     solo_render::Wounds stains;
     bool falling() const { return !hp && lastmillis < removeAt; }
     vec aim = vec(0,0,0);
@@ -155,6 +156,7 @@ static int deploy(int kind, int id, int owner, int now)
     w.lurkUntil = kind == CRAWLER && slot%2 ? now+7000 : 0;
     w.held = w.lastFocus = -1;
     w.nextLeap = w.rampage = w.recover = 0;
+    w.alarm = solo_walker::alarm();
     w.spit = w.leaping = false;
     w.kind = kind;
     w.hp = health[kind];
@@ -282,6 +284,20 @@ void directinfected()
     EM_ASM({ Module.director.finish(); });
 }
 
+static void alertwalkers(const infected &victim, int now)
+{
+    const int slot = int(&victim - &zombie(0));
+    loopi(WALKER_CAP)
+    {
+        infected &w = zombie(i);
+        if(!w.hp || w.kind != WALKER || i == slot) continue;
+        if(!w.alarm.hear(slot,w.o.squareddist(victim.o),now)) continue;
+        // Sound gives a location, never a lock on an unseen attacker.
+        if(w.focus < 0 && !w.strike)
+            investigate(w,vec(victim.o).sub(vec(0,0,victim.eyeheight)),now);
+    }
+}
+
 static void hurtinfected(infected &w, int damage, const vec &noise, int shooter = 0,
                          const vec *impact = NULL, bool headshot = false)
 {
@@ -289,6 +305,7 @@ static void hurtinfected(infected &w, int damage, const vec &noise, int shooter 
     int target = -int(&w - &zombie(0)) - 1;
     damage = min(w.hp, damage);
     w.hp -= damage;
+    if(w.kind == WALKER) alertwalkers(w,sg->gamemillis);
     solo_event("zombieHit", shooter, target, damage, w.kind);
     // Visual recoil never changes targeting, hitboxes, speed or strike timers.
     const float distance = camera1 ? camera1->o.dist(w.o) : 1e9f;
@@ -514,7 +531,7 @@ static void track(infected &w, int now)
 }
 
 // The Walker rig uses the pain and jump channels for two faster run cycles.
-// Derive the gait from remaining health so losing a target cannot reset it.
+// Wound speed persists even after a sound alert expires.
 struct pursuit
 {
     float speed;
@@ -528,7 +545,7 @@ static pursuit gait(const infected &w)
     if(w.kind == APEX && w.rampage > sg->gamemillis) return {10.f,ANIM_RUN};
     if(w.kind != WALKER) return {w.kind == STALKER ? 12.f : 7.f, ANIM_RUN};
     if(w.hp <= WALKER_HP/3) return {10.4f, ANIM_JUMP};
-    if(w.hp < WALKER_HP) return {8.32f, ANIM_PAIN};
+    if(w.hp < WALKER_HP || w.alarm.running(sg->gamemillis)) return {8.32f, ANIM_PAIN};
     return {5.2f, ANIM_RUN};
 }
 
