@@ -25,8 +25,43 @@ static int rolefor(client &c, client *leader)
     return guard == &c ? REAR : SCOUT;
 }
 
-// One owner for each approach. Keep an accepted helper or a previous claim,
-// then favor a nearby, healthy CPU. A valid human intent wins new claims.
+// Allow time for turns and acceleration at roughly ten map units per second.
+// Only server-confirmed progress counts toward the remaining channel.
+static int rescueMs(const client &helper, const client &patient, int now)
+{
+    if(patient.life.helper == helper.clientnum && helper.life.intent == patient.clientnum &&
+       patient.life.started > 0 && canassist(helper,patient))
+        return max(0,outbreak_round::REVIVE_MS - (now-patient.life.started));
+    const float walk = max(0.f,helper.state.o.dist(patient.state.o)-outbreak_round::REVIVE_RANGE);
+    return outbreak_round::REVIVE_MS + int(walk*100);
+}
+
+static bool canLeaveTogether(const client &helper, const client &patient, int now, int duration, int margin)
+{
+    if(!outbreak_round::exit_open(now)) return true;
+    if(solo_director::seats - sg->outbreakwinners < 2) return false;
+    const vec &exit = sg->outbreakexit;
+    const int hold = solo_director::defense.remaining;
+    const float distance = max(patient.state.o.dist(exit),helper.state.o.dist(exit));
+    const int travel = int(max(0.f,distance-4)*100);
+    const int ready = duration + sololoot::RISE_MS;
+    // A rescuer outside the ring cannot also run down the defense clock.
+    int need = distance <= solo_director::defenseClock::RADIUS ? max(hold,ready) : hold+ready;
+    if(need+travel+margin >= outbreak_round::DURATION_MS-now) return false;
+    if(hold || canassist(helper,patient)) return true;
+
+    // Boarding is automatic. Do not promise a rescue through the open exit.
+    vec to = vec(patient.state.o).sub(helper.state.o);
+    to.z = 0;
+    float length = max(.01f,to.magnitude());
+    to.div(length);
+    vec delta = vec(exit).sub(helper.state.o);
+    float along = clamp(delta.dot(to),0.f,max(0.f,length-outbreak_round::REVIVE_RANGE));
+    delta.sub(to.mul(along));
+    return !outbreak_round::inside(delta.x,delta.y,delta.z);
+}
+
+// One owner per approach. An accepted helper or human intent takes priority.
 static int rescuer(client &patient, int now)
 {
     int current = patient.life.helper;
@@ -41,11 +76,13 @@ static int rescuer(client &patient, int now)
         brain &m = minds[i];
         if(!rescueteam(h,patient) || !available(&h) || now < m.retryRescue ||
            solo_director::conduct[i].level(now)==solo_safety::DISTRUST ||
-           (m.patient >= 0 && m.patient != patient.clientnum)) continue;
+           (h.life.intent >= 0 && h.life.intent != patient.clientnum)) continue;
         float gap = h.state.o.dist(patient.state.o);
-        if(gap > 55 || patient.life.bleedend-now <= outbreak_round::REVIVE_MS + gap*40) continue;
+        int duration = rescueMs(h,patient,now);
+        if(gap > 55 || patient.life.bleedend-now <= duration ||
+           !canLeaveTogether(h,patient,now,duration,profiles[planFor(h).style].rescueMarginMs)) continue;
         if(m.patient == patient.clientnum) return i;
-        float score = gap + (h.state.health < 45 ? 15 : 0) + (now < m.retreatUntil ? 14 : 0)
+        float score = gap + (m.patient >= 0 ? 20 : 0) + (h.state.health < 45 ? 15 : 0) + (now < m.retreatUntil ? 14 : 0)
                       - (m.role == SUPPORT ? 8 : 0);
         if(score < best) { owner = i; best = score; }
     }
@@ -64,7 +101,7 @@ static void rescuejob(client &c, brain &b, int patient, int cover)
 
 // A rescue is reconsidered at every decision. Check danger at the body,
 // even if the prospective helper is still safe behind cover.
-static bool exposed(const client &patient, int now)
+static bool exposed(const client &patient, int now, int duration = 0)
 {
     const vec body = bodypoint(patient);
     if(solo_director::conduct[patient.clientnum].level(now)==solo_safety::DISTRUST) return true;
@@ -85,7 +122,11 @@ static bool exposed(const client &patient, int now)
     loopi(POOL)
     {
         const infected &w = zombie(i);
-        if(!w.hp || w.o.squareddist(body)>8*8 || !visible(w.o,body)) continue;
+        if(!w.hp) continue;
+        float gap = w.o.squareddist(body);
+        if(duration && w.focus == patient.clientnum && gap <= 32*32 &&
+           contactMs(w,sqrtf(gap)) <= duration && visible(w.o,body)) return true;
+        if(gap>8*8 || !visible(w.o,body)) continue;
         if(w.strike || w.focus==patient.clientnum || ++close>=2) return true;
     }
     loopi(PREDATOR_CAP)
@@ -100,7 +141,8 @@ static bool exposed(const client &patient, int now)
     return false;
 }
 
-static client *coordinate(client &c, brain &b, int now, bool unsafe, bool board)
+static client *coordinate(client &c, brain &b, int now, bool unsafe, bool board,
+                          const pressure &local, const judgement &style)
 {
     client *leader = squadleader(c);
     b.role = rolefor(c,leader);
@@ -111,7 +153,8 @@ static client *coordinate(client &c, brain &b, int now, bool unsafe, bool board)
         b.formationAt = now+2000;
     }
     int patient = -1, cover = -1;
-    float best = 65;
+    bool threatened = false;
+    float best = 65, highest = -1e6f;
     b.unsafeBody = -1;
     unsafe = unsafe || solo_director::conduct[c.clientnum].level(now)==solo_safety::DISTRUST;
     if(unsafe) b.retryRescue = now+800;
@@ -120,8 +163,12 @@ static client *coordinate(client &c, brain &b, int now, bool unsafe, bool board)
         client &other = *clients[i];
         if(!rescueteam(other,c) || !other.life.bleedend || !attackable(&other)) continue;
         float gap = c.state.o.dist(other.state.o);
-        if(gap > 65 || (board && other.life.helper != c.clientnum)) continue;
-        if(unsafe || exposed(other,now))
+        if(gap > 65) continue;
+        int duration = rescueMs(c,other,now);
+        int slack = other.life.bleedend-now-duration;
+        const int margin = style.rescueMarginMs + (c.state.health < 35 ? 300 : 0);
+        if(slack <= 0 || !canLeaveTogether(c,other,now,duration,margin)) continue;
+        if(unsafe || exposed(other,now,duration+margin))
         {
             if(b.unsafeBody < 0 || gap < c.state.o.dist(clients[b.unsafeBody]->state.o)) b.unsafeBody = i;
             continue;
@@ -129,13 +176,21 @@ static client *coordinate(client &c, brain &b, int now, bool unsafe, bool board)
         int helper = rescuer(other,now);
         if(helper == c.clientnum)
         {
-            patient = i;
-            cover = -1;
-            break;
+            if(local.contact <= duration+margin) { threatened = true; continue; }
+            if(other.life.helper == c.clientnum && c.life.intent == i && canassist(c,other))
+            {
+                patient = i;
+                break;
+            }
+            // Compare every viable patient. Scarce bleed time and a short
+            // approach take precedence over roster order.
+            float value = 30000.f/(500+slack) - gap + (b.patient == i ? 4 : 0);
+            if(value > highest) { patient = i; highest = value; }
         }
-        if(gap < best && !board) { cover = i; best = gap; }
+        else if(helper >= 0 && gap < best && !board) { cover = i; best = gap; }
     }
-    rescuejob(c,b,patient,cover);
+    if(threatened && patient < 0) b.retryRescue = now+400;
+    rescuejob(c,b,patient,patient < 0 ? cover : -1);
     return patient < 0 ? NULL : clients[patient];
 }
 

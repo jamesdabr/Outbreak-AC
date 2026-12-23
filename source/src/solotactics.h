@@ -1,10 +1,4 @@
 // Blackwood Solo only. Only public or earned intel can guide a squad during RUN.
-enum approach { AGGRESSIVE, CAUTIOUS, OPPORTUNIST, OBJECTIVE };
-struct squadplan
-{
-    int style, departure, rank;
-};
-static squadplan plans[OUTBREAK_TEAM_COUNT], independentPlans[SLOTS];
 static int nextPair;
 static bool seeksPartner(int id)
 {
@@ -149,7 +143,7 @@ static solo_run::task detourFor(client &c, const squadplan &plan, int now, int &
     return NONE;
 }
 
-static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &plan, int here)
+static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &plan, int here, const pressure &local)
 {
     const bool exit = outbreak_round::exit_open(now);
     const bool board = exit && solo_director::canboard();
@@ -177,15 +171,14 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
     // Fresh redeployments need a weapon before crossing the map. During
     // defense only divert to nearby supplies while still outside the zone.
     float radius = solo_supply::radius(unarmed,b.regroup,fleeing,exit,candidate >= 0,cautious);
+    vec pickup;
     if(!board && (!exit || !inperimeter(c)))
-        b.loot = supply(c,gun,now,radius,unarmed,unarmed || exit ? NULL : leader,leash);
-    if(b.loot >= 0)
+        b.loot = supply(c,gun,now,radius,unarmed,unarmed || exit ? NULL : leader,leash,local,pickup);
+    if(b.loot != -1)
     {
-        const server_entity &item = sg->sents[b.loot];
-        vec goal(item.x,item.y,ents[b.loot].z);
         b.retarget = 0;
-        b.goal = nearest(goal);
-        return goal;
+        b.goal = nearest(pickup);
+        return pickup;
     }
     if(!exit && !leader && !fleeing && waitforgroup(c,b,now))
     {

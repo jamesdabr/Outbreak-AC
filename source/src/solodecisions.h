@@ -1,0 +1,121 @@
+// Blackwood Solo. Profiles change choices, never damage, movement or perception.
+enum approach { AGGRESSIVE, CAUTIOUS, OPPORTUNIST, OBJECTIVE };
+struct squadplan
+{
+    int style, departure, rank;
+};
+static squadplan plans[OUTBREAK_TEAM_COUNT], independentPlans[SLOTS];
+
+static squadplan planFor(const client &c)
+{
+    if(ob_browser_map::rogues) return independentPlans[c.clientnum];
+    if(solorogue(c.clientnum)) return {OPPORTUNIST, outbreak_round::PHASE_MS, c.clientnum%3};
+    return plans[team_base(c.team)];
+}
+
+struct judgement
+{
+    int fightRange, coverRange, breakAt, retreatMs, rescueMarginMs;
+    bool shareMedicine;
+};
+
+static const judgement profiles[] = {
+    // Self, ally, pursuers, retreat time, safety margin, yield a kit.
+    {32, 27, 3, 4500, 250, true},  // Aggressive
+    {20, 31, 2, 8000, 650, true},  // Cautious
+    {28, 20, 2, 6500, 500, false}, // Opportunistic
+    {27, 32, 3, 5500, 400, true}   // Objective
+};
+
+static bool covered(const client &c, int target, int now)
+{
+    for(int i = 1; i < clients.length() && i < SLOTS; ++i)
+        if(i != c.clientnum && rescueteam(*clients[i],c) && available(clients[i]) &&
+           minds[i].cover == target && minds[i].coverUntil > now) return true;
+    return false;
+}
+
+// Use the same speeds as the live actors. A leap, charge or ranged
+// wind-up can interrupt a rescue long before ordinary melee range.
+static int contactMs(const infected &w, float distance)
+{
+    if(w.strike || w.leaping || w.bruteState == infected::BRACE || w.bruteState == infected::RUSH) return 0;
+    const float reach = w.kind == STALKER ? 13.f : w.kind == SCREAMER ? 24.f :
+                        w.kind == APEX ? 9.f : w.kind == BRUTE ? 4.f : 3.2f;
+    return int(1000*max(0.f,distance-reach)/gait(w).speed);
+}
+
+struct pressure
+{
+    int ids[POOL], count = 0, chasing = 0, closest = -1, attacking = -1;
+    int priority = -1, contact = 60000;
+    float distance = 33;
+
+    void observe(const playerent &d, int cn)
+    {
+        const client &c = *clients[cn];
+        const judgement &style = profiles[planFor(c).style];
+        float best = 1e6f;
+        loopi(POOL)
+        {
+            const infected &w = zombie(i);
+            if(!w.hp) continue;
+            float range = d.o.dist(w.o);
+            if(range > 32 || !visible(d.o,w.o)) continue;
+            if(range < distance) { distance = range; closest = i; }
+            if(range <= 25)
+            {
+                ids[count++] = i;
+                if(w.focus == cn) ++chasing;
+            }
+            const bool self = w.focus == cn;
+            if(self)
+            {
+                contact = min(contact,contactMs(w,range));
+                if((w.strike || w.leaping || w.bruteState == infected::BRACE || w.bruteState == infected::RUSH) &&
+                   (attacking < 0 || range < d.o.dist(zombie(attacking).o))) attacking = i;
+            }
+            else if(!clients.inrange(w.focus) || !rescueteam(c,*clients[w.focus]) ||
+                    !attackable(clients[w.focus])) continue;
+
+            // An idle Walker must not hide an attacker closing on a teammate.
+            float score = range;
+            if(!self)
+            {
+                const client &mate = *clients[w.focus];
+                score = w.o.dist(bodypoint(mate)) + .25f*range - .2f*style.coverRange;
+                if(mate.life.intent >= 0 || mate.state.health < 35) score -= 6;
+            }
+            if(range > (self ? style.fightRange : style.coverRange)) score += 32;
+            if(covered(c,i,sg->gamemillis)) score += 32;
+            if(score < best) { best = score; priority = i; }
+        }
+    }
+
+    int target() const
+    {
+        if(distance < 8) return closest;
+        if(attacking >= 0) return attacking;
+        return priority >= 0 ? priority : closest;
+    }
+
+    float exposure(const vec &foot) const
+    {
+        float risk = 0;
+        loopi(count) risk += max(0.f,16.f-foot.dist(zombie(ids[i]).o));
+        return risk;
+    }
+};
+
+static bool yieldMedicine(const client &c, const vec &foot)
+{
+    if(c.state.health < 40 || !profiles[planFor(c).style].shareMedicine) return false;
+    loopv(clients)
+    {
+        client *mate = clients[i];
+        if(mate == &c || !rescueteam(c,*mate) || !available(mate) ||
+           mate->state.health+15 >= c.state.health || mate->state.o.dist(foot) > 24) continue;
+        if(visible(bodypoint(*mate),vec(foot).add(vec(0,0,1)))) return true;
+    }
+    return false;
+}

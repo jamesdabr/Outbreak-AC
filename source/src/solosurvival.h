@@ -1,37 +1,4 @@
-// Included inside solo. Only visible infected contribute to local pressure.
-// Keep the bot's route intact while choosing a short, walkable step in aim space.
-struct pressure
-{
-    int ids[POOL], count = 0, chasing = 0, closest = -1, attacking = -1;
-    float distance = 33;
-
-    void observe(const playerent &d, int cn)
-    {
-        loopi(POOL)
-        {
-            infected &w = zombie(i);
-            if(!w.hp) continue;
-            float range = d.o.dist(w.o);
-            if(range > 32 || !visible(d.o,w.o)) continue;
-            if(range < distance) { distance = range; closest = i; }
-            if(w.focus == cn && (w.strike || w.leaping || w.bruteState == infected::BRACE ||
-               w.bruteState == infected::RUSH) && (attacking < 0 || range < d.o.dist(zombie(attacking).o)))
-                attacking = i;
-            if(range > 25) continue;
-            ids[count++] = i;
-            if(w.focus == cn) ++chasing;
-        }
-    }
-};
-
-static bool covered(const client &c, int target, int now)
-{
-    for(int i = 1; i < clients.length() && i < SLOTS; ++i)
-        if(i != c.clientnum && rescueteam(*clients[i],c) && available(clients[i]) &&
-           minds[i].cover == target && minds[i].coverUntil > now) return true;
-    return false;
-}
-
+// Short, walkable steps in aim space keep the bot's route intact.
 static void decide(client &c, brain &b, int now, const char *action, const pressure &p, int ammo)
 {
     if(b.action == action && now < b.sample) return;
@@ -59,8 +26,12 @@ static void chooseflank(const playerent &d, brain &b, const pressure &p, const v
     b.flankUntil = now+1600;
 }
 
-static void evade(playerent &d, brain &b, const pressure &p, const vec &route, bool retreat, int now, const playerent *shooter = NULL)
+enum maneuver { FREE_MOVE, DEFEND_RING, BOARD_AROUND_PACK };
+
+static void evade(playerent &d, brain &b, const pressure &p, const vec &route, bool retreat, int now,
+                  const playerent *shooter = NULL, maneuver mode = FREE_MOVE)
 {
+    const bool defend = mode == DEFEND_RING, boarding = mode == BOARD_AROUND_PACK;
     const float yaw = (d.yaw-90)*RAD;
     const vec forward(cosf(yaw),sinf(yaw),0), left(forward.y,-forward.x,0);
     const float length = max(1.f,sqrtf(route.sqrxy()));
@@ -73,14 +44,35 @@ static void evade(playerent &d, brain &b, const pressure &p, const vec &route, b
         vec step = vec(forward).mul(move).add(vec(left).mul(side));
         if(move && side) step.mul(.707107f);
         float score = step.dot(route)/length;
+        if(defend)
+        {
+            vec ahead = vec(d.o).add(vec(step).mul(6)).sub(sg->outbreakexit);
+            float radius = sqrtf(ahead.sqrxy());
+            if(p.chasing >= 2 && !shooter)
+            {
+                // Circle the exit so the pack trails to one side of the
+                // boarding lane. Leave space to dodge a close attacker.
+                vec tangent(-ahead.y,ahead.x,0);
+                score = .3f*score + 2.f*step.dot(tangent)/max(6.f,radius);
+                score -= .45f*max(0.f,radius-12);
+            }
+            score -= 3.f*max(0.f,radius-(solo_director::defenseClock::RADIUS-2));
+        }
         if(now < b.hold) score += .35f*step.dot(b.heading);
         // Penalize the most dangerous approach as well as the crowd's average.
-        float worst = 0, sum = 0;
+        float worst = 0, sum = 0, clearance = 16;
         loopi(p.count)
         {
             vec away = vec(d.o).sub(zombie(p.ids[i]).o);
             float dist = max(1.f,sqrtf(away.sqrxy()));
             float gain = step.dot(away)/dist * min(1.f,10.f/dist);
+            if(boarding)
+            {
+                // Measure clearance along the next 15 units of this lane.
+                float travel = clamp(-away.dot(step),0.f,15.f);
+                float crossing = vec(away).add(vec(step).mul(travel)).sqrxy();
+                clearance = min(clearance,sqrtf(crossing));
+            }
             worst = min(worst,gain);
             sum += gain;
         }
@@ -96,9 +88,10 @@ static void evade(playerent &d, brain &b, const pressure &p, const vec &route, b
             if(dist < (windup && w.kind==APEX ? 10 : 6))
                 score += 5.f*step.dot(away)/max(.1f,dist);
         }
-        const bool flank = now < b.flankUntil && p.distance >= 8;
+        const bool flank = !defend && now < b.flankUntil && p.distance >= 8;
         if(flank) score += 1.65f*step.dot(b.flank);
-        score += 2.f*worst + (retreat && !flank ? 3.f : .65f)*sum/max(1,p.count);
+        if(boarding) score += worst - .5f*max(0.f,10.f-clearance);
+        else score += 2.f*worst + (defend && p.chasing ? 4.f : retreat && !flank ? 3.f : .65f)*sum/max(1,p.count);
         // Only spend extra visibility checks during an exposed firefight.
         // Lateral movement helps when no nearby step breaks line of sight.
         if(shooter) score += .8f*fabsf(step.dot(left));
@@ -125,10 +118,40 @@ static void evade(playerent &d, brain &b, const pressure &p, const vec &route, b
     if(now >= b.hold || chosen.dot(b.heading) < .5f) { b.heading = chosen; b.hold = now+800; }
 }
 
+// When boarding opens, don't double back straight through a pursuing pack.
+// Use a short lateral step until the direct lane clears. Keep following
+// the map route behind walls or when there is no time for a detour.
+static bool skirtPack(const client &c, playerent &d, brain &b, const pressure &p, int now)
+{
+    if(c.state.health >= 35 || p.count < 2) return false;
+    vec to = vec(sg->outbreakexit).sub(c.state.o);
+    to.z = 0;
+    float gap = to.magnitude();
+    if(gap <= 5 || gap > solo_director::defenseClock::RADIUS ||
+       gap*100+500 >= outbreak_round::DURATION_MS-now ||
+       !visible(d.o,vec(sg->outbreakexit).add(vec(0,0,d.eyeheight)))) return false;
+    to.div(gap);
+    evade(d,b,p,to,false,now,NULL,BOARD_AROUND_PACK);
+    return true;
+}
+
 // Search only the local, bidirectional Blackwood grid. Prefer a clear first
 // step away from the crowd and somewhere nearby teammates can rally.
 static int fallbackNode(const client &c, const pressure &p, int here, int now)
 {
+    // Keep the close pressure count local. Check the visible stretch beyond
+    // it only when choosing a route, once per actor rather than per node.
+    vec hazards[POOL];
+    int total = 0;
+    const vec eye = getclient(c.clientnum)->o;
+    loopi(POOL)
+    {
+        const infected &w = zombie(i);
+        if(!w.hp || eye.squareddist(w.o) > 55*55 || !visible(eye,w.o)) continue;
+        vec offset = vec(w.o).sub(c.state.o);
+        offset.z = 0;
+        hazards[total++] = offset;
+    }
     static uchar steps[MAX_NODES];
     static short first[MAX_NODES];
     memset(steps,255,nodecount);
@@ -160,7 +183,14 @@ static int fallbackNode(const client &c, const pressure &p, int here, int now)
         float range = delta.magnitude();
         if(range<35 || range>60) continue;
         float score = delta.dot(away) + 3*vec(nodes[first[at]]).sub(nodes[here]).dot(away) - 2*steps[at];
-        loopi(p.count) if(nodes[at].squareddist(zombie(p.ids[i]).o)<24*24) score-=20;
+        vec direction = vec(delta).div(range);
+        loopi(total)
+        {
+            float along = hazards[i].dot(direction);
+            if(along <= 0) continue;
+            float gap = vec(hazards[i]).sub(vec(direction).mul(min(along,range))).sqrxy();
+            if(gap < 18*18) score -= (18*18-gap)*.08f;
+        }
         for(int i=1;i<SLOTS && i<clients.length();++i)
         {
             const brain &mate = minds[i];
@@ -177,30 +207,47 @@ static int fallbackNode(const client &c, const pressure &p, int here, int now)
 }
 
 static bool withdrawFromHorde(client &c, brain &b, playerent &d, const pressure &p,
-                              int focus, client *enemy, bool returning, int now, bool board)
+                              client *enemy, bool returning, int now, bool board, bool defending,
+                              const judgement &style)
 {
-    if(board)
+    // A small incoming wave can be kited inside the defense ring. Against
+    // a close pack, a wounded bot needs room even if this pauses the hold.
+    const bool critical = c.state.health < 35 && p.chasing >= 3 && p.contact < 1800;
+    const int remaining = solo_director::defense.remaining;
+    const int spare = outbreak_round::DURATION_MS-now-remaining;
+    // Don't take a long fallback if it would use up the only boarding window.
+    const bool hold = defending && (spare <= style.retreatMs+4000 ||
+                                  (!critical && (p.chasing <= 3 || remaining <= 5000)));
+    if(board || hold || p.closest < 0)
     {
-        if(b.fallback>=0) { b.fallback=-1; b.regroupUntil=b.retreatUntil=0; }
+        if(b.fallback >= 0) { b.fallback = -1; b.retarget = b.retryRescue = 0; b.regroup = true; }
+        b.regroupUntil = b.retreatUntil = b.flankUntil = 0;
         return false;
     }
     bool last = ob_browser_map::rogues || !solorogue(c.clientnum);
     if(last) loopv(clients) if(i!=c.clientnum && rescueteam(c,*clients[i]) && available(clients[i]))
         { last=false; break; }
-    const bool overwhelmed = p.count>=6 || p.chasing>=3 ||
+    const bool overwhelmed = p.count>=6 || p.chasing>=style.breakAt ||
         (p.count>=3 && (p.distance<10 || c.state.health<50 || (b.noise[b.cursor] && now-b.noise[b.cursor]<=4000))) ||
-        (last && (p.chasing>=2 || (p.count>=2 && p.distance<12)));
-    if(overwhelmed && (b.fallback<0 || now>=b.retreatUntil))
+        (last && p.count>=2 && (p.distance<12 || c.state.health<50 || !hasrounds(c)));
+    const bool start = b.fallback < 0 || now >= b.retreatUntil;
+    // Sample the lane again as new packs come into view. A route change
+    // must not keep extending the original retreat deadline.
+    if(overwhelmed && (start || now >= b.retarget))
     {
         const int here=horde_routes::node(bodypoint(c));
         int site = here<0 ? -1 : fallbackNode(c,p,here,now);
         if(site>=0)
         {
             b.fallback=site;
-            b.abandoned=c.state.o;
-            b.retreatUntil=now+(last ? 10000 : 8000);
-            b.regroupUntil=b.retreatUntil+4000;
-            b.flankUntil=b.hearduntil=b.retarget=0;
+            if(start)
+            {
+                b.abandoned=c.state.o;
+                b.retreatUntil=now+style.retreatMs+(last ? 1000 : 0);
+                b.regroupUntil=b.retreatUntil+4000;
+            }
+            b.retarget=now+900;
+            b.flankUntil=b.hearduntil=0;
         }
     }
     if(b.fallback<0 || now>=b.regroupUntil)
@@ -231,7 +278,17 @@ static bool withdrawFromHorde(client &c, brain &b, playerent &d, const pressure 
     const bool arrived = vec(nodes[b.goal]).sub(d.o).sqrxy()<5*5;
     // Fire only at a close pursuer or an opponent currently firing on us.
     // Keep the movement decision independent of the aim direction.
-    infected *close = focus>=0 && p.distance<13 && !covered(c,focus,now) ? &zombie(focus) : NULL;
+    int focus = -1;
+    float range = 13;
+    loopi(p.count)
+    {
+        const int id = p.ids[i];
+        const infected &w = zombie(id);
+        if(w.focus != c.clientnum || covered(c,id,now)) continue;
+        float gap = d.o.dist(w.o);
+        if(gap < range) { focus = id; range = gap; }
+    }
+    infected *close = focus>=0 ? &zombie(focus) : NULL;
     client *rival = !close && returning && enemy ? enemy : NULL;
     if(close || rival)
     {

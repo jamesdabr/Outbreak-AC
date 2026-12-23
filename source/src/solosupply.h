@@ -17,7 +17,7 @@ namespace solo_supply
                 best = distance;
                 progress = now;
             }
-            else if(id >= 0 && now-progress >= 7000)
+            else if(id != -1 && now-progress >= 7000)
             {
                 skip = id;
                 retry = now+15000;
