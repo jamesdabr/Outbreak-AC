@@ -1,8 +1,8 @@
 # Blackwood Solo bot decisions
 
-[Version 1 decisions](RESULTS.md) · [Before Version 1 at 95fb552f](BASELINE.md) · [Live judgement rules](../../../source/src/solodecisions.h)
+[Current decisions](RESULTS.md) · [Earlier decisions at 95fb552f](BASELINE.md) · [Live judgement rules](../../../source/src/solodecisions.h)
 
-The tests exercise the Blackwood Solo decision tree for Squads and Rogues. The four profiles have different engagement ranges, retreat thresholds, rescue safety margins and willingness to share supplies. The bot reassesses the current situation each time it thinks. This version adds no relationship memory or training.
+The tests exercise the Blackwood Solo decision tree for Squads and Rogues. The four profiles have different engagement ranges, retreat thresholds, rescue safety margins and willingness to share supplies. The bot reassesses the current situation each time it thinks. These tests add no relationship memory or training.
 
 ## Changes you can reproduce
 
@@ -32,6 +32,33 @@ In standard E4, two pursuers start about four seconds away. With 15 seconds left
 
 [The simulator](simulation.h) samples one real bot every 200 ms for 5–16 seconds. It uses scripted actors, simple movement on a flat grid, a shared shot cadence and random hit rolls, immediate weapon equipping, and simplified damage and pickups. It omits the live map, Director, human responses and full ballistics. These percentages describe the selected encounters only. They cannot predict the extraction rate in a full match.
 
+## Two-bot coordination
+
+[Recorded comparisons](COORDINATION.md) · [Scenarios and experiments](coordination.h) · [Validation and scoring](coordination.py)
+
+Use `--coordination` to run two autonomous Squads bots for nine seconds. P2 reuses the positions and Walker targets from T4. In T4 the wounded teammate stands still. In P2 that teammate can move and shoot. The two tests also differ in slot assignments and seed coverage. Use the matched comparisons within P2 to estimate a rule's effect.
+
+Both bots run the current decision tree every 200 ms. The test can change individual commands after each decision. These rules are confined to the probe. They add no relationship memory, training or live AI changes.
+
+| Rule | What changes |
+| --- | --- |
+| Current | Use the two bots' own commands. |
+| Retreat | Below 35 HP with a pursuer within 19 units, favor steps that increase clearance while staying near a visible armed partner. |
+| Cover | When personal danger allows, shoot the nearest imminent visible attacker of a wounded or reviving partner with a clear firing lane. |
+| Both | Combine Retreat and Cover. |
+| Split | Add a preference for an unclaimed attacker to Both, using the existing 450 ms cover signal. |
+| Finish | Add a willingness to continue an accepted revive to Split if an armed partner has a clear shot at the lone pursuer and is free of pursuers. |
+| Deadline | Change only whether to continue an accepted revive. With at most 4.5 seconds to bleed-out, an armed partner and enough time, estimate incoming hits and require a health reserve after finishing. |
+| Combined (`risk` in the CSV) | Apply Deadline if Finish would still abandon the revive. |
+
+The experimental health reserves are 14 HP for Aggressive, 50 for Cautious, 75 for Opportunistic and 28 for Objective. They deliberately vary willingness to risk injury. They are hypotheses, and profile differences in these trials partly reflect those choices. One visible Walker hit costs 14 HP in the model. A helper can take a nonlethal hit while reviving. A stopped revive loses progress, and a second helper cannot stack progress.
+
+Each profile uses 50 seeds with both assignments of the injured or forward bot to slots 1 and 2. The two bots share their squad profile as in the game. Slot 1 thinks first and can signal its target to slot 2. Slot swaps also change leadership and sidestep direction. They test sensitivity to the combined effect. The bots have separate weapon clocks, movement inputs and shot rolls. Within each matched comparison, speeds and each role's random streams stay fixed across rules. Shots resolve against the same positions before movement, at most once per 600 ms per shooter, with 65% accuracy. Each bot begins with 30 rounds. Fast Walkers use 8.32 units per second instead of 5.2 before seeded speed variation.
+
+P1–P10 test survival and threat clearance. R1 starts with two potential helpers. R2–R9 start with one just-accepted revive and zero elapsed progress. A third survivor in slot 0 is the patient and stays still after rescue. R9 varies the helper's health from 14 to 100 HP, time to bleed-out from 3.2 to 6 seconds, the partner's position, and the positions of one or two Walkers. The same 50 layouts repeat across slots and profiles. Treat these as controlled comparisons on a flat floor. New casualties leave the simulation, and the test omits further rescues, player reactions, obstacles, the Director and full combat physics.
+
+The runner verifies every matching key, the quiet rescue, inactive rules in healthy controls, legal intervention counts and the recorded report. With `--out`, inspect `pair-scenes.csv`, `coordination.csv` and `coordination.md`. The opening actions are the native choices before each bot's own experimental adjustment. A negative `revive_ms` means no completed revive. A simultaneous request at the same target can be useful concentrated fire, so the test scores the outcome separately.
+
 ## Replay
 
 From the repo root, use Python 3 and a C++17 compiler. The default is `g++`. The native executable and extracted source live in a temporary directory.
@@ -42,9 +69,10 @@ python3 tests/outbreak/blackwood-decisions/run.py --out /tmp/blackwood-decisions
 python3 tests/outbreak/blackwood-decisions/run.py --sanitize --out /tmp/blackwood-sanitized
 cmp /tmp/blackwood-decisions/traces.csv /tmp/blackwood-sanitized/traces.csv
 python3 tests/outbreak/blackwood-decisions/run.py --encounters --out /tmp/blackwood-encounters
+python3 tests/outbreak/blackwood-decisions/run.py --coordination --out /tmp/blackwood-pairs
 ```
 
-The runner checks coverage and unique trial keys, compares the generated tables and full trace digest with [RESULTS.md](RESULTS.md), and fails on a difference. A match means the recorded behavior was reproduced. It does not judge whether a decision was good. Use `--out` to retain the observed report and CSV even when comparing a changed tree. The explicit `--record` option replaces the reference after review. The exact digest includes rounded movement and can depend on the compiler and math library.
+The runner checks coverage and unique trial keys, compares the generated tables and full trace digest with [RESULTS.md](RESULTS.md), and fails on a difference. A match means the recorded behavior was reproduced. It does not judge whether a decision was good. Use `--out` to retain the observed report and CSV even when comparing a changed tree. The explicit `--record` option replaces the reference after review, including [COORDINATION.md](COORDINATION.md) when paired with `--coordination`. The exact digest includes rounded movement and can depend on the compiler and math library.
 
 ## How the snapshot test works
 

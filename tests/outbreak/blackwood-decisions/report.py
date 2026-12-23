@@ -118,7 +118,7 @@ def summarize(raw):
         return sum(all(agree(case, seed, fields) for seed in SEEDS) for case in CASES)
 
     lines = [
-        "# Blackwood Solo decision system v1", "",
+        "# Blackwood Solo decision observations", "",
         f"All four styles chose the same action for every matched seed in **{unanimous(('action',))} of 40** cases. "
         f"With firing, equipment, rescue, pacts and timers included, they agreed in **{unanimous(TACTICS)} of 40**.", "",
         "Each cell covers 100 seeds. A single entry applies to all 100. "

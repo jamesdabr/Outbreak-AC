@@ -12,11 +12,14 @@ struct Command{
     int fire=-1,aid=-1; // Walker index, or -2 to fire at a visible hostile survivor
 };
 vec itemPoint(int i){return vec(ents[i].x,ents[i].y,0);}
-Command decision(int availableAt){
+Command decision(int availableAt,int id=subject){
     // The shot cadence is a common test-model control. The native function
     // still determines whether to fire, intended target, aid and movement.
+    auto& bot=roster[id];
+    auto& body=bodies[id];
+    auto& mind=minds[id];
     aimed=-1;bot.events.clear();mind.shot=availableAt;
-    thinkNow();
+    thinkNow(id);
     float a=(body.yaw-90)*RAD;
     vec dir(cosf(a)*body.move+sinf(a)*body.strafe,sinf(a)*body.move-cosf(a)*body.strafe,0);
     Command c{mind.action,unit(dir),-1,bot.life.intent};
@@ -85,7 +88,7 @@ void lives(World &w,int ms){
             ++w.stats.revives;
             c.life.bleedend=0;c.life.helper=-1;
             roster[h].life.intent=-1;
-            if(h==subject)mind.patient=-1;
+            minds[h].patient=-1;
             c.life.recoveruntil=clockMs+sololoot::RISE_MS;
             c.state.health=outbreak_round::REVIVE_HEALTH;
         }

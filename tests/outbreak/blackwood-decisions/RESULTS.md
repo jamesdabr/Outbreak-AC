@@ -1,4 +1,4 @@
-# Blackwood Solo decision system v1
+# Blackwood Solo decision observations
 
 All four styles chose the same action for every matched seed in **31 of 40** cases. With firing, equipment, rescue, pacts and timers included, they agreed in **20 of 40**.
 

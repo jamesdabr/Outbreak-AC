@@ -125,11 +125,11 @@ void setClock(int ms){
     clockMs=sg->gamemillis=ms;
     for(auto c:clients)if(c->isonrightmap)c->outbreakpositionmillis=ms;
 }
-void thinkNow(){
-    assert(solo_director::enabled() && available(&bot));
+void thinkNow(int id=subject){
+    assert(solo_director::enabled() && available(&roster[id]));
     if(ob_browser_map::rogues)updatePacts(clockMs);
-    think(bot,body,mind,clockMs);
-    assert(mind.action);
+    think(roster[id],bodies[id],minds[id],clockMs);
+    assert(minds[id].action);
 }
 void reset(int n,int style,int seed){
     randomStream.seed(seed);
@@ -387,7 +387,12 @@ void checkJudgement(int style){
 }
 }
 #include "simulation.h"
+#include "coordination.h"
 int main(int argc, char **argv){
+    if(argc==2 && !std::strcmp(argv[1],"--coordination")){
+        lab::pairs::run();
+        return 0;
+    }
     if(argc==2 && !std::strcmp(argv[1],"--encounters")){
         lab::runEncounters();
         return 0;
