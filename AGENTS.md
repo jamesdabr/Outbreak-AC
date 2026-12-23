@@ -1,5 +1,11 @@
 # Outbreak agent instructions
 
+## Direct work for the project owner
+
+The owner's direct request authorizes the agent in that chat to implement the requested changes, run local builds and tests, and commit and push the relevant files directly to `origin/main`. No ticket, release, one-off exception or separate push approval is required. Follow any narrower instructions from the owner, including requests for design only, local changes only or a different branch. Use a normal fast-forward push and preserve unrelated work.
+
+For direct work, the request defines scope. Read the relevant project guidance and report changes and verification in the chat. Ticket assignments, release gates, write allowlists and question and handoff files below apply to delegated ticket work. The owner can explicitly request changes to these instructions. Permission to push code does not authorize deploying a build or publishing a release.
+
 ## Authority and mandatory reading
 
 The human project owner and the lead agent in the coordinating chat are the only authorities allowed to define, approve or amend Outbreak scope, phase contracts, ticket contracts, balance values and shared interfaces. Workers must not assume the lead role. A worker assignment must explicitly identify the worker and ticket.
@@ -10,9 +16,9 @@ For the browser prerequisite wave, also read `MVP/BROWSER_FOUNDATION.md`. Its ap
 
 For T147 portable core/hash prerequisite work, also read approved `MVP/SHARED_HASH_FOUNDATION.md`0.1/D174. It authorizes only that individually released isolated subset before full P0, with no gameplay or production integration release. Existing numeric/envelope/map APIs and all other phase gates remain.
 
-Only a ticket with status RELEASED, a named assignee, accepted dependencies, an explicit write allowlist and pinned contract revisions authorizes implementation. DRAFT, READY, BLOCKED, SUBMITTED and ACCEPTED tickets do not authorize new implementation. Do not implement future phases speculatively.
+A delegated worker needs a RELEASED ticket with a named assignee, accepted dependencies, an explicit write allowlist and pinned contract revisions. DRAFT, READY, BLOCKED, SUBMITTED and ACCEPTED tickets do not authorize new delegated implementation. Do not implement future phases speculatively.
 
-## Worker restrictions
+## Delegated worker restrictions
 
 - Do not edit `AGENTS.md`, anything in `MVP/`, anything in `tickets/`, or lead-owned decisions in `notes/decisions/`. Do not change your own ticket status, acceptance criteria, scope, ownership, dependency list or allowed files.
 - Work only inside your released ticket's write allowlist. Read-only inspection of other project files is allowed. A broad folder allowance does not override an explicit exclusion.
@@ -22,7 +28,7 @@ Only a ticket with status RELEASED, a named assignee, accepted dependencies, an 
 - Do not add dependencies, change engine, wire formats, shared interfaces or asset permissions without the lead's recorded authorization.
 - Do not launch services, publish builds, push to GitHub or contact external systems unless the ticket or direct user instruction explicitly authorizes that action.
 
-## Questions and delivery
+## Delegated questions and delivery
 
 Write questions as new Markdown files in `notes/questions/` using `notes/QUESTION_TEMPLATE.md`. Identify the ticket, contract clause, ambiguity, impact and proposed options. Do not edit another author's note. A note is not authorization.
 
