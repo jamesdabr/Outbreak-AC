@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Outbreak • Solo extraction</title>
+<title>Outbreak • Blackwood extraction</title>
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}
@@ -45,9 +45,9 @@ h2{font-size:30px;letter-spacing:-.03em;margin:4px 0 14px}
 aside .row{border-top:1px solid var(--line);padding:11px 0;font-size:14px}
 aside .row:last-child{padding-bottom:0}
 aside small{color:var(--lime)}
-#playlist{display:flex;border:1px solid var(--line);padding:3px;margin:10px 0 15px;gap:4px}
-#playlist button{flex:1;min-height:38px;font-size:15px;font-weight:700}
-#playlist button[aria-pressed=true]{color:var(--lime);background:#cedf8b1e;box-shadow:inset 0 -2px var(--lime)}
+#playlist,#connection{display:flex;border:1px solid var(--line);padding:3px;margin:10px 0 15px;gap:4px}
+#playlist button,#connection button{flex:1;min-height:38px;font-size:15px;font-weight:700}
+#playlist button[aria-pressed=true],#connection button[aria-pressed=true]{color:var(--lime);background:#cedf8b1e;box-shadow:inset 0 -2px var(--lime)}
 #pactOffer{position:absolute;left:50%;top:59%;transform:translateX(-50%);background:#0a1115dc;
   padding:.35em .75em;border-left:2px solid var(--signal);color:var(--signal);white-space:nowrap}
 b{font-weight:600}
@@ -198,15 +198,22 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #log{height:46vh;font:13px/1.5 monospace}
 dialog button+button{margin-left:2em}
 @media(max-width:1180px){main{flex-direction:column;align-items:start;padding:40px 0}aside{width:100%;min-width:0}footer{font-size:10px;gap:10px}#menu:after{background:#0a1214cc}h1{font-size:clamp(40px,12vw,75px)}}
+#lobby input{display:block;width:100%;background:var(--ink);border:1px solid var(--line);padding:9px;margin:6px 0}
+#lobby button{color:var(--lime);font-weight:700;padding:10px 0}
+#lobby p{font-size:15px}
+#members{max-height:26vh;overflow:auto;overflow-wrap:anywhere}
+#roomStatus{margin:16px 0}
+#lobby #leave{border-top:1px solid var(--line);width:100%;color:white}
 </style>
 <section id="menu">
 <header><div class="brand"><i></i>OUTBREAK</div><button id="settings">Settings &nbsp; ⚙</button></header>
 <main>
 <div>
-<div class="tag">Solo play &nbsp; / &nbsp; 15 min</div>
-<h1>Solo<br>extraction</h1>
+<div class="tag">VS CPU &nbsp; / &nbsp; 15 min</div>
+<h1 id="heading">Blackwood<br>extraction</h1>
 <p id="briefing">Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.</p>
-<button id="start">Play solo <span>⟶</span></button>
+<button id="start">Play vs CPU <span>⟶</span></button>
+<!-- local:start -->
 <div id="tour"><label for="site">Walkthrough start</label>
 <select id="site"><option value="0">A · Highway gate</option><option value="1">B · Emergency helipad</option><option value="2">C · Railway yard</option>
 <optgroup label="Team starts"><option value="3">Cedar Heights · NW</option><option value="4">North Orchard · NE</option><option value="5">Blackwood Dairy · SW</option><option value="6">Motor Works · SE</option></optgroup>
@@ -238,13 +245,22 @@ dialog button+button{margin-left:2em}
 <option value="railway">Railway worker</option>
 </select>
 </div></div>
-<button id="walk">Walk through the map without CPUs</button>
+<button id="walk">Walk through the map without CPUs</button><!-- local:end -->
+
 </div>
 <aside>
 <small>01 &nbsp; / &nbsp; Match briefing</small>
+<!-- local:start -->
 <h2><label for="map">Choose map</label></h2>
 <select id="map"><option value="checkpoint">Blackwood · Three exits</option><option value="desert">Desert Village</option></select>
 <div id="plan"><a href="blackwood.svg" target="_blank" rel="noopener">World map ↗</a><a href="checkpoint.svg" target="_blank" rel="noopener">Exit details ↗</a></div>
+<!-- local:end -->
+<!-- local:start -->
+<div id="connection" role="group" aria-label="Connection">
+  <button id="cpu" aria-pressed="true">VS CPU</button>
+  <button id="online" aria-pressed="false">Online</button>
+</div>
+<!-- local:end -->
 <div id="playlist" role="group" aria-label="Solo mode">
   <button id="squads" aria-pressed="true">Squads</button>
   <button id="rogues" aria-pressed="false">Rogues</button>
@@ -257,22 +273,48 @@ dialog button+button{margin-left:2em}
 </main>
 <footer><span><kbd>WASD</kbd>Move</span><span><kbd>C</kbd>Toggle crouch</span><span><kbd>Mouse 1</kbd>Fire / throw</span><span><kbd>Mouse 2</kbd>Scope</span><span><kbd>E</kbd>Take / hold to swap</span><span><kbd>G</kbd>Drop</span><span><kbd>1 / 2</kbd>Firearms</span><span><kbd>3</kbd>Knife</span><span><kbd>4</kbd>Grenade</span><span><kbd>Wheel</kbd>Switch</span><span><kbd>R</kbd>Reload</span><span id="pactKey" hidden><kbd>T</kbd>Form pact</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>Caps Lock</kbd>Map</span><span><kbd>Tab</kbd>Alive</span><span><kbd>Esc</kbd>Release mouse</span></footer>
 </section>
+<!-- local:start -->
+<dialog id="lobby" aria-labelledby="roomTitle">
+  <div class="tag">Local lobby test</div>
+  <h2 id="roomTitle">Online</h2>
+  <p>Open another tab on this computer to join. Shared gameplay is still in development.</p>
+  <div id="roomSetup">
+    <label>Display name <input id="nickname" maxlength="20" placeholder="Survivor"></label>
+    <div class="row"><button id="quick">Quick Play</button><button id="create">Create private room</button><button id="join" hidden>Join room</button></div>
+  </div>
+  <div id="roomState" hidden>
+    <label id="inviteLabel">Invite link <input id="invite" readonly> <button id="copyInvite">Copy</button></label>
+    <ol id="members"></ol>
+    <button id="lock" hidden>Lock roster</button>
+    <button id="practice" hidden>Leave and play vs CPU</button>
+  </div>
+  <p id="roomStatus" role="status"></p>
+  <button id="leave">Back to VS CPU</button>
+</dialog>
+<script defer src="lobby.js"></script>
+<!-- local:end -->
 <dialog id="options">
-<form method="dialog"><div class="tag">Solo play</div><h2>Settings</h2>
+<form method="dialog"><div class="tag">VS CPU</div><h2>Settings</h2>
 <label>Mouse sensitivity <output id="value">3</output><input type="range" id="sense" min="0.5" max="10" value="3" step="0.5"></label>
 <label><input type="checkbox" id="high" checked> High resolution (1280 × 720)</label>
+<!-- local:start -->
 <label><input type="checkbox" id="showFps"> Show Blackwood FPS and frame time</label>
 <label><input type="checkbox" id="cues" checked> Predator encounter sounds</label>
+<!-- local:end -->
 <label>Gunfire volume <output id="gunLevel"></output><input type="range" id="gunVolume" min="0" max="100" value="65"></label>
 <label>Radio volume <output id="radioLevel"></output><input type="range" id="radioVolume" min="0" max="100" value="80"></label>
 <label>Music volume <output id="musicLevel"></output><input type="range" id="volume" min="0" max="100" value="45"></label>
+<!-- local:start -->
 <label>Preview soundtrack<select id="tracks"></select></label>
-<button type="button" id="logs">Director logs</button><button>Done</button></form>
+<button type="button" id="logs">Director logs</button><!-- local:end -->
+<button>Done</button></form>
 </dialog>
+<!-- local:start -->
 <dialog id="history"><form method="dialog"><div class="tag">Director logs · last five local rounds</div>
 <select id="rounds" aria-label="Round"></select><textarea id="log" aria-label="Director decisions" readonly></textarea>
 <button type="button" id="copyLog">Copy log</button><button>Done</button></form>
 </dialog>
+<!-- local:end -->
 <dialog id="results" closedby="none"><div class="tag">Round over</div><h2 id="result"></h2><p id="outcome"></p><div id="afterAction"></div><button id="return">Back to menu</button>
 </dialog>
 <section id="game" hidden>
@@ -323,8 +365,8 @@ const byId = id => document.getElementById(id);
 const canvas = byId('canvas'), hint = byId('hint'), quit = byId('quit');
 let ready = false, failed = false;
 const showFps=byId('showFps');
-try { showFps.checked=localStorage.getItem('blackwood.showFps')==='1'; } catch {}
-showFps.onchange=()=>{
+if(showFps) try { showFps.checked=localStorage.getItem('blackwood.showFps')==='1'; } catch {}
+if(showFps) showFps.onchange=()=>{
   try { localStorage.setItem('blackwood.showFps',showFps.checked?'1':'0'); } catch {}
 };
 function setText(el,text) {
@@ -349,16 +391,16 @@ volume.oninput=()=>{
   music.level();
   try { localStorage.setItem('blackwood.music',volume.value); } catch {}
 };
-for(const [id,title] of Object.entries(BlackwoodMusic.titles))
+if(tracks) for(const [id,title] of Object.entries(BlackwoodMusic.titles))
   tracks.add(new Option(title+' · '+id[0].toUpperCase()+id.slice(1),id));
-tracks.onchange=()=>music.play(tracks.value);
+if(tracks) tracks.onchange=()=>music.play(tracks.value);
 byId('options').onclose=()=>{
-  tracks.value='menu';
+  if(tracks) tracks.value='menu';
   if(!byId('menu').hidden) music.play('menu');
 };
 function startMusic() {
   Gunfire.init(music.unlock());
-  if(!byId('menu').hidden) music.play(tracks.value);
+  if(!byId('menu').hidden) music.play(tracks?.value || 'menu');
   window.removeEventListener('pointerdown',startMusic);
   window.removeEventListener('keydown',startMusic);
 }
@@ -366,15 +408,15 @@ window.addEventListener('pointerdown',startMusic);
 window.addEventListener('keydown',startMusic);
 byId('settings').onclick = () => byId('options').showModal();
 byId('sense').oninput = e => byId('value').value = e.target.value;
-byId('logs').onclick = Field.history;
+byId('logs')?.addEventListener('click', Field.history);
 byId('results').oncancel = e => e.preventDefault();
 byId('return').onclick = quit.onclick = () => location.reload();
 canvas.oncontextmenu = e => e.preventDefault();
 const site = byId('site'), walker = byId('walker');
-site.onchange = () => {
+if(site) site.onchange = () => {
   byId('character').hidden = !['12','13'].includes(site.value);
 };
-site.onchange();
+site?.onchange();
 // Rasterize the static map once. Moving a detailed SVG under the radar
 // on every frame is especially expensive on software compositors.
 const terrain=byId('terrain');
@@ -473,7 +515,7 @@ function fail(message) {
 // the warning and impact remain distinct even when the target is off camera.
 let cueAudio;
 canvas.addEventListener('pointerdown', () => {
-  if(!Module.predator || !byId('cues').checked || !window.AudioContext) return;
+  if(!Module.predator || !byId('cues')?.checked || !window.AudioContext) return;
   try {
     cueAudio ||= new AudioContext();
     if(cueAudio.state === 'suspended') cueAudio.resume().catch(() => {});
@@ -686,7 +728,7 @@ var Module = {
     byId('hud').hidden = !ready;
   }
 };
-const map = byId('map');
+const map = byId('map') || {value:'checkpoint'};
 let rogues=false;
 function selectMode(active) {
   rogues=active && map.value==='checkpoint';
@@ -703,7 +745,9 @@ function selectMode(active) {
     : map.value === 'checkpoint'
     ? 'Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.'
     : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';
-  byId('mapKey').hidden = byId('tour').hidden = byId('plan').hidden = map.value !== 'checkpoint';
+  for(const id of ['mapKey','tour','plan','connection'])
+    if(byId(id)) byId(id).hidden = map.value !== 'checkpoint';
+  byId('heading').innerHTML = map.value === 'checkpoint' ? 'Blackwood<br>extraction' : 'Desert<br>extraction';
   byId('destination').textContent = map.value === 'checkpoint' ? '3 at 10:00 · 2 at 07:00' : 'Revealed at 10:00';
   byId('exitRule').textContent = map.value === 'checkpoint' ? 'Exit confirmed' : 'Extraction opens';
 };
@@ -712,14 +756,15 @@ byId('squads').onclick=()=>selectMode(false);
 byId('rogues').onclick=()=>selectMode(true);
 map.onchange();
 byId('start').onclick = () => launch(false);
-byId('walk').onclick = () => launch(true);
+byId('walk')?.addEventListener('click', () => launch(true));
 function launch(walkthrough) {
+  if(walkthrough && !site) return;
   Gunfire.init(music.unlock());
   Module.checkpoint = map.value === 'checkpoint';
   Module.walkthrough = walkthrough;
   Module.rogues=Module.checkpoint && !walkthrough && rogues;
   if(Module.rogues) byId('aliveLabel').textContent='Your group alive | Total alive';
-  byId('fpsMeter').hidden=!Module.checkpoint || !showFps.checked;
+  byId('fpsMeter').hidden=!Module.checkpoint || !showFps?.checked;
   if(Module.checkpoint && !walkthrough && window.BlackwoodDirector)
     Module.director = BlackwoodDirector.observe(result => {
       window.OUTBREAK_DIRECTOR = result;
@@ -738,8 +783,8 @@ function launch(walkthrough) {
   const preview=Module.predator?.toLowerCase() || (Module.walksite===15?'stalker':null);
   music.play(Module.director?'gather':preview);
   Module.previewWalker = [12, 13].includes(Module.walksite);
-  Module.walker = walker.selectedIndex;
-  hint.textContent = 'Loading ' + map.selectedOptions[0].text + '…';
+  Module.walker = walker?.selectedIndex ?? 0;
+  hint.textContent = 'Loading ' + (map.selectedOptions?.[0].text || 'Blackwood') + '…';
   byId('menu').hidden = true;
   byId('game').hidden = false;
   Module.sensitivity = +byId('sense').value;
@@ -748,7 +793,7 @@ function launch(walkthrough) {
   window.addEventListener('unhandledrejection', e => fail(e.reason));
   const script = document.createElement('script');
   script.src = 'game.js';
-  script.onerror = () => fail('Check the local browser launcher.');
+  script.onerror = () => fail('Could not load the game. Reload to retry.');
   document.body.appendChild(script);
 };
 </script>

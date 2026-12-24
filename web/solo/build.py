@@ -148,9 +148,11 @@ def build(out):
     with tempfile.TemporaryDirectory(dir=out) as stage:
         pack = Path(stage) / 'pack'
         assets(pack, out / 'blackwood.svg')
+        # Emscripten embeds the output filename in its preload bookkeeping.
+        # A relative name keeps cache and temporary paths out of public JS.
         subprocess.run(['em++', *map(str, objects), *PORTS, *CFG['link'],
-                        '--profiling-funcs', '--preload-file', str(pack) + '@/outbreak', '-o', str(out / 'game.js')],
-                       cwd=ROOT, check=True)
+                        '--profiling-funcs', '--preload-file', str(pack) + '@/outbreak', '-o', 'game.js'],
+                       cwd=out, check=True)
     # Stamp the actual cached bundle. A later checkout may serve newer JS.
     binary = hashlib.sha256((out / 'game.wasm').read_bytes()).hexdigest()[:12]
     with (out / 'game.js').open('a') as js:

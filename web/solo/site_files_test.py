@@ -1,0 +1,85 @@
+"""Offline packaging checks. Run with python3 -B web/solo/site_files_test.py."""
+from pathlib import Path
+import re
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from export_site import export_site, player_page
+from site_files import HERE, site_routes
+
+
+class SiteFilesTest(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.bundle = Path(scratch.name) / 'build'
+        self.bundle.mkdir()
+        self.output = self.bundle.parent / 'site'
+        for name in ('game.js', 'game.wasm', 'game.data', 'blackwood.svg', 'private.o', 'checkpoint_layout.h'):
+            (self.bundle / name).write_bytes(name.encode())
+
+    def test_menu_split(self):
+        local = (HERE / 'index.html').read_text()
+        public = player_page(local)
+        for control in ('tour', 'map', 'walk', 'history', 'showFps', 'tracks', 'logs', 'online', 'lobby'):
+            self.assertIn(f'id="{control}"', local)
+            self.assertNotIn(f'id="{control}"', public)
+        for control in ('start', 'squads', 'rogues', 'settings', 'sense', 'volume'):
+            self.assertIn(f'id="{control}"', public)
+        self.assertNotIn('lobby.js', public)
+        with self.assertRaises(ValueError):
+            player_page(local.replace('<!-- local:end -->', '', 1))
+
+    def test_page_and_sound_references(self):
+        routes = site_routes(self.bundle)
+        scripts = re.findall(r'<script src="([^"]+)"', (HERE / 'index.html').read_text())
+        self.assertEqual({url for url in routes if url.endswith('.js')},
+                         {'/game.js', *('/' + name for name in scripts)})
+        self.assertEqual(routes['/game.wasm'][1], 'application/wasm')
+        self.assertEqual(routes['/game.data'][1], 'application/octet-stream')
+        # Check the assets the browser actually requests, independently of the route list.
+        titles = (HERE / 'music.js').read_text().split('const titles = {')[1].split('};')[0]
+        calls = (HERE / 'radio.js').read_text().split('const calls = {')[1].split('};')[0]
+        samples = (HERE / 'gunfire.js').read_text().split('for(const name of [')[1].split(']')[0]
+        for folder, names in [('score', re.findall(r"(\w+):\s*'", titles)),
+                              ('radio', re.findall(r'"(\w+)":', calls)),
+                              ('weapon', re.findall(r"'(\w+)'", samples))]:
+            self.assertEqual({f'/{folder}/{name}.ogg' for name in names},
+                             {url for url in routes if url.startswith(f'/{folder}/')})
+
+    @patch('site_files.revision', return_value='test-version')
+    def test_export_only_public_files(self, _revision):
+        export_site(self.bundle, self.output)
+        files = {p.relative_to(self.output).as_posix() for p in self.output.rglob('*') if p.is_file()}
+        self.assertEqual(files, {url[1:] or 'index.html' for url in site_routes(self.bundle)})
+        self.assertEqual((self.output / 'index.html').read_text(), player_page((HERE / 'index.html').read_text()))
+        self.assertEqual((self.output / 'field.js').read_bytes(),
+                         b'globalThis.soloWebBuild="test-version";\n' + (HERE / 'field.js').read_bytes())
+        self.assertEqual((self.output / 'desert.jpg').read_bytes(),
+                         (HERE.parents[1] / 'packages/maps/official/preview/ac_desert.jpg').read_bytes())
+        self.assertFalse({'private.o', 'checkpoint_layout.h', 'build.py', 'score/Blackwood-preview.mp3'} & files)
+
+    def test_failed_export_leaves_no_partial_site(self):
+        data = self.bundle / 'game.data'
+        data.write_bytes(b'')
+        for case in ('empty', 'missing', 'linked'):
+            if case == 'missing':
+                data.unlink()
+            elif case == 'linked':
+                data.symlink_to(self.bundle / 'private.o')
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                export_site(self.bundle, self.output)
+            self.assertFalse(self.output.exists())
+
+    def test_preserve_existing_destination(self):
+        self.output.mkdir()
+        original = self.output / 'user.txt'
+        original.write_text('keep')
+        with self.assertRaises(FileExistsError):
+            export_site(self.bundle, self.output)
+        self.assertEqual(original.read_text(), 'keep')
+
+
+if __name__ == '__main__':
+    unittest.main()

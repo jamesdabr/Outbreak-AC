@@ -1,0 +1,65 @@
+// Optional browser integration check. Pass the local launcher and static preview URLs.
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+const [local, preview] = process.argv.slice(2);
+
+async function run() {
+  assert(local && preview, 'Expected a launcher URL and an exported player URL');
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+  });
+  const errors = [];
+  async function open(url) {
+    const page = await browser.newPage({viewport:{width:1280, height:800}});
+    page.on('pageerror', error => errors.push(error.message));
+    page.setDefaultTimeout(60000);
+    await page.goto(url);
+    return page;
+  }
+  try {
+    const host = await open(local);
+    await host.selectOption('#map','desert');
+    assert(!await host.isVisible('#connection'));
+    await host.selectOption('#map','checkpoint');
+    await host.click('#rogues');
+    await host.click('#online');
+    await host.fill('#nickname','Host');
+    await host.click('#create');
+    await host.waitForSelector('#invite');
+    const guest = await open(await host.inputValue('#invite'));
+    await guest.fill('#nickname','Guest');
+    await guest.click('#join');
+    await host.click('#lock');
+    await guest.waitForFunction(() => document.querySelector('#roomStatus').textContent.includes('locked'));
+    assert.equal(await guest.innerText('#roomTitle'), 'Rogues · Private');
+    for (const tab of [host,guest]) {
+      await tab.click('#leave');
+      await tab.click('#online');
+      await tab.click('#quick');
+    }
+    for (const tab of [host,guest]) {
+      await tab.waitForFunction(() => document.querySelector('#roomStatus').textContent.includes('locks in'));
+      assert.deepEqual(await tab.locator('#members li').allTextContents(), ['Host','Guest']);
+    }
+    await guest.close();
+    await host.close();
+    console.log('PASS private room and Quick Play');
+    for (const [mode,counts] of [['squads','4 | 16'], ['rogues','1 | 33']]) {
+      const page = await open(preview);
+      assert.equal(await page.locator('#map,#online,#tour,#history').count(), 0);
+      await page.click('#settings');
+      await page.click('#options button');
+      await page.click('#'+mode);
+      await page.click('#start');
+      await page.waitForFunction(expected => !document.querySelector('#hud').hidden &&
+        document.querySelector('#counts').textContent === expected, counts);
+      console.log('PASS', mode, counts);
+      await page.close();
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+}
+run().catch(error => { console.error(error); process.exitCode = 1; });

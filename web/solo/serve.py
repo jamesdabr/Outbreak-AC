@@ -1,50 +1,46 @@
-"""Serve only the local solo page, its game bundle and the Desert preview."""
+"""Serve the local game, debug controls and loopback lobby."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from solo_version import revision
+from site_files import response_prefix, site_routes
+from lobby import Lobby
 import json
 import errno
 import shutil
 import sys
 import webbrowser
 
-HERE = Path(__file__).resolve().parent
-bundle = Path(sys.argv[1])
-routes = {
-    '/': (HERE / 'index.html', 'text/html; charset=utf-8'),
-    '/blackwood.svg': (bundle / 'blackwood.svg', 'image/svg+xml'),
-    '/checkpoint.svg': (HERE / 'checkpoint.svg', 'image/svg+xml'),
-    '/desert.jpg': (HERE.parents[1] / 'packages/maps/official/preview/ac_desert.jpg', 'image/jpeg'),
-    '/gunfire.js': (HERE / 'gunfire.js', 'application/javascript'),
-    '/combat.js': (HERE / 'combat.js', 'application/javascript'),
-    '/radio.js': (HERE / 'radio.js', 'application/javascript'),
-    '/music.js': (HERE / 'music.js', 'application/javascript'),
-    '/telemetry.js': (HERE / 'telemetry.js', 'application/javascript'),
-    '/graphics.js': (HERE / 'graphics.js', 'application/javascript'),
-    '/field.js': (HERE / 'field.js', 'application/javascript'),
-    '/director.js': (HERE / 'director.js', 'application/javascript'),
-    '/game.js': (bundle / 'game.js', 'application/javascript'),
-    '/game.wasm': (bundle / 'game.wasm', 'application/wasm'),
-    '/game.data': (bundle / 'game.data', 'application/octet-stream'),
-}
-
-for sample in ('usp', 'auto', 'carbine', 'shotgun', 'sub', 'sniper', 'grenade_pull', 'grenade_throw', 'grenade_exp'):
-    routes[f'/weapon/{sample}.ogg'] = (HERE.parents[1] / 'packages/audio/weapon' / f'{sample}.ogg', 'audio/ogg')
-
-for folder in ('score', 'radio'):
-    for track in (HERE / folder).glob('*.ogg'):
-        routes[f'/{folder}/{track.name}'] = (track, 'audio/ogg')
+routes = site_routes(Path(sys.argv[1]))
+routes['/lobby.js'] = (Path(__file__).with_name('lobby.js'), 'application/javascript')
+lobby = Lobby()
 
 
 class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        if (self.path != '/lobby' or self.headers.get('Host') != address
+                or self.headers.get('Origin') != 'http://' + address
+                or self.headers.get_content_type() != 'application/json'):
+            return self.send_error(403)
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            if not 0 < length <= 1024:
+                return self.send_error(413)
+            result = lobby.request(json.loads(self.rfile.read(length)))
+            status = 200
+        except (ValueError, RecursionError) as error:
+            result, status = {'error': str(error)}, 400
+        body = json.dumps(result).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         if self.headers.get('Host') != address or self.path not in routes:
             return self.send_error(404)
         file, mime = routes[self.path]
-        prefix = b''
-        if self.path == '/field.js':
-            web = revision('web/solo/*.js', 'web/solo/index.html', 'web/solo/serve.py', 'web/solo/solo_version.py')
-            prefix = ('globalThis.soloWebBuild=' + json.dumps(web) + ';\n').encode()
+        prefix = response_prefix(self.path)
         with file.open('rb') as src:
             self.send_response(200)
             self.send_header('Content-Type', mime)
