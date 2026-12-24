@@ -427,14 +427,18 @@ namespace solo
         }
         pressure local;
         if(blackwood) local.observe(d,c.clientnum);
-        const int focus = local.target();
-        infected *threat = focus >= 0 ? &zombie(focus) : NULL;
         if(blackwood && withdrawFromHorde(c,b,d,local,enemy,returning,now,board,defending,style)) return;
         const bool urgent = local.distance < 8 || local.attacking >= 0;
+        const bool coverAlly = blackwood && !board && !urgent && !returning && local.assist >= 0 &&
+                               (local.own < 0 || d.o.dist(zombie(local.own).o) > 10);
+        const int focus = coverAlly ? local.assist : local.target();
+        infected *threat = focus >= 0 ? &zombie(focus) : NULL;
         const float reach = threat ? d.o.dist(threat->o) : 33.f;
         const bool loud = b.noise[b.cursor] && now-b.noise[b.cursor] <= 4000;
         const bool fragile = (c.state.health < 50 && !c.state.armour) || sololives(c.clientnum) == 1;
-        if(!board && (local.count >= 6 || local.distance < 8 || (local.chasing && local.distance <= 15) ||
+        playerent *supporter = blackwood && !exit && !enemy && !urgent && control[c.clientnum].acid < 0 ?
+                               retreatSupport(c,local,now) : NULL;
+        if(!board && (supporter || local.count >= 6 || local.distance < 8 || (local.chasing && local.distance <= 15) ||
            (local.count >= 3 && (fragile || loud)))) b.retreatUntil = now+1100;
         const bool losing = blackwood && !board && !defending && opponents &&
             solo_safety::withdraw(c.state.health,c.state.armour,opponents,allies,hasrounds(c));
@@ -445,12 +449,12 @@ namespace solo
         if(blackwood)
         {
             // A crowd can force a disengagement even before reaching the body.
-            bool unsafe = immediate || losing || distrusted || control[c.clientnum].acid>=0 ||
+            bool unsafe = danger < 8 || returning || losing || distrusted || control[c.clientnum].acid>=0 ||
                           control[c.clientnum].slot>=0 || local.chasing >= 3 ||
                           (c.state.health < 35 && local.chasing >= 2);
-            frienddown = coordinate(c,b,now,unsafe,board,local,style);
+            frienddown = coordinate(c,b,now,unsafe,urgent,board,local,style);
         }
-        if(frienddown && !immediate && canassist(c, *frienddown) && visible(d.o, blackwood ? bodypoint(*frienddown) : getclient(frienddown->clientnum)->o))
+        if(frienddown && canassist(c, *frienddown) && visible(d.o, blackwood ? bodypoint(*frienddown) : getclient(frienddown->clientnum)->o))
         {
             if(blackwood) decide(c,b,now,"revive",local,-1);
             c.life.intent = frienddown->clientnum;
@@ -472,7 +476,7 @@ namespace solo
         const bool helping = support && threat->focus != c.clientnum;
         int range = helping ? style.coverRange : style.fightRange;
         if(conserve || board) range = min(range,13);
-        const bool shoot = threat && (urgent || guard || (support && reach <= range && !covered(c,focus,now)));
+        const bool shoot = threat && (urgent || guard || coverAlly || (support && reach <= range && !covered(c,focus,now)));
         const bool rival = enemy && (blackwood ?
             solo_combat::engage(danger,engagement[plan.style],returning,defending,board) :
             (!run || danger < 18) && (!exit || danger < 8));
@@ -624,7 +628,8 @@ namespace solo
             if(board && !frienddown && skirtPack(c,d,b,local,now)) return;
             if(control[c.clientnum].acid>=0 || (!board && (aiming || retreat || ((local.count || now < b.flankUntil) && d.move))))
             {
-                evade(d,b,local,delta,retreat,now,NULL,defending && !frienddown ? DEFEND_RING : FREE_MOVE);
+                evade(d,b,local,delta,retreat,now,NULL,defending && !frienddown ? DEFEND_RING : FREE_MOVE,
+                      frienddown ? NULL : supporter);
                 return;
             }
         }

@@ -28,8 +28,32 @@ static void chooseflank(const playerent &d, brain &b, const pressure &p, const v
 
 enum maneuver { FREE_MOVE, DEFEND_RING, BOARD_AROUND_PACK };
 
+// An armed partner is a useful retreat direction only in open space.
+// Keep the normal escape route in melee, between packs or on an objective.
+static playerent *retreatSupport(const client &c, const pressure &p, int now)
+{
+    if(c.state.health >= 35 || p.own < 0 || !p.chasing || p.count > 2 ||
+       p.distance < 8 || zombie(p.own).kind != WALKER) return NULL;
+    const vec eye = getclient(c.clientnum)->o;
+    const vec away = vec(eye).sub(zombie(p.own).o);
+    if(away.sqrxy() > 19*19) return NULL;
+    loopi(p.count) if(vec(eye).sub(zombie(p.ids[i]).o).dot(away) <= 0) return NULL;
+    playerent *best = NULL;
+    float gap = 32*32;
+    loopv(clients)
+    {
+        if(!readyToCover(c,*clients[i],now)) continue;
+        playerent *mate = getclient(i);
+        vec toward = vec(mate->o).sub(eye);
+        if(toward.dot(away) <= 0 || toward.sqrxy() < 7*7 || toward.sqrxy() >= gap) continue;
+        best = mate;
+        gap = toward.sqrxy();
+    }
+    return best;
+}
+
 static void evade(playerent &d, brain &b, const pressure &p, const vec &route, bool retreat, int now,
-                  const playerent *shooter = NULL, maneuver mode = FREE_MOVE)
+                  const playerent *shooter = NULL, maneuver mode = FREE_MOVE, const playerent *support = NULL)
 {
     const bool defend = mode == DEFEND_RING, boarding = mode == BOARD_AROUND_PACK;
     const float yaw = (d.yaw-90)*RAD;
@@ -92,6 +116,11 @@ static void evade(playerent &d, brain &b, const pressure &p, const vec &route, b
         if(flank) score += 1.65f*step.dot(b.flank);
         if(boarding) score += worst - .5f*max(0.f,10.f-clearance);
         else score += 2.f*worst + (defend && p.chasing ? 4.f : retreat && !flank ? 3.f : .65f)*sum/max(1,p.count);
+        if(support && worst >= 0 && sum > 0)
+        {
+            vec toward = vec(support->o).sub(d.o);
+            score += .55f*step.dot(toward)/max(1.f,sqrtf(toward.sqrxy()));
+        }
         // Only spend extra visibility checks during an exposed firefight.
         // Lateral movement helps when no nearby step breaks line of sight.
         if(shooter) score += .8f*fabsf(step.dot(left));

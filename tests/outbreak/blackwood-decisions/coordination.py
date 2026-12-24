@@ -97,6 +97,9 @@ def summarize_pairs(folder):
         f'{count:,} nine-second trials across {len(groups):,} matched starting conditions. '
         'Each scenario covers four squad profiles, 50 seeds and both assignments of the two CPU slots. '
         'Each percentage in the scenario tables covers 400 trials. A dash means the rule was inapplicable.', '',
+        '**Current** uses the live decision tree alone. Other columns apply additional test rules after the live decisions. '
+        'See the [earlier experiment](https://github.com/jamesdabr/Outbreak-AC/blob/c0c6cce9/tests/outbreak/blackwood-decisions/COORDINATION.md) '
+        'for the same scenarios before integration.', '',
         '[Experiment design and limitations](README.md#two-bot-coordination) · [Test rules](coordination.h)', '',
         '## Pursuit', '',
         'Both bots had to stay up and clear the Walkers. The final column isolates survival with the current decisions.', '',
@@ -140,11 +143,11 @@ def summarize_pairs(folder):
            compare(RESCUES[1:-1], 'split', 'finish'), compare(RESCUES[1:-1], 'finish', 'risk'),
            compare(['R9'], 'current', 'deadline')])
     output.extend(['## Personality and slot checks', '',
-                   'Each profile has 100 trials per cell. P2 uses current decisions. R3, R5, R6 and R8 use only the experimental deadline rule. '
+                   'Each profile has 100 trials per cell. All cells use the live decisions alone. '
                    'Profile differences in these rescues include the chosen health reserves.', ''])
     table(['Squad profile', 'P2', 'R3', 'R5', 'R6', 'R8'],
           ([style] + [rate([r for r in cases[case] if r['current']['style'] == style],
-                           'current' if case == 'P2' else 'deadline') for case in ('P2', 'R3', 'R5', 'R6', 'R8')]
+                           'current') for case in ('P2', 'R3', 'R5', 'R6', 'R8')]
            for style in STYLES))
     slots = []
     for i in (1, 2):

@@ -316,6 +316,63 @@ void report(int n,int style,int seed,int variant){
         <<",\""<<std::string(labels[n]+4)<<"\""<<'\n';
 }
 
+// Exercise the actual decision tree without any of the experiment's command overrides.
+void checkCoordination(int style){
+    auto holding=[](){return bot.life.intent==0 && mind.patient==0 &&
+                             !body.move && !body.strafe && bot.events.empty();};
+    auto aid=[&](int hp,int left,bool clear=false){
+        reset(T01,style,0);
+        bot.state.health=hp;bot.state.armour=0;
+        patient(0,-1,-2,left);
+        bot.life.intent=mind.patient=0;
+        roster[0].life.helper=subject;
+        roster[0].life.started=clockMs;
+        add(2,-12,clear?8:-6);
+        walker(15,6);
+    };
+    // The patient is about to bleed out. A blocked guard cannot be
+    // counted on to land a shot, so an affordable hit matters.
+    aid(100,4200);thinkNow();assert(holding());
+    aid(42,4200);thinkNow();assert(holding()==(style==AGGRESSIVE || style==OBJECTIVE));
+    aid(14,4200);thinkNow();assert(!holding());
+    aid(100,9000);thinkNow();assert(!holding());
+    aid(100,9000,true);thinkNow();assert(holding());
+    aid(100,9000,true);walker(-20,8,2);thinkNow();assert(!holding());
+    aid(100,4200);roster[0].life.helper=-1;thinkNow();assert(!holding());
+    aid(100,4200);arm(2,GUN_KNIFE,1,0);thinkNow();assert(!holding());
+    aid(100,4200);sololoot::kits[2].doing=sololoot::RELOAD;thinkNow();assert(!holding());
+    aid(100,4200);zombie(0).kind=STALKER;thinkNow();assert(!holding());
+    aid(100,4200);control[subject].acid=0;thinkNow();assert(!holding());
+    aid(100,4200);zombie(0).focus=0;thinkNow();assert(!holding());
+    aid(100,4200);add(3,-9,0,TEAM_GREEN);solo_director::opponentHit(bot,roster[3],10);
+    thinkNow();assert(!holding());
+    // An imminent Walker hit on the helper can be absorbed, never a lethal one.
+    aid(100,900);roster[0].life.started=clockMs-2400;
+    zombie(0).o=vec(body.o).add(vec(3,0,0));zombie(0).strike=clockMs+200;
+    thinkNow();assert(holding());
+    bot.state.health=14;thinkNow();assert(!holding());
+
+    for(bool rogue:{false,true}){
+        reset(rogue?I08:T01,style,0);
+        add(0,14,7,rogue?TEAM_CLA:TEAM_RVSF).state.health=28;
+        if(rogue && !pacts.join(0,subject,clockMs))std::abort();
+        walker(28,4,0);
+        thinkNow();assert(mind.cover==0 && !bot.events.empty());
+    }
+    reset(T01,style,0);add(0,14,7).state.health=28;add(2,-10,2);
+    walker(28,4,0);walker(23,19,0);
+    minds[2].cover=0;minds[2].coverUntil=clockMs+450;
+    thinkNow();assert(mind.cover==1 && !bot.events.empty());
+
+    reset(T01,style,0);bot.state.health=28;add(0,-14,0);walker(18,0);
+    pressure lane;lane.observe(body,subject);
+    assert(retreatSupport(bot,lane,clockMs)==&bodies[0]);
+    thinkNow();assert(!std::strcmp(mind.action,"withdraw"));
+    walker(-12,0);
+    pressure trapped;trapped.observe(body,subject);
+    assert(!retreatSupport(bot,trapped,clockMs));
+}
+
 // These invariants run even when intentionally recording a new snapshot.
 void checkJudgement(int style){
     using namespace solo_director;
@@ -397,7 +454,10 @@ int main(int argc, char **argv){
         lab::runEncounters();
         return 0;
     }
-    for(int style=AGGRESSIVE;style<=OBJECTIVE;style++)checkJudgement(style);
+    for(int style=AGGRESSIVE;style<=OBJECTIVE;style++){
+        checkJudgement(style);
+        checkCoordination(style);
+    }
     std::cout<<"id,style,seed,variant,mode,time_ms,action,fire,aimed_at,gun_id,weapon,destination_gun,grenades,patient,revive_intent,loot,pact_offer,partner,near,chasing,retreat_ms,regroup_end_ms,goal_x,goal_y,step_x,step_y,leader,has_rifle,role,defense_ms,departure_ms,scene\n";
     for(int n=S01;n<=E10;n++){
         const std::string id(labels[n],3);

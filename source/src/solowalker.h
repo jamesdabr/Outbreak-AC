@@ -3,6 +3,8 @@
 
 namespace solo_walker
 {
+    constexpr int HIT_DAMAGE = 14, COOLDOWN_MS = 1050;
+
     // Each listener must hear two distinct victims. Responding to an alarm
     // is silent, so a crowd can't relay one fight across the map.
     struct alarm

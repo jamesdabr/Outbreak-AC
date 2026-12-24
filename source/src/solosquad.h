@@ -101,7 +101,7 @@ static void rescuejob(client &c, brain &b, int patient, int cover)
 
 // A rescue is reconsidered at every decision. Check danger at the body,
 // even if the prospective helper is still safe behind cover.
-static bool exposed(const client &patient, int now, int duration = 0)
+static bool exposed(const client &patient, int now, int duration = 0, int protectedHelper = -1)
 {
     const vec body = bodypoint(patient);
     if(solo_director::conduct[patient.clientnum].level(now)==solo_safety::DISTRUST) return true;
@@ -127,6 +127,9 @@ static bool exposed(const client &patient, int now, int duration = 0)
         if(duration && w.focus == patient.clientnum && gap <= 32*32 &&
            contactMs(w,sqrtf(gap)) <= duration && visible(w.o,body)) return true;
         if(gap>8*8 || !visible(w.o,body)) continue;
+        // A committed helper already accounted for these bites. A Walker
+        // targeting the patient, or any special attack, is still a veto.
+        if(protectedHelper >= 0 && w.kind == WALKER && w.focus == protectedHelper) continue;
         if(w.strike || w.focus==patient.clientnum || ++close>=2) return true;
     }
     loopi(PREDATOR_CAP)
@@ -141,7 +144,58 @@ static bool exposed(const client &patient, int now, int duration = 0)
     return false;
 }
 
-static client *coordinate(client &c, brain &b, int now, bool unsafe, bool board,
+// Reconsider only server-accepted aid. Never assume a guard's shot lands.
+// Ignore armour and use the remaining hold, current gait and attack cooldown.
+static bool keepReviving(client &c, int now, const pressure &local, const judgement &style)
+{
+    const int id = c.life.intent;
+    if(!clients.inrange(id) || local.own < 0 || local.count >= 3) return false;
+    const client &patient = *clients[id];
+    if(patient.life.helper != c.clientnum || patient.life.started <= 0 || !canassist(c,patient)) return false;
+    const int remaining = rescueMs(c,patient,now);
+    if(patient.life.bleedend-now <= remaining) return false;
+    const vec eye = getclient(c.clientnum)->o;
+    int attackers = 0, cost = 0;
+    loopi(POOL)
+    {
+        const infected &w = zombie(i);
+        if(!w.hp || eye.squareddist(w.o) > 32*32 || !visible(eye,w.o)) continue;
+        if(w.focus != c.clientnum)
+        {
+            if(eye.squareddist(w.o) < 8*8) return false;
+            continue;
+        }
+        if(w.kind != WALKER || ++attackers > 2) return false;
+        int hit = w.strike ? max(0,w.strike-now) : max(w.cooldown-now,contactMs(w,eye.dist(w.o)));
+        if(hit <= remaining) cost += solo_walker::HIT_DAMAGE * (1+(remaining-hit)/solo_walker::COOLDOWN_MS);
+    }
+    if(!attackers || c.state.health <= cost) return false;
+    const bool deadline = patient.life.bleedend-now <= outbreak_round::REVIVE_MS+1500 &&
+                          c.state.health-cost >= style.reserveHP;
+    const infected &attacker = zombie(local.own);
+    loopv(clients)
+    {
+        client &guard = *clients[i];
+        if(!readyToCover(c,guard,now)) continue;
+        if(deadline) return true;
+        if(attackers != 1 || attacker.strike || eye.dist(attacker.o) <= 3.2f) continue;
+        const vec from = getclient(i)->o;
+        vec aim = attacker.o;
+        aim.z -= .6f;
+        if(from.squareddist(attacker.o) > 32*32 || !visible(from,aim) || friendlyInLine(guard,from,aim)) continue;
+        bool busy = false;
+        loopj(POOL)
+        {
+            const infected &w = zombie(j);
+            if(w.hp && w.focus == i && from.squareddist(w.o) <= 32*32 && visible(from,w.o))
+            { busy = true; break; }
+        }
+        if(!busy) return true;
+    }
+    return false;
+}
+
+static client *coordinate(client &c, brain &b, int now, bool unsafe, bool urgent, bool board,
                           const pressure &local, const judgement &style)
 {
     client *leader = squadleader(c);
@@ -157,6 +211,8 @@ static client *coordinate(client &c, brain &b, int now, bool unsafe, bool board,
     float best = 65, highest = -1e6f;
     b.unsafeBody = -1;
     unsafe = unsafe || solo_director::conduct[c.clientnum].level(now)==solo_safety::DISTRUST;
+    const int committed = !unsafe && keepReviving(c,now,local,style) ? c.life.intent : -1;
+    if(urgent && committed < 0) unsafe = true;
     if(unsafe) b.retryRescue = now+800;
     loopv(clients)
     {
@@ -168,7 +224,8 @@ static client *coordinate(client &c, brain &b, int now, bool unsafe, bool board,
         int slack = other.life.bleedend-now-duration;
         const int margin = style.rescueMarginMs + (c.state.health < 35 ? 300 : 0);
         if(slack <= 0 || !canLeaveTogether(c,other,now,duration,margin)) continue;
-        if(unsafe || exposed(other,now,duration+margin))
+        if(unsafe || (urgent && i != committed) ||
+           exposed(other,now,duration+margin,i == committed ? c.clientnum : -1))
         {
             if(b.unsafeBody < 0 || gap < c.state.o.dist(clients[b.unsafeBody]->state.o)) b.unsafeBody = i;
             continue;
@@ -176,7 +233,7 @@ static client *coordinate(client &c, brain &b, int now, bool unsafe, bool board,
         int helper = rescuer(other,now);
         if(helper == c.clientnum)
         {
-            if(local.contact <= duration+margin) { threatened = true; continue; }
+            if(i != committed && local.contact <= duration+margin) { threatened = true; continue; }
             if(other.life.helper == c.clientnum && c.life.intent == i && canassist(c,other))
             {
                 patient = i;

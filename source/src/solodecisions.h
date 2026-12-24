@@ -15,17 +15,31 @@ static squadplan planFor(const client &c)
 
 struct judgement
 {
-    int fightRange, coverRange, breakAt, retreatMs, rescueMarginMs;
+    int fightRange, coverRange, breakAt, retreatMs, rescueMarginMs, reserveHP;
     bool shareMedicine;
 };
 
 static const judgement profiles[] = {
-    // Self, ally, pursuers, retreat time, safety margin, yield a kit.
-    {32, 27, 3, 4500, 250, true},  // Aggressive
-    {20, 31, 2, 8000, 650, true},  // Cautious
-    {28, 20, 2, 6500, 500, false}, // Opportunistic
-    {27, 32, 3, 5500, 400, true}   // Objective
+    // Self, ally, pursuers, retreat time, safety margin, HP after aid, yield a kit.
+    {32, 27, 3, 4500, 250, 14, true},  // Aggressive
+    {20, 31, 2, 8000, 650, 50, true},  // Cautious
+    {28, 20, 2, 6500, 500, 75, false}, // Opportunistic
+    {27, 32, 3, 5500, 400, 28, true}   // Objective
 };
+
+static bool readyToCover(const client &c, client &mate, int now)
+{
+    int id = mate.clientnum;
+    if(&mate == &c || id < 0 || id >= SLOTS || !rescueteam(c,mate) || !available(&mate) || mate.life.intent >= 0 ||
+       solorecovery(id) || control[id].slot >= 0 || control[id].acid >= 0 ||
+       solo_director::conduct[id].level(now) == solo_safety::DISTRUST ||
+       c.state.o.squareddist(mate.state.o) > 32*32) return false;
+    const auto &k = sololoot::kits[id];
+    if(k.doing != sololoot::READY || k.active >= sololoot::KNIFE_SLOT) return false;
+    int gun = k.type(k.active);
+    return gun >= 0 && mate.state.mag[gun] > 0 && getclient(id) &&
+           visible(getclient(c.clientnum)->o,getclient(id)->o);
+}
 
 static bool covered(const client &c, int target, int now)
 {
@@ -49,6 +63,7 @@ struct pressure
 {
     int ids[POOL], count = 0, chasing = 0, closest = -1, attacking = -1;
     int priority = -1, contact = 60000;
+    int assist = -1, own = -1;
     float distance = 33;
 
     void observe(const playerent &d, int cn)
@@ -56,6 +71,7 @@ struct pressure
         const client &c = *clients[cn];
         const judgement &style = profiles[planFor(c).style];
         float best = 1e6f;
+        int earliest = 60000, unclaimed = -1, nextContact = 60000;
         loopi(POOL)
         {
             const infected &w = zombie(i);
@@ -71,7 +87,8 @@ struct pressure
             const bool self = w.focus == cn;
             if(self)
             {
-                contact = min(contact,contactMs(w,range));
+                int eta = contactMs(w,range);
+                if(eta < contact) { contact = eta; own = i; }
                 if((w.strike || w.leaping || w.bruteState == infected::BRACE || w.bruteState == infected::RUSH) &&
                    (attacking < 0 || range < d.o.dist(zombie(attacking).o))) attacking = i;
             }
@@ -79,17 +96,34 @@ struct pressure
                     !attackable(clients[w.focus])) continue;
 
             // An idle Walker must not hide an attacker closing on a teammate.
+            const bool claimed = covered(c,i,sg->gamemillis);
             float score = range;
             if(!self)
             {
                 const client &mate = *clients[w.focus];
-                score = w.o.dist(bodypoint(mate)) + .25f*range - .2f*style.coverRange;
-                if(mate.life.intent >= 0 || mate.state.health < 35) score -= 6;
+                float gap = w.o.dist(bodypoint(mate));
+                score = gap + .25f*range - .2f*style.coverRange;
+                if(mate.life.intent >= 0 || mate.state.health < 35)
+                {
+                    score -= 6;
+                    // Let a mobile teammate keep their point-blank target.
+                    // Someone holding a revive cannot defend themselves.
+                    if(gap <= 19 && (mate.life.intent >= 0 || (gap >= 8 && !claimed)) && !mate.life.locked() &&
+                       solo_director::conduct[w.focus].level(sg->gamemillis) != solo_safety::DISTRUST)
+                    {
+                        int eta = contactMs(w,gap);
+                        if(eta < earliest) { earliest = eta; assist = i; }
+                        if(!claimed && eta < nextContact) { nextContact = eta; unclaimed = i; }
+                    }
+                }
             }
             if(range > (self ? style.fightRange : style.coverRange)) score += 32;
-            if(covered(c,i,sg->gamemillis)) score += 32;
+            if(claimed) score += 32;
             if(score < best) { best = score; priority = i; }
         }
+        // Split comparable threats. Keep concentrating fire when the next
+        // attacker is more than a shot behind or a bite is imminent.
+        if(earliest > 600 && nextContact <= earliest+600 && unclaimed >= 0) assist = unclaimed;
     }
 
     int target() const

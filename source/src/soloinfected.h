@@ -794,7 +794,7 @@ static void moveinfected(int now)
                 w.lastFocus = w.focus;
                 w.rampage = now+4600;
             }
-            static const int damage[] = {14,20,0,28,40,10};
+            static const int damage[] = {solo_walker::HIT_DAMAGE,20,0,28,40,10};
             loopvj(clients)
             {
                 if((w.kind != APEX && j != w.focus) || !attackable(clients[j]) || !inreach(w,*clients[j],reach)) continue;
@@ -809,7 +809,7 @@ static void moveinfected(int now)
                 infectedhit(i,j,damage[w.kind]);
                 if(w.kind == CRAWLER) restrain(i,j,now);
             }
-            w.cooldown = now+(common(w.kind) ? 1050 : w.kind==APEX ? 1150 : 1700);
+            w.cooldown = now+(common(w.kind) ? solo_walker::COOLDOWN_MS : w.kind==APEX ? 1150 : 1700);
             if(w.held >= 0) continue;
         }
         if(now >= w.think) track(w,now);

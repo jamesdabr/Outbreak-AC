@@ -20,11 +20,11 @@ The optional `--encounters` run adds 40 short situations in [encounters.h](encou
 
 | Condition | Combat | Horde clearance | Looting | Teamwork | Boarding |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Standard | 62.3% | 90.6% | 96.9% | 61.7% | 98.1% |
-| Faster Walkers | 62.3% | 26.4% | 96.9% | 45.8% | 78.0% |
-| Lower accuracy | 41.9% | 91.4% | 96.9% | 53.1% | 97.5% |
-| Slower survivors | 60.6% | 69.5% | 96.9% | 61.9% | 89.0% |
-| Six starting rounds | 8.0% | 90.8% | 96.9% | 54.0% | 97.5% |
+| Standard | 62.3% | 90.6% | 96.9% | 62.6% | 98.1% |
+| Faster Walkers | 62.3% | 26.4% | 96.9% | 46.8% | 78.0% |
+| Lower accuracy | 41.9% | 91.4% | 96.9% | 53.5% | 97.5% |
+| Slower survivors | 60.6% | 69.5% | 96.9% | 63.0% | 89.0% |
+| Six starting rounds | 8.0% | 90.8% | 96.9% | 58.0% | 97.5% |
 
 Combat requires the bot to survive and clear all active threats. A safe disengagement can fail that test. Horde clearance requires no damage and a final gap of at least 25 units. Looting requires the intended recipient to get the item and the bot to survive. Teamwork requires everyone standing, which is impossible in T7 because one casualty is out of reach. Boarding counts only the bot. Check `ally_out` for a companion.
 
@@ -38,7 +38,9 @@ In standard E4, two pursuers start about four seconds away. With 15 seconds left
 
 Use `--coordination` to run two autonomous Squads bots for nine seconds. P2 reuses the positions and Walker targets from T4. In T4 the wounded teammate stands still. In P2 that teammate can move and shoot. The two tests also differ in slot assignments and seed coverage. Use the matched comparisons within P2 to estimate a rule's effect.
 
-Both bots run the current decision tree every 200 ms. The test can change individual commands after each decision. These rules are confined to the probe. They add no relationship memory, training or live AI changes.
+Both bots run the live decision tree every 200 ms. The **Current** column reports its decisions directly. It includes the changes to target selection, retreat steering and revive safety. The other columns apply additional command overrides to that same tree. Use the [earlier results at c0c6cce9](https://github.com/jamesdabr/Outbreak-AC/blob/c0c6cce9/tests/outbreak/blackwood-decisions/COORDINATION.md) for a comparison against the previous live rules.
+
+The live rules favor unclaimed targets when threats are similarly urgent. A wounded CPU can bias a safe escape step toward a visible armed ally. At close range or between packs it keeps the normal evasion logic. A helper can finish an accepted revive under cover or risk a survivable hit near the bleed deadline. A new attempt still passes the normal safety checks. The [decision checks](cases.cpp) exercise those rules without simulator overrides, including interrupted aid, hostile fire, blocked shots, special infected, unarmed guards and pacts.
 
 | Rule | What changes |
 | --- | --- |
@@ -51,7 +53,7 @@ Both bots run the current decision tree every 200 ms. The test can change indivi
 | Deadline | Change only whether to continue an accepted revive. With at most 4.5 seconds to bleed-out, an armed partner and enough time, estimate incoming hits and require a health reserve after finishing. |
 | Combined (`risk` in the CSV) | Apply Deadline if Finish would still abandon the revive. |
 
-The experimental health reserves are 14 HP for Aggressive, 50 for Cautious, 75 for Opportunistic and 28 for Objective. They deliberately vary willingness to risk injury. They are hypotheses, and profile differences in these trials partly reflect those choices. One visible Walker hit costs 14 HP in the model. A helper can take a nonlethal hit while reviving. A stopped revive loses progress, and a second helper cannot stack progress.
+The health reserves for the deadline decision are 14 HP for Aggressive, 50 for Cautious, 75 for Opportunistic and 28 for Objective. They deliberately vary willingness to risk injury. The helper estimates incoming hits without counting armour or assuming a teammate will land a shot. One visible Walker hit costs 14 HP in the model. A helper can take a nonlethal hit while reviving. A stopped revive loses progress, and a second helper cannot stack progress.
 
 Each profile uses 50 seeds with both assignments of the injured or forward bot to slots 1 and 2. The two bots share their squad profile as in the game. Slot 1 thinks first and can signal its target to slot 2. Slot swaps also change leadership and sidestep direction. They test sensitivity to the combined effect. The bots have separate weapon clocks, movement inputs and shot rolls. Within each matched comparison, speeds and each role's random streams stay fixed across rules. Shots resolve against the same positions before movement, at most once per 600 ms per shooter, with 65% accuracy. Each bot begins with 30 rounds. Fast Walkers use 8.32 units per second instead of 5.2 before seeded speed variation.
 
