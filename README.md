@@ -1,17 +1,33 @@
+# Outbreak
+
+Outbreak is a browser survival and extraction game built on AssaultCube. Play a 15-minute Blackwood round against CPUs. Scavenge supplies, avoid infected and compete for seats at the final exit. The local **Online** menu tests room formation only. Locking a roster does not start a multiplayer match.
+
 ## Play Outbreak solo on macOS or Linux
 
-Install Git and Python 3.10 or newer. From the repository root on `main`, run
+Install Git, Python 3.10 or newer and a desktop browser with WebGL and mouse capture. For a fresh checkout, run
 
 ```sh
-git pull --ff-only origin main
+git clone --branch main https://github.com/jamesdabr/Outbreak-AC.git
+cd Outbreak-AC
 ./play-browser.sh
 ```
 
-The first launch downloads the build tools and can take several minutes. Leave Terminal open. In Chrome, select **Blackwood · Three exits** and click **Play solo**. Click inside the game to take control. If Chrome is not your default browser, use `./play-browser.sh --no-open` and paste the printed local address into Chrome.
+For an existing checkout, run `./play-browser.sh` from the repository root. The first launch needs internet access to download any missing build tools and can take several minutes. Leave Terminal open. In Chrome, select **Blackwood · Three exits** and **VS CPU**. Choose **Squads** or **Rogues**, then click **Play vs CPU**. Click inside the game to take control. If Chrome is not your default browser, use `./play-browser.sh --no-open` and paste the printed local address into Chrome.
 
-You start with a knife alongside three CPU teammates. Press **E** near a firearm to collect it, then use **1**, **2** or the mouse wheel to equip it. Walk over a matching gun for extra reserve ammo. **3** always selects the knife. Hold **E** to swap when full, press **G** to drop a firearm and **R** to reload. Hold **Caps Lock** for the map and **Tab** for squad and total alive counts. In Blackwood Solo, the Director sets the number of seats. Defend the exit for 60 seconds, then board before the seats fill or time runs out. Open **Settings → Director logs** to copy a previous round. See the [full controls and extraction rules](web/solo/README.md).
+Press **Esc** to release the mouse and **Ctrl+C** in Terminal to stop the launcher.
+
+In Squads you start with a knife alongside three CPU teammates in a field of 16. In Rogues you start alone against 31 CPUs and can form a two-person pact. Press **E** near a firearm to collect it, then use **1**, **2** or the mouse wheel to equip it. Walk over a matching gun for extra reserve ammo. **3** always selects the knife. Hold **E** to swap when full, press **G** to drop a firearm and **R** to reload. Hold **Caps Lock** for the map and **Tab** for squad and total alive counts. In Blackwood Solo, the Director sets the number of seats. Defend the exit for 60 seconds, then board before the seats fill or time runs out. Open **Settings → Director logs** to copy a previous round. See the [full controls and extraction rules](web/solo/README.md).
+
+## Developer guide
+
+- [Architecture](docs/ARCHITECTURE.md) and [data flow](docs/DATA_FLOW.md) explain the browser simulation and build pipeline.
+- [Workflows](docs/WORKFLOWS.md) covers play, local rooms and the static player export.
+- [API](docs/API.md), [storage](docs/DATABASE.md) and [configuration](docs/CONFIGURATION.md) cover the launcher and its dependencies.
 
 ## What is AssaultCube?
+
+The following sections describe the upstream game. Its multiplayer features and system requirements differ from the Outbreak browser build.
+
 AssaultCube is a **FREE**, multiplayer, first-person shooter game, based on the
 [CUBE engine](http://cubeengine.com/cube.php).
 

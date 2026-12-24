@@ -8,7 +8,7 @@ Choose **Online → Create private room** and open the invite in a second tab on
 
 For **Quick Play**, open two tabs on the same launcher URL, select the same mode and join the queue in both. The local server puts players into the oldest open public room for their mode. The second arrival starts a 30-second countdown. More players can join during it. Losing the second player cancels it. A lone player who has waited 30 seconds can explicitly leave and start a CPU game.
 
-These are prototype settings. The roster uses the current solo totals of 16 in Squads and 33 in Rogues to show expected CPU seats. A locked room stops accepting players. No bots spawn or game starts there. Membership expires after 15 seconds without a poll. Rooms are in memory and disappear on restart. The launcher binds to loopback, so invites work only on the same machine.
+These are prototype settings. The [lobby](../web/solo/lobby.py) calculates vacant seats from 16 in Squads and 33 in Rogues. [Solo](../source/src/solopacts.h) now caps Rogues at 32 including the player. With two human members the Rogues lobby therefore shows 31 CPU seats, one more than would fit in Solo. A locked room stops accepting players. No bots spawn or game starts there. Membership expires after 15 seconds without a poll. Rooms are in memory and disappear on restart. The launcher binds to loopback, so invites work only on the same machine.
 
 ## Player package
 

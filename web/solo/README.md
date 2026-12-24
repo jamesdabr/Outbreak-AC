@@ -5,7 +5,7 @@ From the repository root on macOS or Linux, run `./play-browser.sh`. You need Gi
 The first launch needs internet access and can take several minutes. The script uses Emscripten 7.0.0, downloading it if needed, and builds the game locally. It caches tools and build files in `~/.cache/outbreak-browser` or under `$XDG_CACHE_HOME`. Leave Terminal open. If you want to choose the browser yourself, use `./play-browser.sh --no-open` and open the printed local address.
 
 1. Select **Blackwood · Three exits** or **Desert Village**. On Blackwood, select **Squads** (default) or **Rogues**. Use **Settings** to adjust sensitivity or lower the resolution.
-2. Choose **Play solo**. The round starts when the map loads. Click inside the game to capture your mouse.
+2. Choose **Play vs CPU**. The round starts when the map loads. Click inside the game to capture your mouse.
 3. Hold **Tab** to see your group alive | total alive. Squads starts at **4 | 16** with you on Red and three CPU teammates. Rogues starts at **1 | 32**. Downed players still count. Players waiting to redeploy rejoin the count when they return.
 4. Press **Esc** to release the mouse. **Back to menu** discards the match. Press **Ctrl+C** in Terminal to stop the launcher.
 
@@ -15,7 +15,7 @@ Each phase lasts five minutes. During Gather, scavenge for equipment. During Mak
 
 ## Blackwood Rogues
 
-Select **Blackwood · Three exits → Rogues → Play solo**. You and 31 independent CPUs start at separate, randomly assigned locations. Everyone competes for their own extraction seat. You can play the entire round alone.
+Select **Blackwood · Three exits → Rogues → Play vs CPU**. You and 31 independent CPUs start at separate, randomly assigned locations. Everyone competes for their own extraction seat. You can play the entire round alone.
 
 - Face a willing, unpaired survivor within 32 map units and press **T** when the pact prompt appears. There must be a clear line of sight. Aggressive CPUs refuse, and recent enemies stay hostile for at least a minute. Some CPUs also form pairs with one another.
 - A pact has room for two. Your partner gets a marker, can follow you, shares recon intel and can attempt a rescue. A CPU partner can cover you when wounded or fall back toward you if you have a loaded gun. Hold **F** beside your downed partner for three seconds to revive them. A CPU may wait for danger to pass.
@@ -216,7 +216,7 @@ In **Settings → Director logs**, choose **CPU decisions** to see roles, leader
 
 ## Blackwood survival round
 
-Choose **Play solo** on Blackwood. All survivors spawn with a knife, 100 health and no armour. Look for pistols around your starting district. For assault rifles, shotguns, snipers, vests and more grenades, travel to School & clinic in the north, Market Square in the south, Pine Trail in the west or Freight Road in the east. Walk over medicine and armour to collect them. Press **E** to take a new weapon. CPUs look for supplies too.
+Choose **Play vs CPU** on Blackwood. All survivors spawn with a knife, 100 health and no armour. Look for pistols around your starting district. For assault rifles, shotguns, snipers, vests and more grenades, travel to School & clinic in the north, Market Square in the south, Pine Trail in the west or Freight Road in the east. Walk over medicine and armour to collect them. Press **E** to take a new weapon. CPUs look for supplies too.
 
 When infected lose a target, they investigate its last known position and then wander in short, random stretches with pauses. They can still respond to sightings, gunfire, sirens and horde orders. When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators look for a short path around it using their own body size. They still follow the map routes around larger obstacles.
 
@@ -266,7 +266,7 @@ The four starting districts have pistol and rifle pickups, medicine, helmets and
 
 **Squads** randomly assigns the four squads to starting areas. Both modes select one exit for the round. At 05:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final five minutes.
 
-Select a **Walkthrough start** and choose **Walk through the map without CPUs**. Starting at A, B or C faces you north toward that fixed exit. Starting in a district faces you along its inbound road and lets the server choose the exit. The five **Around town** choices face north toward their front doors. Hold **W** to walk inside. Walkthroughs keep the original clock and immediate entry during the final phase. They have no Director or defense countdown. This setting does not affect Play solo.
+Select a **Walkthrough start** and choose **Walk through the map without CPUs**. Starting at A, B or C faces you north toward that fixed exit. Starting in a district faces you along its inbound road and lets the server choose the exit. The five **Around town** choices face north toward their front doors. Hold **W** to walk inside. Walkthroughs keep the original clock and immediate entry during the final phase. They have no Director or defense countdown. This setting does not affect Play vs CPU.
 
 | Site | Where to stand |
 | --- | --- |
