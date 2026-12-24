@@ -14,7 +14,7 @@ using std::min; using std::max; using std::clamp; using std::swap;
 using uchar = unsigned char;
 constexpr float RAD=3.14159265359f/180;
 constexpr int MAXCLIENTS=64, ENT_CAMERA=2, CS_ALIVE=0, ST_EMPTY=0;
-enum {ANIM_CROUCH_WALK, ANIM_RUN, ANIM_JUMP, ANIM_PAIN};
+enum {ANIM_CROUCH_WALK, ANIM_RUN, ANIM_JUMP, ANIM_PAIN, ANIM_IDLE};
 constexpr bool m_fourteam=true;
 #define loopi(n) for(int i=0;i<(n);++i)
 #define loopj(n) for(int j=0;j<(n);++j)
@@ -53,7 +53,10 @@ struct physent {
     float radius=1.1f,eyeheight=4.5f,aboveeye=.7f;
 };
 struct playerent:physent {
-    int mag[NUMGUNS]={};
+    struct weapon { int type; void ondeselecting(){} };
+    weapon *weaponsel=nullptr,*nextweaponsel=nullptr;
+    bool scoping=false;
+    int weaponchanging=0,mag[NUMGUNS]={},ammo[NUMGUNS]={};
     float yaw=90,pitch=0;
     int move=0,strafe=0,gunselect=GUN_ASSAULT;
     bool jumpnext=false;
@@ -131,7 +134,8 @@ namespace solo_run {static void picked(int,int){std::abort();}}
 namespace sololoot {
     int spawntime(int){std::abort();}
     void leave(client&,firearm){std::abort();}
-    void equip(client&,int){std::abort();}
+    void scavenge(client&){}
+    void grenadeinput(bool){std::abort();}
     #include "handling.inc"
     void clipShot(const vec& from,vec& end){intersectgeometry(from,end);}
 
@@ -144,10 +148,15 @@ namespace solo_director {
     #include "director.inc"
 }
 namespace solo_render { struct Wounds {}; }
-struct farmhand_actor:playerent {vec target;};
+struct farmhand_actor:playerent {
+    vec target;
+    int clip=ANIM_IDLE,waypoint=-1;
+    void animate(int next){clip=next;}
+};
 namespace solo {
     #include "brain.inc"
     static void hearfire(const vec&,int){}
+    #include "movement.inc"
     #include "actors.inc"
     #include "control.inc"
     namespace horde_routes {

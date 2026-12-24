@@ -86,7 +86,7 @@ void grid(){
 void arm(int id,int gun,int mag,int reserve){
     auto& k=sololoot::kits[id]; k=sololoot::kit();
     int slot=gun==GUN_KNIFE ? 2 : gun==GUN_PISTOL ? 0 : 1;
-    k.active=k.destination=slot;
+    k.active=slot;
     if(slot<2) k.slots[slot]={gun,mag,reserve};
     auto& s=roster[id].state;
     std::fill_n(s.mag,NUMGUNS,0); std::fill_n(s.ammo,NUMGUNS,0);
@@ -297,7 +297,7 @@ void scene(int n,int variant){
 }
 void report(int n,int style,int seed,int variant){
     auto &b=mind;
-    const char* weapon=kit.doing==sololoot::DRAW?"draw":kit.doing==sololoot::RELOAD?"reload":"ready";
+    const char* weapon=kit.doing==sololoot::RELOAD?"reload":kit.doing==sololoot::SWAP?"swap":"ready";
     int fired=-1;
     for(auto& e:bot.events)if(e.shot.type==GE_SHOT)fired=e.shot.gun;
     vec delta=b.goal<0?vec(0,0,0):vec(nodes[b.goal]).sub(origin);
@@ -308,7 +308,7 @@ void report(int n,int style,int seed,int variant){
     std::cout<<std::string(labels[n],3)<<','<<styleName[style]<<','<<seed<<','<<variant<<','
         <<(ob_browser_map::rogues?"Rogues":"Squads")<<','<<clockMs<<','<<b.action<<','
         <<(fired<0?"none":aimed>=0?"survivor":"infected")<<','<<aimed<<','<<fired<<','
-        <<weapon<<','<<kit.type(kit.destination)<<','<<kit.grenades<<','<<b.patient<<','<<bot.life.intent<<','
+        <<weapon<<','<<kit.type(kit.active)<<','<<kit.grenades<<','<<b.patient<<','<<bot.life.intent<<','
         <<b.loot<<','<<offerSeen<<','<<solopartner(subject)<<','<<local.count<<','<<local.chasing<<','
         <<max(0,b.retreatUntil-clockMs)<<','<<max(0,b.regroupUntil-clockMs)<<','
         <<int(delta.x)<<','<<int(delta.y)<<','<<dx<<','<<dy<<','<<b.following<<','
@@ -371,6 +371,88 @@ void checkCoordination(int style){
     walker(-12,0);
     pressure trapped;trapped.observe(body,subject);
     assert(!retreatSupport(bot,trapped,clockMs));
+}
+
+void checkHandling(){
+    using namespace sololoot;
+    reset(T01,CAUTIOUS,0);
+    client &human=add(0,0,0);
+    auto &loadout=kits[0];
+    loadout.slots[0]={GUN_PISTOL,8,32};
+    human.state.mag[GUN_ASSAULT]=7;
+    choose(0);
+    assert(loadout.active==0 && loadout.doing==READY && human.state.gunselect==GUN_PISTOL);
+    assert(player1->mag[GUN_PISTOL]==8 && loadout.slots[1].mag==7);
+    assert(reload(0));
+    cycle(1);
+    assert(loadout.active==1 && loadout.doing==READY && player1->mag[GUN_ASSAULT]==7);
+    assert(loadout.slots[0].mag==8 && loadout.slots[0].reserve==32);
+    human.state.mag[GUN_ASSAULT]=0;
+    cycle(1);
+    assert(loadout.active==KNIFE_SLOT);
+    cycle(-1);
+    assert(loadout.active==1 && loadout.doing==RELOAD && loadout.started==clockMs);
+    setClock(clockMs+2499);tick(human);
+    assert(loadout.doing==RELOAD && !human.state.mag[GUN_ASSAULT]);
+    setClock(clockMs+1);tick(human);
+    assert(loadout.doing==READY && player1->mag[GUN_ASSAULT]==30 && player1->ammo[GUN_ASSAULT]==90);
+    human.state.mag[GUN_ASSAULT]=human.state.ammo[GUN_ASSAULT]=0;
+    choose(KNIFE_SLOT);choose(1);
+    assert(loadout.doing==READY && !reload(0));
+    loadout.grenades=1;choose(GRENADE_SLOT);loadout.fuseEnd=1000;
+    choose(1);assert(loadout.active==GRENADE_SLOT);
+
+    reset(T01,CAUTIOUS,0);add(0,0,0);
+    loose.add({at(4.51f,0),sololoot::firearm(GUN_PISTOL,20,40),-2});
+    sololoot::firearm item;
+    assert(nearby(human,item)==-1);
+    loose[0].foot=at(4.5f,0);
+    assert(nearby(human,item)==-2);
+    corner=true;loose[0].foot=at(-4,0);
+    assert(nearby(human,item)==-1);
+
+    for(int gun:{GUN_ASSAULT,GUN_PISTOL}){
+        bloom spread;
+        assert(spread.radius(0,gun,false,false,false)==0);
+        spread.shot(0);
+        float first=spread.radius(100,gun,false,false,false);
+        spread.shot(160);
+        assert(first>0 && spread.radius(200,gun,false,false,false)>first);
+        assert(spread.radius(200,gun,true,false,false)>spread.radius(200,gun,true,false,true));
+        assert(spread.radius(200,gun,false,true,false)>spread.radius(200,gun,true,false,false));
+        assert(spread.radius(600,gun,false,false,false)==0);
+        assert(spread.radius(200,GUN_SHOTGUN,true,true,false)==0);
+    }
+}
+
+void checkMovement(int style){
+    for(bool rogue:{false,true}){
+        reset(rogue?I01:T01,style,0);
+        add(0,3,0);
+        if(rogue){
+            assert(!sololoot::teammate(subject));
+            assert(pacts.join(0,subject,clockMs));
+        }
+        assert(sololoot::teammate(subject));
+        thinkNow();
+        assert(!strcmp(mind.action,"give space"));
+        float yaw=(body.yaw-90)*RAD;
+        assert(cosf(yaw)*body.move+sinf(yaw)*body.strafe<-.5f);
+    }
+    reset(T01,style,0);add(0,3,0,TEAM_GREEN);
+    assert(!sololoot::teammate(subject));
+    reset(T01,style,0);patient(0,3,0);
+    thinkNow();assert(bot.life.intent==0 && !strcmp(mind.action,"revive"));
+
+    walker(0,0,-1);
+    auto &w=zombie(0);
+    const vec start=w.o;
+    wander(w,clockMs,200);
+    assert(w.o.dist(start)>.4f && w.o.dist(start)<.5f && w.focus==-1 && w.forget==0);
+    assert(w.clip==ANIM_RUN && w.waypoint==-1 && w.roamAgain>w.roamUntil);
+    corner=true;w.o=at(-.95f,0);w.yaw=270;
+    wander(w,clockMs+200,200);
+    assert(!blocked(w.o) && w.clip==ANIM_IDLE && w.roamAgain>clockMs+200);
 }
 
 // These invariants run even when intentionally recording a new snapshot.
@@ -454,7 +536,9 @@ int main(int argc, char **argv){
         lab::runEncounters();
         return 0;
     }
+    checkHandling();
     for(int style=AGGRESSIVE;style<=OBJECTIVE;style++){
+        checkMovement(style);
         checkJudgement(style);
         checkCoordination(style);
     }

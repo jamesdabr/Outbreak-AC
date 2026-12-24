@@ -15,8 +15,14 @@ namespace sololoot
     static int capacity(int g) { return g == GUN_SNIPER || g == GUN_SHOTGUN ? magsize(g) : g == GUN_PISTOL ? 20 : 30; }
     static firearm fresh(int g) { return firearm(g, capacity(g), 2*capacity(g)); }
     static const int MAX_DROPS = 96;
-    static const float REACH = 4.0f;
+    static const float REACH = 4.5f;
     int now() { return sg->gamemillis; }
+
+    bool teammate(int cn)
+    {
+        return enabled() && m_fourteam && cn > 0 && clients.inrange(cn) &&
+               rescueteam(*clients[0],*clients[cn]);
+    }
 
     static bool live(int cn)
     {
@@ -42,7 +48,7 @@ namespace sololoot
     {
         kit &k = kits[c.clientnum];
         if(slot == GRENADE_SLOT) k.previous = k.active;
-        k.active = k.destination = slot;
+        k.active = slot;
         int g = k.type(slot);
         playerent &d = *getclient(c.clientnum);
         if(d.weaponsel && d.weaponsel->type == GUN_SNIPER) d.weaponsel->ondeselecting();
@@ -64,8 +70,11 @@ namespace sololoot
         if(k.fuseEnd || (slot == GRENADE_SLOT && !k.grenades)) return false;
         int g = k.type(slot);
         if(g < 0 || slot == k.active || (k.doing != READY && k.doing != RELOAD)) return false;
-        k.destination = slot;
-        k.begin(DRAW, now(), g == GUN_KNIFE || g == GUN_GRENADE ? 300 : g == GUN_PISTOL ? 500 : 800);
+        client &c = *clients[cn];
+        if(k.active < KNIFE_SLOT) k.slots[k.active] = current(c);
+        k.doing = READY;
+        equip(c,slot);
+        if(!cn && slot < KNIFE_SLOT && !c.state.mag[g]) reload(cn);
         return true;
     }
 
@@ -131,8 +140,8 @@ namespace sololoot
         client &c = *clients[0];
         leave(c, current(c));
         k.slots[k.active] = firearm();
+        k.doing = READY;
         equip(c, KNIFE_SLOT);
-        k.begin(DRAW, now(), 300);
     }
 
     static bool reachable(client &c, const vec &foot, float &best)
@@ -228,6 +237,7 @@ namespace sololoot
                 c.state.ammo[g] += add;
                 getclient(cn)->ammo[g] = c.state.ammo[g];
                 k.slots[slot] = current(c);
+                if(!cn && !c.state.mag[g]) reload(0);
             }
             else k.slots[slot].reserve += add;
             consume(c,id);
@@ -254,10 +264,11 @@ namespace sololoot
         consume(c, id);
         if(slot == k.active) leave(c, current(c));
         k.slots[slot] = item;
+        k.spread[slot] = bloom();
         if(slot == k.active)
         {
             equip(c, slot);
-            k.begin(DRAW, now(), item.type == GUN_PISTOL ? 500 : 800);
+            if(!c.clientnum && !item.mag) reload(0);
         }
     }
 
@@ -306,11 +317,6 @@ namespace sololoot
         action done = k.doing;
         k.doing = READY;
         if(done == SWAP) acquire(c, k.target, item, k.active);
-        if(done == DRAW && k.active != k.destination)
-        {
-            if(k.active < KNIFE_SLOT) k.slots[k.active] = current(c);
-            equip(c, k.destination);
-        }
         if(done == RELOAD)
         {
             firearm w = current(c);
@@ -361,7 +367,7 @@ namespace sololoot
         }
         if(k.doing != READY)
         {
-            const char *label = k.doing == RELOAD ? "Reloading" : k.doing == SWAP ? "Swapping" : "Drawing";
+            const char *label = k.doing == RELOAD ? "Reloading" : "Swapping";
             formatstring(text)("%s %d%%", label, clamp((now()-k.started)*100/k.duration, 0, 100));
             return text;
         }
@@ -405,7 +411,7 @@ bool sololoot::pose(int cn, int &anim, int &base, float &speed)
     }
     else if(k.fuseEnd) { anim = ANIM_GUN_SHOOT; duration = FUSE_MS; elapsed = duration - (k.fuseEnd-lastmillis); }
     else if(k.doing == RELOAD) anim = ANIM_GUN_RELOAD;
-    else if(k.doing == DRAW || k.doing == SWAP) anim = ANIM_GUN_THROW;
+    else if(k.doing == SWAP) anim = ANIM_GUN_THROW;
     else if(k.doing == RISE) anim = ANIM_GUN_IDLE;
     else return false;
     base = lastmillis - clamp(elapsed, 0, duration);

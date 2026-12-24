@@ -55,6 +55,10 @@ void processevent(client *c, shotevent &e)
     gs.gunwait[e.gun] = attackdelay(e.gun);
 #ifdef OUTBREAK_BROWSER_SOLO
     if(e.gun != GUN_KNIFE && e.gun != GUN_GRENADE) solo_director::activity(*c, false);
+    // Start only after accepting and charging the shot, including a miss.
+    // CPUs can still choose a loaded sidearm on their next decision.
+    if(!c->clientnum && solo_director::enabled() && !gs.mag[e.gun] && gs.ammo[e.gun] > 0)
+        sololoot::reload(0);
 #endif
     if(e.gun==GUN_PISTOL && gs.akimbomillis>sg->gamemillis) gs.gunwait[e.gun] /= 2;
     sendf(-1, 1, "ri6x", SV_SHOTFX, c->clientnum, e.gun,

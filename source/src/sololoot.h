@@ -26,7 +26,30 @@ namespace sololoot
     }
 
     enum { KNIFE_SLOT = 2, GRENADE_SLOT = 3, SLOT_COUNT = 4, MAX_GRENADES = 2, FUSE_MS = 3000, SWAP_MS = 750, RISE_MS = 900 };
-    enum action { READY, DRAW, RELOAD, SWAP, RISE };
+    enum action { READY, RELOAD, SWAP, RISE };
+    // Radius on a plane one unit in front of the muzzle. Keep the heat on
+    // the firearm so tapping the slot keys cannot reset burst accuracy.
+    struct bloom
+    {
+        int fired = -1000;
+        float heat = 0;
+        float remaining(int time) const
+        {
+            return max(0.f, heat - max(0,time-fired-120)/320.f);
+        }
+        void shot(int time)
+        {
+            heat = min(1.f, remaining(time)+.34f);
+            fired = time;
+        }
+        float radius(int time, int gun, bool moving, bool airborne, bool crouching) const
+        {
+            if(gun != GUN_ASSAULT && gun != GUN_PISTOL) return 0;
+            const float motion = airborne ? .016f : moving ? .008f : 0.f;
+            return (motion + remaining(time)*(gun == GUN_ASSAULT ? .027f : .016f)) *
+                   (crouching && !airborne ? .8f : 1.f);
+        }
+    };
     struct firearm
     {
         int type, mag, reserve;
@@ -35,7 +58,8 @@ namespace sololoot
     struct kit
     {
         firearm slots[2];
-        int active = KNIFE_SLOT, destination = KNIFE_SLOT;
+        bloom spread[KNIFE_SLOT];
+        int active = KNIFE_SLOT;
         int grenades = 0, previous = KNIFE_SLOT, fuseEnd = 0;
         action doing = READY;
         int started = 0, duration = 0, target = -1;
@@ -46,12 +70,10 @@ namespace sololoot
             started = now;
             duration = ms;
         }
-        int shown(int now) const
-        {
-            return doing == DRAW && (now-started)*2 >= duration ? destination : active;
-        }
     };
     extern kit kits[MAXCLIENTS];
+    float aimRadius();
+    bool teammate(int cn);
     int now();
     void grenadeinput(bool held);
     void blast(const vec &origin);

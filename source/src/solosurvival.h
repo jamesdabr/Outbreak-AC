@@ -147,6 +147,29 @@ static void evade(playerent &d, brain &b, const pressure &p, const vec &route, b
     if(now >= b.hold || chosen.dot(b.heading) < .5f) { b.heading = chosen; b.hold = now+800; }
 }
 
+// Route nodes can sit on the leader's feet, especially at doors. Keep
+// facing the route, but take a walkable step aside when the player closes.
+static bool giveRoom(client &c, playerent &d, brain &b, const pressure &p, int now)
+{
+    if(b.following != 0 || !available(clients[0]) || !rescueteam(c,*clients[0])) return false;
+    vec away = vec(d.o).sub(player1->o);
+    away.z = 0;
+    if(away.sqrxy() >= 7*7 || !visible(d.o,player1->o)) return false;
+    if(away.sqrxy() < .01f) away = vec(0,c.clientnum%2 ? 1 : -1,0);
+    if(away.sqrxy() >= 5*5)
+    {
+        if(!d.move) return false;
+        vec forward(cosf((d.yaw-90)*RAD),sinf((d.yaw-90)*RAD),0);
+        if(away.dot(forward) >= 0) return false;
+        // Pass on the nearer side, keeping separation from the leader.
+        vec side(-away.y,away.x,0);
+        if(side.dot(forward) < 0) side.mul(-1);
+        away = side.add(vec(away).mul(.25f));
+    }
+    evade(d,b,p,away,false,now);
+    return true;
+}
+
 // When boarding opens, don't double back straight through a pursuing pack.
 // Use a short lateral step until the direct lane clears. Keep following
 // the map route behind walls or when there is no time for a detour.

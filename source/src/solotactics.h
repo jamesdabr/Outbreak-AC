@@ -236,6 +236,10 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
             if(b.role == REAR) angle += 180*RAD;
             if(b.role == SUPPORT) angle += 90*RAD;
             float radius = b.regroup ? 4.f : scout ? 18.f : b.role == SUPPORT ? 8.f : 12.f;
+            // Give the human a wider formation on the move. Keep the
+            // short supporting routes during combat and rescue recovery.
+            if(!leader->clientnum && !local.count && !fleeing && !solorecovery(0))
+                radius = max(radius,b.regroup ? 10.f : b.role == SUPPORT ? 12.f : 14.f);
             if(solo_director::conduct[leader->clientnum].level(now)==solo_safety::CAUTIOUS)
                 radius = max(radius,16.f);
             b.goal = nearest(offsetpoint(leader->state.o,angle,radius));

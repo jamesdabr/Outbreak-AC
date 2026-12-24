@@ -1035,7 +1035,7 @@ void renderclient(playerent *d, const char *mdlname, const char *vwepname, int t
     if(carrying)
     {
         const sololoot::kit &k = sololoot::kits[d->clientnum];
-        int slot = k.shown(sololoot::now());
+        int slot = k.active;
         bool handsfree = (anim & ANIM_INDEX) == ANIM_TRIGGER || (anim & ANIM_INDEX) == ANIM_GUN_IDLE || d->combat.downed;
         vwepname = handsfree ? NULL : slot == sololoot::GRENADE_SLOT ? "weapons/grenade/world" : k.type(slot) == GUN_SNIPER ? "weapons/sniper/world" :
                    k.type(slot) == GUN_SHOTGUN ? "weapons/shotgun/world" :

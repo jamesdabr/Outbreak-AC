@@ -9,6 +9,7 @@ struct infected : farmhand_actor
     int hp = 0, kind = WALKER, variant = 0, focus = -1;
     int think = 0, strike = 0, cooldown = 0, forget = 0, distantSince = 0;
     int waveUntil = 0, heardAt = 0, lureUntil = 0, stalledUntil = 0;
+    int roamUntil = 0, roamAgain = 0;
     int removeAt = 0, flinchUntil = 0, dodgeUntil = 0, nextDodge = 0;
     enum { HUNT, BRACE, RUSH, RECOVER };
     int bruteState = HUNT, phaseEnd = 0, nextRush = 0, footstep = 0;
@@ -119,6 +120,7 @@ static bool safesite(int node, int owner, float height)
 
 static void investigate(infected &w, const vec &foot, int now)
 {
+    w.roamUntil = w.roamAgain = 0;
     w.turns = w.retry = w.movingSince = 0;
     w.target = foot;
     w.target.z += 3;
@@ -733,6 +735,37 @@ static bool bruteAction(infected &w, int slot, int now, int elapsed)
     return true;
 }
 
+// Idle movement never claims a target, prolongs an alert, or spends one
+// of the detour searches needed by infected chasing a survivor.
+static void wander(infected &w, int now, int elapsed)
+{
+    w.waypoint = -1;
+    w.turns = w.movingSince = 0;
+    if(now >= w.roamAgain)
+    {
+        w.yaw = rnd(360);
+        w.roamUntil = now+1600+rnd(3200);
+        w.roamAgain = w.roamUntil+300+rnd(1200);
+    }
+    if(now >= w.roamUntil) { w.animate(ANIM_IDLE); return; }
+    const float angle = (w.yaw-90)*RAD;
+    const vec direction(cosf(angle),sinf(angle),0);
+    float left = elapsed*(w.kind == CRAWLER ? .0014f : .0024f);
+    while(left > 0)
+    {
+        const float step = min(left,.2f);
+        if(!advance(w,direction,step))
+        {
+            w.roamUntil = now;
+            w.roamAgain = now+150+rnd(350);
+            w.animate(ANIM_IDLE);
+            return;
+        }
+        left -= step;
+    }
+    w.animate(w.kind == CRAWLER ? ANIM_CROUCH_WALK : ANIM_RUN);
+}
+
 static void moveinfected(int now)
 {
     const int elapsed = clamp(now-laststep,0,250);
@@ -813,12 +846,16 @@ static void moveinfected(int now)
             if(w.held >= 0) continue;
         }
         if(now >= w.think) track(w,now);
+        // Reaching an old sighting or sound can precede its timeout.
+        if(w.focus < 0 && w.lureUntil <= now && w.lurkUntil <= now &&
+           w.forget > now && vec(w.o).sub(w.target).sqrxy() < .16f) w.forget = now;
         if(now >= w.forget)
         {
-            w.turns = w.movingSince = 0;
-            w.animate(ANIM_IDLE);
+            if(now < w.lurkUntil || now < w.lureUntil) w.animate(ANIM_IDLE);
+            else wander(w,now,elapsed);
             continue;
         }
+        w.roamUntil = w.roamAgain = 0;
         if(w.lurkUntil > now)
         {
             if(w.focus<0 || w.o.dist(w.target)>12) { w.animate(ANIM_IDLE); continue; }

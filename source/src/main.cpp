@@ -1671,9 +1671,9 @@ EM_JS(void, publishgraphics, (double start, double sim, double visibility, doubl
 });
 
 EM_JS(void, publishsolo, (const char *round, const char *action, int count, int ours, int total, float x, float y, float yaw, int time,
-                          int health, int armour, const char *weapon, int magazine, int reserve, int alive, int slots, int equipped, int first, int second, int grenades, int lives), {
+                          int health, int armour, const char *weapon, int magazine, int reserve, int alive, int slots, int equipped, int first, int second, int grenades, int lives, float spread), {
     if (Module.onSolo) Module.onSolo(UTF8ToString(round), action ? UTF8ToString(action) : "", count,
-        ours, total, x, y, yaw, time, health, armour, UTF8ToString(weapon), magazine, reserve, alive, slots, equipped, first, second, grenades, lives);
+        ours, total, x, y, yaw, time, health, armour, UTF8ToString(weapon), magazine, reserve, alive, slots, equipped, first, second, grenades, lives, spread);
 });
 #endif
 
@@ -1714,20 +1714,15 @@ static void browserrendered()
                 const sololoot::kit &k = sololoot::kits[0];
                 if(k.grenades || k.fuseEnd || k.active == sololoot::GRENADE_SLOT) slots |= 1 << sololoot::GRENADE_SLOT;
                 loopi(3) if(k.type(i) >= 0) slots |= 1 << i;
-                int shown = k.shown(sololoot::now());
-                equipped = 1 << shown;
-                gun = k.type(shown);
-                if(shown != k.active && shown < sololoot::KNIFE_SLOT)
-                {
-                    mag = k.slots[shown].mag;
-                    reserve = k.slots[shown].reserve;
-                }
+                equipped = 1 << k.active;
+                gun = k.type(k.active);
                 if(!action) action = sololoot::prompt();
             }
             publishsolo(outbreakroundhud(), action, count, ours, total, player1->o.x, player1->o.y, player1->yaw, sololoot::now(),
                         player1->health, player1->armour, gun == GUN_SNIPER ? "AD-81 Sniper" : guns[gun].title,
                         gun == GUN_KNIFE || gun == GUN_GRENADE ? -1 : mag, reserve, player1->state == CS_ALIVE, slots, equipped,
-                        sololoot::kits[0].type(0), sololoot::kits[0].type(1), sololoot::kits[0].grenades, sololoot::enabled() ? sololives(0) : -1);
+                        sololoot::kits[0].type(0), sololoot::kits[0].type(1), sololoot::kits[0].grenades, sololoot::enabled() ? sololives(0) : -1,
+                        sololoot::enabled() ? sololoot::aimRadius()*50.f/tanf(dynfov()*.5f*RAD) : 0.f);
         }
     }
 #endif

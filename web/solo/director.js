@@ -479,7 +479,7 @@
   // Favor a cache that two surviving groups can reach. During regroup,
   // give the nearest group a shorter trip instead. Never consult
   // the selected exit. The siren is in the building beside the first cache.
-  function runPlan(hubs, state, seed) {
+  function runPlan(hubs, state, seed, recent=[]) {
     const groups = new Map();
     for(const p of state?.players || []) {
       if(p.life!=='active' || !p.position) continue;
@@ -492,14 +492,41 @@
       const cost=state?.match?.beat==='Regroup' ? d[0] : d[1] ?? d[0];
       return (cost ?? 0) + (d[0]<35 ? 100 : 0) + ((seed >>> (i*8))&255)*.55;
     });
-    const hub=scores.indexOf(Math.min(...scores));
-    const recon=(hub+1+(seed>>>0)%3)%4;
-    return hub+4*recon;
+    // Each objective visits all four districts before its next cycle.
+    // At a cycle boundary also exclude the last site for each task.
+    const previous=recent[recent.length-1];
+    const cycle=recent.length===4 ? [] : recent;
+    const sites=hubs.map((_,i)=>i);
+    const supplies=sites.filter(i=>!cycle.some(p=>p%4===i));
+    const radios=sites.filter(i=>!cycle.some(p=>(p>>2)===i));
+    supplies.sort((a,b)=>scores[a]-scores[b]);
+    for(const hub of supplies) {
+      if(previous!==undefined && hub===previous%4) continue;
+      const choices=radios.filter(i=>{
+        if(i===hub || (previous!==undefined && i===(previous>>2))) return false;
+        // Don't leave both stations with the same last district.
+        return supplies.length!==2 || supplies.find(h=>h!==hub)!==radios.find(r=>r!==i);
+      });
+      if(choices.length) return hub+4*choices[(seed>>>0)%choices.length];
+    }
+    // A stale or inconsistent saved cycle cannot stop the round.
+    return runPlan(hubs,state,seed);
+  }
+
+  const rotationKey='blackwood.runSites';
+  function loadRotation() {
+    try {
+      const recent=JSON.parse(globalThis.localStorage.getItem(rotationKey));
+      if(Array.isArray(recent) && recent.length<=4 && recent.every(p=>
+        Number.isInteger(p) && p>=0 && p<16 && p%4!==(p>>2))) return recent;
+    } catch {} // Storage can be unavailable in a private browser.
+    return [];
   }
 
   function observe(publish, newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0], rogues=false) {
     let events, frame, seed, extraction, nextHorde, world, recoveryUntil, responses, apexUsed, overrunUsed, orders, report;
     let fights, movement, reliefUntil, calls, anchors, returns;
+    let plan, recent=loadRotation();
     const kinds = ['Walker','Stalker','Screamer','Brute','Apex','Crawler'];
     return {
       reset() {
@@ -518,9 +545,17 @@
         events = [];
         frame = null;
         seed = newSeed();
+        plan = undefined;
         publish(null);
       },
-      runPlan(hubs) { return runPlan(hubs,report?.state,seed); },
+      runPlan(hubs) {
+        if(plan!==undefined) return plan;
+        plan=runPlan(hubs,report?.state,seed,recent);
+        if(recent.length===4) recent=[];
+        recent.push(plan);
+        try { globalThis.localStorage.setItem(rotationKey,JSON.stringify(recent)); } catch {}
+        return plan;
+      },
       open(alive,teams) {
         extraction ??= {alive,teams,seats:capacity(alive,teams),boarding:0};
         return extraction.seats;

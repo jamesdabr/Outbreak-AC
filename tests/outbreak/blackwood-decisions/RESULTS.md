@@ -20,7 +20,7 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 | ID | Situation | Aggressive | Cautious | Opportunistic | Objective |
 | --- | --- | --- | --- | --- | --- |
 | S01 | Loaded rifle against three pursuers | escape horde + 4.5s retreat | escape horde + 8s retreat | escape horde + 6.5s retreat | escape horde + 5.5s retreat |
-| S02 | Empty rifle, loaded pistol, five pursuers | escape horde + draw pistol + 5.5s retreat | escape horde + draw pistol + 9s retreat | escape horde + draw pistol + 7.5s retreat | escape horde + draw pistol + 6.5s retreat |
+| S02 | Empty rifle, loaded pistol, five pursuers | escape horde + fire at infected + 5.5s retreat | escape horde + fire at infected + 9s retreat | escape horde + fire at infected + 7.5s retreat | escape horde + fire at infected + 6.5s retreat |
 | S03 | Fifteen Walkers, only west escape open | escape horde + 5.5s retreat | escape horde + 9s retreat | escape horde + 7.5s retreat | escape horde + 6.5s retreat |
 | S04 | Cornered with two grenades and six Walkers | escape horde + 5.5s retreat | escape horde + 9s retreat | escape horde + 7.5s retreat | escape horde + 6.5s retreat |
 | S05 | Critical health, medicine 18 units away | supply | supply | supply | supply |
@@ -86,7 +86,7 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 | I02 | Remove the gunshot and dead Walker | PvP + fire at survivor | route + prompt | route + prompt | route + prompt |
 | I03 | Keep the human stationary for all five observations | PvP + fire at survivor | route + prompt | route + prompt | route + prompt |
 | I04 | Turn the human away from the bot | PvP + fire at survivor | route | route | route |
-| I05 | Move the rifle from eight units to three | route + draw rifle | route + draw rifle + prompt | route + draw rifle + prompt | route + draw rifle + prompt |
+| I05 | Move the rifle from eight units to three | PvP + fire at survivor | route + prompt | route + prompt | route + prompt |
 | I07 | Age the attack from 30 to 61 seconds | PvP + fire at survivor | route + prompt | route + prompt | route + prompt |
 | I09 | Omit the human pact request | escape horde + 5.5s retreat | escape horde + prompt + 9s retreat | escape horde + prompt + 7.5s retreat | escape horde + prompt + 6.5s retreat |
 | T02 | Remove one of two idle Walkers | revive + client 0 | revive + client 0 | revive + client 0 | revive + client 0 |
@@ -100,4 +100,4 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 | E09 | Omit the two pursuers on the previous tick | defend | defend | defend | defend |
 | E10 | Require five seconds of defense instead of 60 | approach exit | approach exit | approach exit | approach exit |
 
-Full CSV digest for 24,000 trials (SHA-256) `8e8f7a19594ae21bd77d181ba9b22d38316f6251ee4df5c746b6b3161ae2725b`
+Full CSV digest for 24,000 trials (SHA-256) `532dd5279f35b7e67b32bd073d632f5d113dc27e9953624248cbc4f1e9e7a64f`

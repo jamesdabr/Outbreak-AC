@@ -11,7 +11,7 @@ The first launch needs internet access and can take several minutes. The script 
 
 Move with **WASD**, aim with the mouse, fire with left click, reload with **R** and jump with **Space**. Tap **C** to crouch and tap it again to stand. Releasing the mouse with **Esc** clears crouch. Hold **F** near a downed teammate for three seconds to revive them.
 
-Each phase lasts five minutes. During Gather, scavenge for equipment. During Make the run, hold **M** to scout the remaining options. In the final five minutes, reach the confirmed exit and defend it to open boarding.
+Each phase lasts five minutes. During Gather, scavenge for equipment. During Make the run, hold **Caps Lock** to scout the remaining options. In the final five minutes, reach the confirmed exit and defend it to open boarding.
 
 ## Blackwood Rogues
 
@@ -27,7 +27,7 @@ Select **Blackwood · Three exits → Rogues → Play solo**. You and 32 indepen
 
 ## Blackwood hit feedback and points
 
-Third-person shots aim at the nearest survivor or infected under the crosshair. The shot still travels from your character, so low cover can block it. Recoil and spread still apply. The game uses simple body and head shapes, so the edges of an animated model can differ from the hit area.
+Third-person shots aim at the nearest survivor or infected under the crosshair. The shot still travels from your character, so low cover can block it. For the pistol and assault rifle, a settled shot while stationary has no random spread. Movement, jumping and rapid fire widen the spread around the aiming dot. Each shot samples a direction within that area. The four small marks close as your aim settles. Crouching on the ground reduces spread by 20%. Recoil still applies. The sniper keeps its scope settling time and the shotgun keeps its pellet pattern. The game uses simple body and head shapes, so the edges of an animated model can differ from the hit area.
 
 A pale X confirms a hit. A larger orange-red X confirms a headshot. Your firearm headshots deal double damage to infected. Against survivors, your pistol and assault rifle deal double damage on a headshot and the sniper deals triple damage.
 
@@ -87,7 +87,7 @@ The tracks are original stereo recordings synthesized from the arrangements in [
 
 ## Optional tasks during Make the Run
 
-From **10:00 to 05:00 remaining**, hold **M** for the task list, locations and timers. The symbols also appear on the minimap within range. Command picks a supply hub that nearby squads can reach and puts the siren in a building nearby. During a regroup it favors a shorter trip for the nearest squad. A different district gets the recon terminal.
+From **10:00 to 05:00 remaining**, hold **Caps Lock** for the task list, locations and timers. The symbols also appear on the minimap within range. The siren and first supply cache share a district. Recon goes to a different district. Each objective visits all four districts over four rounds and changes district again at the start of the next cycle. The Director considers travel distances when choosing among the remaining districts. The browser saves the rotation locally when this phase begins, shared across Squads and Rogues. The second cache always opens at the eliminated exit.
 
 | Marker | How to use it | What happens |
 | --- | --- | --- |
@@ -134,7 +134,7 @@ The defense milestones are **40 and 20 seconds remaining** on the shared hold. P
 
 ## Blackwood map and match review
 
-The north-up minimap shows your current district and heading. Match the numbers beside squad names to the minimap and in-world badges. Markers fade behind cover. Edge arrows point toward teammates outside your view. A coral cross and distance in map units appear for a downed teammate. Returning teammates show a countdown in the list until they redeploy. Hold **M** for the full map. Orange rings show the last place an opponent fired for four seconds. A silent opponent leaves no marker. Each round assigns one squad each of four approaches to combat and movement. Aggressive and opportunistic CPUs can investigate gunfire, cautious squads tend to avoid it, and objective-focused squads prioritize the route. CPUs remember rival shots within 120 units for four seconds and need line of sight to shoot. Your CPU teammates follow you when you are standing, with room to scavenge, fight and revive.
+The north-up minimap shows your current district and heading. Match the numbers beside squad names to the minimap and in-world badges. Markers fade behind cover. Edge arrows point toward teammates outside your view. A coral cross and distance in map units appear for a downed teammate. Returning teammates show a countdown in the list until they redeploy. Hold **Caps Lock** for the full map. Orange rings show the last place an opponent fired for four seconds. A silent opponent leaves no marker. Each round assigns one squad each of four approaches to combat and movement. Aggressive and opportunistic CPUs can investigate gunfire, cautious squads tend to avoid it, and objective-focused squads prioritize the route. CPUs remember rival shots within 120 units for four seconds and need line of sight to shoot. Your CPU teammates follow you when you are standing, with room to scavenge, fight and revive.
 
 Open **Settings → Director logs** from the menu, choose a round and select the complete report, round review, Director decisions or an individual survivor before pressing **Copy log**. The round review shows squad tactics, damage, finishes, revives, redeployments, extraction, horde contacts and visible frame intervals. Compare attack attempts with hits and HP lost to see whether zombies reached players.
 
@@ -180,7 +180,7 @@ Crawlers share the 384 common slots with Walkers. The Director aims for about 5%
 
 ### Squad decisions and rivalries in Squads
 
-You lead Red while standing and trusted. CPU squads select a standing leader, assign support to a healthy teammate, choose a rear guard by weapon and let the scout range ahead. Leaders can briefly wait for separated teammates. When someone falls, one CPU can approach to revive and others cover. A dangerous approach can be abandoned. Infected favor nearby standing targets for the first seven seconds after a down. A downed player can still be finished.
+You lead Red while standing and trusted. When following you outside combat, CPUs aim for positions 10–18 units away and step aside at close range. You can walk through your squadmates and a current Rogue pact partner. They can still take friendly fire. CPU squads select a standing leader, assign support to a healthy teammate, choose a rear guard by weapon and let the scout range ahead. Leaders can briefly wait for separated teammates. When someone falls, one CPU can approach to revive and others cover. A dangerous approach can be abandoned. Infected favor nearby standing targets for the first seven seconds after a down. A downed player can still be finished.
 
 **Cover and retreat.** CPUs prioritize attackers closing on wounded teammates and rescuers. They can split fire between nearby threats or focus on an immediate threat together. A wounded CPU in open space can steer toward an armed teammate while moving away from Walkers. At close range or between packs, escape takes priority. Overwhelmed CPUs look for a reachable point 35–60 units away. Retreat duration varies by personality. CPUs can fire while retreating, skip optional loot and offensive flanks, then regroup for up to four seconds. Boarding takes priority.
 
@@ -190,7 +190,7 @@ You lead Red while standing and trusted. CPU squads select a standing leader, as
 
 **Scavenging after a return.** CPUs start each life with a knife. When both firearm slots have no usable ammunition, a CPU can temporarily leave formation to reach a gun up to 300 map units away. That limit falls to 65 when fleeing and 20 during extraction. CPUs stay on objective inside the defense area and during boarding. Nearby first aid can take priority at critical health. The CPU favors caches its squadmates are leaving free and skips a cache for 15 seconds after seven seconds without meaningful progress.
 
-CPUs use the same physical pickups, draw times, swaps and reloads as the player. A loaded sidearm takes priority over reloading an empty primary. **Settings → Director logs → CPU decisions** shows the first loaded gun and the time to equip it for each life. **None recorded** means the log has yet to observe a loaded gun ready in hand for that life.
+CPUs also switch instantly and use the same physical pickups, swaps and reload durations as the player. A loaded sidearm takes priority over reloading an empty primary. **Settings → Director logs → CPU decisions** shows the first loaded gun and the time to equip it for each life. **None recorded** means the log has yet to observe a loaded gun ready in hand for that life.
 
 **Friendly fire and betrayal in Squads.** Humans and CPUs follow the same rule. A friendly down gives a warning. A revive clears that down. Bleeding out, dying in a squad wipe or being finished by infected counts against the teammate who caused the down. A rival who executes a downed player takes responsibility for that death. The first friendly death triggers a private final warning. The second makes the offender Rogue for the rest of the match. Command broadcasts the change. No betrayal earns PvP points.
 
@@ -218,19 +218,19 @@ In **Settings → Director logs**, choose **CPU decisions** to see roles, leader
 
 Choose **Play solo** on Blackwood. All survivors spawn with a knife, 100 health and no armour. Look for pistols around your starting district. For assault rifles, shotguns, snipers, vests and more grenades, travel to School & clinic in the north, Market Square in the south, Pine Trail in the west or Freight Road in the east. Walk over medicine and armour to collect them. Press **E** to take a new weapon. CPUs look for supplies too.
 
-When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators look for a short path around it using their own body size. They still follow the map routes around larger obstacles.
+When infected lose a target, they investigate its last known position and then wander in short, random stretches with pauses. They can still respond to sightings, gunfire, sirens and horde orders. When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators look for a short path around it using their own body size. They still follow the map routes around larger obstacles.
 
 - Press **E** near a firearm to stow it. The HUD shows its loaded and spare rounds. You keep your current weapon in hand. A fresh pistol starts with **20 loaded / 40 spare**. An assault rifle starts with **30 loaded / 60 spare**.
 - Each shared supply destination has one **AD-81 sniper rifle** with **5 loaded / 10 spare**. It uses a normal firearm slot. Hold **right click** to zoom, let the scope settle and left-click to fire. Release right click to return to third person. Shots are 1.5 seconds apart.
 - Each shared supply destination also has one **V-19 CS shotgun** with **7 loaded / 14 spare**. Click once per shell. Shots are 0.88 seconds apart. The spread can catch several targets, including teammates. Get close to deal the most damage.
-- A direction and distance hint appears for the nearest unobstructed grenade, shotgun or sniper pickup within 22 map units. Move within four units for the **E** prompt.
+- A direction and distance hint appears for the nearest unobstructed grenade, shotgun or sniper pickup within 22 map units. Move within 4.5 units for the **E** prompt. Solid cover still blocks pickups.
 - Walk over a gun matching **either firearm slot** to collect reserve ammo automatically, even with your knife or a grenade out. Pistols give up to **40** rounds (120 spare max), assault rifles **60** (180 max), shotguns **14** (42 max), and snipers **10** (30 max). Loaded rounds are separate. The pickup fills only the remaining space. If your reserve is full, the gun stays available to others.
 - A matching gun supplies ammo instead of occupying a second slot. Map guns respawn on their normal timer. Leave the pickup radius and return to collect again. A dropped gun gives at most the rounds it still contains, up to the usual pickup amount, and does not respawn.
-- **1** and **2** select firearm slots. **3** always selects the knife. Scroll to cycle occupied slots. A draw takes 0.3 seconds for the knife, 0.5 for a pistol and 0.8 for a rifle or shotgun.
+- **1** and **2** select firearm slots. **3** always selects the knife. Scroll to cycle occupied slots. Switching between carried weapons is instant. A primed grenade must be released first.
 - Press **E** to take a grenade. Follow the pistols away from spawn for about 43 units from your starting point. Each district has one grenade on that approach. Others are at the four shared supply destinations, along the checkpoint road and in the freight shed. Carry up to two separately from both guns and the knife. **4** or the **mouse wheel** equips a grenade. Hold **left click** to start the three-second fuse. Release to throw and automatically draw your previous weapon. The countdown starts in your hand, so a quick click gives you the most time to get clear.
 - Explosions can hurt you, teammates, rivals and infected within ten map units. Solid cover blocks damage. The blast alerts the Director and draws nearby idle infected to the explosion. CPUs do not collect or throw grenades.
 - With both slots full, select a firearm and hold **E** for 0.75 seconds to exchange it with the nearby gun. Releasing early or leaving the pickup cancels the swap. **G** drops the equipped firearm and returns you to the knife. Dropped weapons keep their magazine and spare ammo. The oldest drop is removed if there are more than 96 loose guns.
-- Press **R** to reload. A pistol takes 1.8 seconds, an AD-81 takes 1.95 seconds, a V-19 takes 2.4 seconds and an assault rifle takes 2.5 seconds. You cannot fire while reloading or drawing. Switching before the reload finishes cancels it without transferring rounds. Empty firearms stay in their slot.
+- Firing the last round starts a reload immediately if you have spare ammo. Press **R** to reload early. A pistol takes 1.8 seconds, an AD-81 takes 1.95 seconds, a V-19 takes 2.4 seconds and an assault rifle takes 2.5 seconds. You cannot fire while reloading. Switching before the reload finishes cancels it without transferring rounds. Empty firearms stay in their slot.
 - Health packs immediately restore up to 33 health. Helmets add 25 armour and vests add 50. Both bars cap at 100. There is no stored medical inventory.
 - Ambient Walkers start at **5.2 map units per second**. Wave Walkers run at **8.32** for up to 30 seconds. They follow sightings and loud shots, remember the last sighting for 14 seconds and can lose the trail. A siren can divert Walkers that have lost sight of a target. Wounded Walkers run at **8.32** with 19–53 HP and sprint at **10.4** with 1–18 HP. A knife hit leaves a healthy Walker at 4 HP.
 - A Walker that hears **two different Walkers** take damage within four seconds runs at **8.32** for six seconds. Each hit must be within 48 units of the listener. Lethal hits count. More hits on different Walkers can extend the run. Walkers with no visible target investigate the disturbance. Those already attacking keep their target and swing timing. Wound speed persists after the alarm ends.
@@ -247,7 +247,7 @@ When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators 
 
 ## Explore Blackwood
 
-Choose **World map** in the menu or hold **M** during play. The red dot shows your position, blue diamonds mark possible starting areas and green circles mark the three extraction sites. The map is north up. Choose **Exit details** for the [central site plan](checkpoint.svg).
+Choose **World map** in the menu or hold **Caps Lock** during play. The red dot shows your position, blue diamonds mark possible starting areas and green circles mark the three extraction sites. The map is north up. Choose **Exit details** for the [central site plan](checkpoint.svg).
 
 The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine border. Each corner has four spawn slots, a paved approach to a crossroad and a secondary route. The north and south crossroads meet the central highway. Pine Trail and Freight Road bypass the center to the west and east. The world map marks the new buildings in cream and the barns, workshops and depots in orange. Short dark lines mark the north and south doors.
 

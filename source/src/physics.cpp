@@ -309,6 +309,11 @@ bool collide(physent *d, bool spawn, float drop, float rise)
         {
             playerent *o = players[i];
             if(!o || o==d) continue;
+#ifdef OUTBREAK_BROWSER_SOLO
+            // A friendly CPU cannot pin the local survivor in a doorway.
+            // Keep the body solid for opponents, grenades and other CPUs.
+            if(d == player1 && sololoot::teammate(o->clientnum)) continue;
+#endif
             if(plcollide(d, o, headspace, hi, lo)) return true;
         }
         if(d!=player1) if(plcollide(d, player1, headspace, hi, lo)) return true;

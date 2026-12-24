@@ -741,7 +741,12 @@ void c2sinfo(playerent *d)                  // send update to the server
     if(!curpeer || bnterminal()) return;
 #endif
     if(d->clientnum<0) return;              // we haven't had a welcome message from the server yet
-    if(totalmillis-lastupdate<40) return;    // don't update faster than 25fps
+    bool sendNow = false;
+#ifdef OUTBREAK_BROWSER_SOLO
+    // Flush local shots before next frame's slot change can supersede them.
+    sendNow = ob_browser_map::checkpoint && !ob_browser_map::walkthrough && messages.length();
+#endif
+    if(!sendNow && totalmillis-lastupdate<40) return;    // ordinary position updates at 25fps
 
 #if defined(OUTBREAK_NETWORK_CLIENT) && defined(__EMSCRIPTEN__) && !defined(STANDALONE)
     if(bnphase==BN_ACTIVE && (d->state==CS_ALIVE || d->state==CS_EDITING))

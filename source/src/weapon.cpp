@@ -14,6 +14,14 @@ sgray sgr[SGRAYS*3];
 namespace solo { void converge(const vec &, vec &); }
 namespace sololoot
 {
+    float aimRadius()
+    {
+        const kit &k = kits[0];
+        if(k.active >= KNIFE_SLOT || k.doing != READY || player1->combat.downed) return 0;
+        return k.spread[k.active].radius(lastmillis,k.type(k.active),player1->move || player1->strafe ||
+            player1->vel.sqrxy() > .04f,!player1->onfloor,player1->crouching);
+    }
+
     // Keep the exact local ray until the matching embedded server event.
     // Network packets retain their normal format and precision.
     struct Shot { int id = -1, gun = -1; vec from, to, pellets[3*SGRAYS]; };
@@ -1219,7 +1227,27 @@ void weapon::attackphysics(vec &from, vec &to) // physical fx to the owner
     int spread = dynspread();
     float recoil = dynrecoil()*-0.01f;
 
-    // spread
+    // Sample a uniform disc perpendicular to the aim ray. Use a single
+    // source of spread for these guns, shared with the aiming indicator.
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(owner == player1 && sololoot::enabled() && sololoot::kits[0].active < sololoot::KNIFE_SLOT &&
+       (type == GUN_PISTOL || type == GUN_ASSAULT))
+    {
+        const float radius = sololoot::aimRadius();
+        sololoot::kit &k = sololoot::kits[0];
+        k.spread[k.active].shot(lastmillis);
+        if(radius > 0 && dist > .001f)
+        {
+            vec right, up;
+            right.orthogonal(unitv);
+            right.normalize();
+            up.cross(unitv,right).div(dist);
+            float angle = rnd(3600)*.1f*RAD, offset = radius*dist*sqrtf(rnd(10000)/10000.f);
+            to.add(right.mul(cosf(angle)*offset)).add(up.mul(sinf(angle)*offset));
+        }
+    }
+    else
+#endif
     if(spread>1)
     {
         #define RNDD (rnd(spread)-spread/2)*f

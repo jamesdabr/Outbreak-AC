@@ -347,7 +347,7 @@ namespace solo
                 int slot = sololoot::carried(sololoot::kits[c.clientnum],weapon);
                 if(slot >= 0 && (!sololoot::room(c,slot) || sololoot::collected[c.clientnum].find(i) >= 0)) continue;
                 if(dry) distance *= .3f;
-                else if(gun == GUN_KNIFE) continue; // a loaded firearm is being drawn
+                else if(gun == GUN_KNIFE) continue;
                 else if(gun == GUN_PISTOL && weapon != GUN_PISTOL && sololoot::freehand(sololoot::kits[c.clientnum],weapon)>=0) distance *= .6f;
                 else if(c.state.mag[gun]+c.state.ammo[gun] >= (gun == GUN_SNIPER || gun == GUN_SHOTGUN ? 4 : 12)) continue;
             }
@@ -613,6 +613,12 @@ namespace solo
         if(blackwood)
         {
             if(aiming || urgent) b.objective = solo_run::NONE;
+            if(!exit && !aiming && !retreat && !frienddown && b.guard < 0 && b.loot == -1 &&
+               !local.count && control[c.clientnum].acid < 0 && giveRoom(c,d,b,local,now))
+            {
+                decide(c,b,now,"give space",local,ammo);
+                return;
+            }
             if(!board && !defending && retreat && local.count >= 3 && local.distance >= 8 && d.move && now >= b.flankUntil)
                 chooseflank(d,b,local,delta,now);
             const char *action = frienddown ? "approach rescue" : board ? "board" :

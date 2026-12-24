@@ -49,9 +49,10 @@ def build(tmp):
          ('static bool canassist(','\n\n'),
          ('static void stopassisting(client &h)\n{','\n\n'))
     emit('weapons','weapon.cpp',('static inline bool intersectcylinder(', '#ifdef OUTBREAK_BROWSER_SOLO'), ('bool infectedintersection(', 'void predator_actor::shot('))
-    emit('handling','solohandling.h',('kit kits[MAXCLIENTS];','static void equip('),
-         ('static bool draw(', '// Handle both button edges'),('bool reload(int cn)','static void leave('),
-         ('static bool reachable(', 'static void scavenge('), ('static void acquire(', 'void take(bool held)'))
+    emit('handling','solohandling.h',('kit kits[MAXCLIENTS];','// Handle both button edges'),
+         ('void choose(int slot)', 'static void leave('),
+         ('static bool reachable(', 'static void scavenge('), ('static void acquire(', 'void take(bool held)'),
+         ('static void tick(client &c)', '// Small pickups'))
     emit('missions','solomissions.h',('static vec position(task t)','static void picked('),
          ('static bool open(task t,','static bool usable('))
     emit('director','outbreakdirector.h',('static bool enabled()','static void presence('))
@@ -59,7 +60,9 @@ def build(tmp):
          ('static void hearfire(', 'static void load('), ('static int nearest(const vec &foot)','static bool advance('))
     emit('actors','soloinfected.h',('enum { WALKER, STALKER','static bool apexused'),
          ('static bool available(client *c)\n{','static bool safesite('),
-         ('struct pursuit\n','// Sight rays can clear'))
+         ('struct pursuit\n','// Sight rays can clear'),
+         ('static void wander(', 'static void moveinfected('))
+    emit('movement','outbreaksolo.h',('static bool advance(farmhand_actor &actor,', 'static void driveescorts('))
     emit('control','solocontrol.h',('struct restraint\n','static void releasehold('))
     emit('grid','solopressure.h',('enum { STEP =','struct routes'),('static int node(', 'static void sample('))
     emit('tree','outbreaksolo.h',('static bool hasrounds(client &c)','static void movefarmhand('))

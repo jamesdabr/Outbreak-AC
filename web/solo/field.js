@@ -81,7 +81,7 @@ const Field = (() => {
     if(!confirmed) {
       el('boarding').hidden = !names.length;
       const prompt=early?'Early intel':brief?.secured && brief.time<brief.early?'Intel secured · 07:30':'Possible exits';
-      el('boarding').textContent = names.length ? prompt+' · '+names.join(' / ')+'\nHold M for map'+(brief?' & tasks':'') : '';
+      el('boarding').textContent = names.length ? prompt+' · '+names.join(' / ')+'\nHold Caps Lock for map'+(brief?' & tasks':'') : '';
     }
   }
   function shot(time,x,y,id) {

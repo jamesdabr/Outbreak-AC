@@ -20,9 +20,9 @@ The optional `--encounters` run adds 40 short situations in [encounters.h](encou
 
 | Condition | Combat | Horde clearance | Looting | Teamwork | Boarding |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Standard | 62.3% | 90.6% | 96.9% | 62.6% | 98.1% |
-| Faster Walkers | 62.3% | 26.4% | 96.9% | 46.8% | 78.0% |
-| Lower accuracy | 41.9% | 91.4% | 96.9% | 53.5% | 97.5% |
+| Standard | 62.8% | 90.6% | 96.9% | 62.6% | 98.1% |
+| Faster Walkers | 62.6% | 26.4% | 96.9% | 46.8% | 78.0% |
+| Lower accuracy | 43.8% | 91.4% | 96.9% | 53.5% | 97.5% |
 | Slower survivors | 60.6% | 69.5% | 96.9% | 63.0% | 89.0% |
 | Six starting rounds | 8.0% | 90.8% | 96.9% | 58.0% | 97.5% |
 
@@ -74,7 +74,7 @@ python3 tests/outbreak/blackwood-decisions/run.py --encounters --out /tmp/blackw
 python3 tests/outbreak/blackwood-decisions/run.py --coordination --out /tmp/blackwood-pairs
 ```
 
-The runner checks coverage and unique trial keys, compares the generated tables and full trace digest with [RESULTS.md](RESULTS.md), and fails on a difference. A match means the recorded behavior was reproduced. It does not judge whether a decision was good. Use `--out` to retain the observed report and CSV even when comparing a changed tree. The explicit `--record` option replaces the reference after review, including [COORDINATION.md](COORDINATION.md) when paired with `--coordination`. The exact digest includes rounded movement and can depend on the compiler and math library.
+The runner also checks close-range spacing, teammate and pact eligibility, idle wandering against obstacles, instant weapon selection, reload cancellation, pickup reach and spread recovery. It checks coverage and unique trial keys, compares the generated tables and full trace digest with [RESULTS.md](RESULTS.md), and fails on a difference. A match means the recorded behavior was reproduced. It does not judge whether a decision was good. Use `--out` to retain the observed report and CSV even when comparing a changed tree. The explicit `--record` option replaces the reference after review, including [COORDINATION.md](COORDINATION.md) when paired with `--coordination`. The exact digest includes rounded movement and can depend on the compiler and math library.
 
 ## How the snapshot test works
 
@@ -82,4 +82,4 @@ The runner checks coverage and unique trial keys, compares the generated tables 
 - [cases.cpp](cases.cpp) resets a focal bot in client slot 1 for each trial. The four styles share the situation, slot, site rank and seed. Production style-specific departure times and jitter remain active. Seeds 0–99 drive a local random stream. The 16,000 primary trials give each situation equal weight. The 8,000 paired controls are excluded from the personality agreement rates. These rates describe this set of situations and cannot estimate how often the behaviors occur in live rounds.
 - [fixture.h](fixture.h) supplies the roster, clock, inventory state, event sinks and collision checks. Local geometry is a 35×35 grid with six-unit spacing and scripted obstacles. Other actors are placed by the scenario. There is no full map, Director spawn cycle, live physics, damage resolution or multiplayer simulation. Unused engine operations that would require more simulation abort if reached.
 - Each row records the final decision at a fixed observation. I03 has five prior observations and E09 has one. I02 supplies a human gunshot and a dead Walker as cues, without attributing a kill. I05 runs the normal nearby pickup check. I08 and I10 start with a forced pact to isolate partner behavior, including for Aggressive, which ordinarily offers no pact. A firing request, revive intent, movement input or boarding decision does not establish a hit, rescue, arrival or extraction.
-- [report.py](report.py) compares action, shot target and weapon, draw state, patient, revive intent, loot, prompt, partner and retreat timers per matched seed. The movement comparison adds relative goal coordinates and the horizontal movement command scaled by 100. A zero goal can mean no goal was assigned. The CSV uses `variant=0` for the primary case and `1` for its paired control. Client 0 is the human. Absent targets are recorded as `-1`. Loot IDs below `-1` identify dropped firearms. Times are in milliseconds. The prompt is a UI option for the human, separate from joining a pact.
+- [report.py](report.py) compares action, shot target, equipped weapon, inventory action, patient, revive intent, loot, prompt, partner and retreat timers per matched seed. The movement comparison adds relative goal coordinates and the horizontal movement command scaled by 100. A zero goal can mean no goal was assigned. The CSV uses `variant=0` for the primary case and `1` for its paired control. Client 0 is the human. Absent targets are recorded as `-1`. Loot IDs below `-1` identify dropped firearms. Times are in milliseconds. The prompt is a UI option for the human, separate from joining a pact.
