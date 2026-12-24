@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const caps = Object.freeze({walkers: 384, predators: 3, apexPerRound: 1});
+  const rosterSize = rogues => rogues ? 32 : 16;
   const common = kind => kind==='Walker' || kind==='Crawler';
   const limits = {Stalker:[1,2,2],Screamer:[1,2,2],Brute:[0,1,2],Apex:[0,0,1]};
   const phases = ['Gather', 'Make the run', 'Attempt to exit', 'Results'];
@@ -38,10 +39,10 @@
     const step=stage<=20000 ? 2 : stage<=40000 ? 1 : 0;
     const match={left,teams,mode,step,beat:'Steady'};
     if(phase===2) match.beat=stage===0 ? 'Boarding' : 'Finale';
-    else if(phase<2 && roster.length===(rogues?33:16) && left) {
+    else if(phase<2 && roster.length===rosterSize(rogues) && left) {
       const [low,high]=time<=180000 ? [13,16] : time<=300000 ? [10,14] :
         time<=480000 ? [8,12] : [6,10];
-      const equivalent=rogues ? left*16/33 : left;
+      const equivalent=left*16/roster.length;
       match.beat=left===1 ? 'Last survivor' : teams===1 ? 'Last squad' :
         equivalent<low || (time<300000 && teams<3) ? 'Regroup' : equivalent>high ? 'Build' : 'Steady';
     }
@@ -702,7 +703,7 @@
       finish() { publish(report); }
     };
   }
-  const api = {caps, capacity, snapshot, evaluate, observe, region, runPlan};
+  const api = {caps, rosterSize, capacity, snapshot, evaluate, observe, region, runPlan};
   if(typeof module === 'object' && module.exports) module.exports = api;
   else window.BlackwoodDirector = api;
 })();

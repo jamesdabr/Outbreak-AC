@@ -6,7 +6,7 @@ The first launch needs internet access and can take several minutes. The script 
 
 1. Select **Blackwood · Three exits** or **Desert Village**. On Blackwood, select **Squads** (default) or **Rogues**. Use **Settings** to adjust sensitivity or lower the resolution.
 2. Choose **Play solo**. The round starts when the map loads. Click inside the game to capture your mouse.
-3. Hold **Tab** to see your group alive | total alive. Squads starts at **4 | 16** with you on Red and three CPU teammates. Rogues starts at **1 | 33**. Downed players still count. Players waiting to redeploy rejoin the count when they return.
+3. Hold **Tab** to see your group alive | total alive. Squads starts at **4 | 16** with you on Red and three CPU teammates. Rogues starts at **1 | 32**. Downed players still count. Players waiting to redeploy rejoin the count when they return.
 4. Press **Esc** to release the mouse. **Back to menu** discards the match. Press **Ctrl+C** in Terminal to stop the launcher.
 
 Move with **WASD**, aim with the mouse, fire with left click, reload with **R** and jump with **Space**. Tap **C** to crouch and tap it again to stand. Releasing the mouse with **Esc** clears crouch. Hold **F** near a downed teammate for three seconds to revive them.
@@ -15,7 +15,7 @@ Each phase lasts five minutes. During Gather, scavenge for equipment. During Mak
 
 ## Blackwood Rogues
 
-Select **Blackwood · Three exits → Rogues → Play solo**. You and 32 independent CPUs start at separate, randomly assigned locations. Everyone competes for their own extraction seat. You can play the entire round alone.
+Select **Blackwood · Three exits → Rogues → Play solo**. You and 31 independent CPUs start at separate, randomly assigned locations. Everyone competes for their own extraction seat. You can play the entire round alone.
 
 - Face a willing, unpaired survivor within 32 map units and press **T** when the pact prompt appears. There must be a clear line of sight. Aggressive CPUs refuse, and recent enemies stay hostile for at least a minute. Some CPUs also form pairs with one another.
 - A pact has room for two. Your partner gets a marker, can follow you, shares recon intel and can attempt a rescue. A CPU partner can cover you when wounded or fall back toward you if you have a loaded gun. Hold **F** beside your downed partner for three seconds to revive them. A CPU may wait for danger to pass.
@@ -113,7 +113,7 @@ At 05:00 remaining, pending returns complete first. The Director then counts sur
 
 | Groups left | Share of survivors | Example |
 | --- | --- | --- |
-| 4 or more | Half | 8 seats for 16 or 17 seats for 33 |
+| 4 or more | Half | 8 seats for 16 or 16 seats for 32 |
 | 3 | 60% | 6 seats for 9 |
 | 2 | Two-thirds | 4 seats for 6 |
 | 1 | Everyone | 3 seats for 3 |

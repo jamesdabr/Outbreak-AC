@@ -5,7 +5,8 @@
 // Keep the pact symmetric, separate from betrayal penalties in Squads.
 namespace solo_pacts
 {
-    enum { PLAYERS = 33, RANGE = 32, HOSTILE_MS = 60000 };
+    // Slot zero belongs to the local player. The remaining 31 are CPUs.
+    enum { PLAYERS = 32, RANGE = 32, HOSTILE_MS = 60000 };
     struct roster
     {
         int partner[PLAYERS], hostileUntil[PLAYERS][PLAYERS];

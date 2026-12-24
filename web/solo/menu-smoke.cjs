@@ -45,15 +45,20 @@ async function run() {
     await guest.close();
     await host.close();
     console.log('PASS private room and Quick Play');
-    for (const [mode,counts] of [['squads','4 | 16'], ['rogues','1 | 33']]) {
+    for (const [mode,counts] of [['squads','4 | 16'], ['rogues','1 | 32']]) {
       const page = await open(preview);
       assert.equal(await page.locator('#map,#online,#tour,#history').count(), 0);
       await page.click('#settings');
       await page.click('#options button');
       await page.click('#'+mode);
+      assert.equal(await page.textContent('#rosterSize'), mode==='rogues' ? 'You + 31 CPUs' : 'You + 15 CPUs');
       await page.click('#start');
       await page.waitForFunction(expected => !document.querySelector('#hud').hidden &&
         document.querySelector('#counts').textContent === expected, counts);
+      const total = mode==='rogues' ? 32 : 16;
+      await page.waitForFunction(n => window.OUTBREAK_DIRECTOR?.state.players.length === n, total);
+      const ids = await page.evaluate(() => window.OUTBREAK_DIRECTOR.state.players.map(p => p.id));
+      assert.deepEqual(ids.sort((a,b) => a-b), Array.from({length:total}, (_,i) => i));
       console.log('PASS', mode, counts);
       await page.close();
     }

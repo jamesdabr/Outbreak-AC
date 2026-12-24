@@ -100,4 +100,4 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 | E09 | Omit the two pursuers on the previous tick | defend | defend | defend | defend |
 | E10 | Require five seconds of defense instead of 60 | approach exit | approach exit | approach exit | approach exit |
 
-Full CSV digest for 24,000 trials (SHA-256) `532dd5279f35b7e67b32bd073d632f5d113dc27e9953624248cbc4f1e9e7a64f`
+Full CSV digest for 24,000 trials (SHA-256) `422be0778651b54cf7dca20bf0d1d8fb1a5e6944ba7adf5edb4856fedfd9e378`

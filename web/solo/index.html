@@ -672,7 +672,7 @@ var Module = {
   onSolo(round, action, cpus, ours, total, x, y, yaw, time, health, armour, weapon, magazine, reserve, alive, slots = 0, equipped = 0, first = 0, second = 1, grenades = 0, lives = -1, spread = 0) {
     if(failed) return;
     if(!world.hidden) showPosition();
-    if(!ready && (Module.walkthrough ? total > 0 : cpus === (Module.rogues ? 32 : 15))) { ready = true; capture(); }
+    if(!ready && (Module.walkthrough ? total > 0 : cpus + 1 === BlackwoodDirector.rosterSize(Module.rogues))) { ready = true; capture(); }
     const counts = ours+' | '+total;
     if(byId('counts').textContent !== counts) byId('counts').textContent = counts;
     if(Module.director && ready) radio.clock(time);
@@ -737,11 +737,12 @@ function selectMode(active) {
   byId('rogues').setAttribute('aria-pressed',String(rogues));
   byId('teamLabel').textContent=rogues?'Pacts':'Teams';
   byId('teamSize').textContent=rogues?'Optional · 2 max':'4 × 4';
-  byId('rosterSize').textContent=rogues?'You + 32 CPUs':'You + 15 CPUs';
+  const cpuCount=BlackwoodDirector.rosterSize(rogues)-1;
+  byId('rosterSize').textContent='You + '+cpuCount+' CPUs';
   byId('pactKey').hidden=!rogues;
   byId('menu').classList.toggle('checkpoint', map.value === 'checkpoint');
   byId('briefing').textContent = rogues
-    ? 'Start alone against 32 Rogues. Face a willing survivor and press T to team up. Friendly fire breaks the pact. Unlimited returns until 05:00. Each survivor needs a seat.'
+    ? 'Start alone against '+cpuCount+' Rogues. Face a willing survivor and press T to team up. Friendly fire breaks the pact. Unlimited returns until 05:00. Each survivor needs a seat.'
     : map.value === 'checkpoint'
     ? 'Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.'
     : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';

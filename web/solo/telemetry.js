@@ -476,7 +476,7 @@ const BlackwoodTelemetry = (() => {
       const time=state.timeMs;
       rogues=!!state.rogues;
       const arc=state.match;
-      if(arc && state.phase!=='Results' && state.players.length===(rogues?33:16)) {
+      if(arc && state.phase!=='Results' && state.players.length===(rogues?32:16)) {
         const label=arc.mode && arc.beat==='Finale' ?
           arc.mode+' · '+['Approach','Pressure','Last push'][arc.step] : arc.beat;
         if(label!==lastBeat) {

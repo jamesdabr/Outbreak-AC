@@ -15,7 +15,7 @@ class BlackwoodRogues(TestCase):
         ordinary = site.entities[:-sum(map(len, c.CACHE_OFFSETS))]
         guns = [e[:2] for e in map(c.ENTITY.unpack, ordinary) if e[4] in (c.PISTOL, c.RIFLE, c.SNIPER)]
         pads = [p[:2] for p in c.ROGUE_STARTS]
-        self.assertEqual(len(pads), 33)
+        self.assertEqual(len(pads), 32)
         self.assertTrue(set(pads) <= open_nodes)
         self.assertGreater(min(math.dist(a, b) for a, b in combinations(pads, 2)), 120)
         for p in pads:
