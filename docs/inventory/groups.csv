@@ -1,0 +1,60 @@
+group,paths,git_bytes,symlinks,browser_union,browser_compiler,pack_copy_sources,site_sources,native_compiler,native_context_draft,native_runtime_draft,repro_list
+.github,1,1084,0,0,0,0,0,0,0,0,0
+MVP,62,498193,0,0,0,0,0,0,0,0,28
+bin_unix,1,53,0,0,0,0,0,0,0,0,0
+bin_win32,17,4934801,0,0,0,0,0,0,0,0,0
+bot,3,6431,0,0,0,0,0,0,0,0,0
+bot/waypoints,44,5901326,0,1,0,0,0,0,0,0,0
+config,49,727524,0,1,0,1,0,0,1,1,0
+demos,1,53,0,0,0,0,0,0,0,0,0
+deploy,2,522,0,1,0,0,0,0,0,0,0
+docs,19,675786,0,0,0,0,0,0,0,0,0
+mods,2,1290457,0,0,0,0,0,0,0,0,0
+notes,1104,10720289,0,0,0,0,0,0,0,0,57
+packages/audio,160,16398755,0,9,0,0,9,0,0,0,0
+packages/crosshairs,16,8581,0,16,0,16,0,0,0,0,0
+packages/maps,92,1564475,0,2,0,1,1,0,2,2,0
+packages/misc,50,1119370,0,50,0,50,0,0,0,0,0
+packages/models,928,17021447,0,927,0,927,0,0,0,0,0
+packages/textures,516,10779109,0,516,0,516,0,0,0,0,0
+root launchers,11,11113,0,1,0,0,0,0,0,0,0
+root metadata,11,60803,0,0,0,0,0,0,0,0,9
+screenshots,1,53,0,0,0,0,0,0,0,0,0
+source,2,7848,0,0,0,0,0,0,2,2,2
+source/codeblocks,2,31536,0,0,0,0,0,0,0,0,0
+source/dev_tools,7,30787,0,0,0,0,0,0,0,0,0
+source/doxygen,2,10692,0,0,0,0,0,0,0,0,0
+source/enet,48,1471826,0,16,16,0,0,17,36,1,22
+source/include,84,2160012,0,0,0,0,0,0,0,0,84
+source/lib,13,653678,0,0,0,0,0,0,0,0,0
+source/outbreak,6,13681,0,0,0,0,0,0,0,0,6
+source/src,132,2834080,0,125,124,0,0,32,80,0,97
+source/tests,14,24632,0,0,0,0,0,0,0,0,0
+source/tools,2,2736,0,0,0,0,0,0,0,0,0
+source/vcpp,17,351035,0,0,0,0,0,0,0,0,0
+source/xcode,133,7187820,19,0,0,0,0,0,0,0,78
+tests,34,267665,0,0,0,0,0,0,0,0,16
+tickets,290,958134,0,0,0,0,0,0,0,0,27
+web,1,14791,0,0,0,0,0,0,0,0,1
+web/assets/audio,24,220092,0,0,0,0,0,0,0,0,24
+web/assets/audio-profile,84,509781,0,0,0,0,0,0,0,0,84
+web/assets/blackwood-candidate,13,57158,0,0,0,0,0,0,0,0,12
+web/assets/blackwood-profile,90,509527,0,0,0,0,0,0,0,0,0
+web/assets/media-profile,84,477664,0,0,0,0,0,0,0,0,84
+web/assets/models,25,213802,0,0,0,0,0,0,0,0,25
+web/assets/network-profile,86,599492,0,0,0,0,0,0,0,0,86
+web/assets/original,48,160189,0,41,0,41,0,0,0,0,48
+web/assets/stock-combat-profile,4,97590,0,0,0,0,0,0,0,0,0
+web/assets/stock-player-profile,4,91970,0,0,0,0,0,0,0,0,0
+web/assets/swamp-profile,2,15021,0,0,0,0,0,0,0,0,0
+web/build,46,3426259,0,1,0,0,0,0,0,0,38
+web/qa,4,45172,0,0,0,0,0,0,0,0,4
+web/repro,9,1698980,0,0,0,0,0,0,0,0,9
+web/server,19,427558,0,0,0,0,0,0,0,0,13
+web/solo checks,18,76250,0,0,0,0,0,0,0,0,0
+web/solo code and docs,30,347003,0,29,0,0,10,0,0,0,0
+web/solo media,39,22298796,0,39,0,10,29,0,0,0,0
+web/solo score extras,2,1591177,0,0,0,0,0,0,0,0,0
+web/transport,49,459032,0,0,0,0,0,0,0,0,45
+web/visible,11,75799,0,0,0,0,0,0,0,0,0
+web/world,1,12508,0,0,0,0,0,0,0,0,1

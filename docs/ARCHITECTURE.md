@@ -21,3 +21,7 @@ The playable Blackwood build runs the game client and embedded simulation in **o
 - **Network development profile** uses a WebSocket gateway and a separate native ENet server. Follow the [network development guide](../web/DEVELOPMENT.md) for that path. It does not connect the local lobby to a shared Blackwood round.
 
 The [MVP contracts](../MVP/README.md) describe milestones and approval status. Use the running profile and its source to verify what players can do today.
+
+## Refactor and packaging
+
+The [codebase inventory](REFACTOR_INVENTORY.md) maps browser and native inputs, records a reduced-tree rebuild and proposes a Docker migration that preserves local play.
