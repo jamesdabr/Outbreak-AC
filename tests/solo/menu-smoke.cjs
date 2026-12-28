@@ -13,6 +13,13 @@ async function run() {
   async function open(url) {
     const page = await browser.newPage({viewport:{width:1280, height:800}});
     page.on('pageerror', error => errors.push(error.message));
+    page.on('response', response => {
+      if (response.request().method() === 'GET' && response.status() >= 400)
+        errors.push(response.status() + ' ' + response.url());
+    });
+    page.on('console', message => {
+      if (/failed to load (model|texture)/i.test(message.text())) errors.push(message.text());
+    });
     page.setDefaultTimeout(60000);
     await page.goto(url);
     return page;

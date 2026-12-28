@@ -16,7 +16,7 @@ button:hover{color:var(--lime)}
 #menu{min-height:100svh;display:flex;flex-direction:column;isolation:isolate;position:relative}
 #menu:before,#menu:after{content:"";position:absolute;inset:0;z-index:-1}
 #menu.desert:before{background:url(desert.jpg) center 55%/cover;filter:grayscale(.55) sepia(.22) contrast(1.15)}
-#menu.checkpoint:before{background:#101f22 url(blackwood.svg) 72% 52%/max(90vw,900px) auto no-repeat;filter:none}
+#menu.checkpoint:before{background:#101f22 var(--map-art, none) 72% 52%/max(90vw,900px) auto no-repeat;filter:none}
 #plan{display:flex;gap:16px;}#plan a{display:inline-block;color:var(--lime);font-size:14px;margin-bottom:12px}
 #menu:after{background:linear-gradient(90deg,#080e0efc 3%,#0b1314e8 32%,#0c161683 59%,#19201e22),linear-gradient(0deg,#090f10 0%,transparent 50%,#0c181a90)}
 header,footer,main{width:min(88%,1440px);margin:auto}
@@ -412,18 +412,23 @@ if(site) site.onchange = () => {
   byId('character').hidden = !['12','13'].includes(site.value);
 };
 site?.onchange();
-// Rasterize the static map once. Moving a detailed SVG under the radar
-// on every frame is especially expensive on software compositors.
+// Draw the detailed map once. Repainting the SVG behind lobby updates can
+// stall software compositors longer than the local membership lease.
 const terrain=byId('terrain');
+function menuMap(blob) {
+  const url = blob ? URL.createObjectURL(blob) : 'blackwood.svg';
+  byId('menu').style.setProperty('--map-art', 'url(' + url + ')');
+}
 terrain.decode().then(()=>{
   const surface=document.createElement('canvas');
   surface.width=surface.height=1024;
-  surface.getContext('2d').drawImage(terrain,0,0,1024,1024);
+  surface.getContext('2d', {willReadFrequently:true}).drawImage(terrain,0,0,1024,1024);
+  surface.toBlob(menuMap);
   surface.id=terrain.id;
   surface.setAttribute('aria-hidden','true');
   surface.style.transform=terrain.style.transform;
   terrain.replaceWith(surface);
-}).catch(()=>{}); // Keep the SVG fallback if the canvas is unavailable.
+}).catch(()=>menuMap(null));
 const roster = byId('roster');
 const world = byId('world'), marker = byId('marker');
 function showPosition() {
