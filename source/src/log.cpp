@@ -157,8 +157,11 @@ int logworkerthread(void *nop)
             l = p + 1;
         }
         while(p);
-#ifdef _DEBUG
+#if defined(STANDALONE) || defined(_DEBUG)
+        // Container stdout is a pipe. Make startup and readiness visible immediately.
         if(logtocon) fflush(stdout);
+#endif
+#ifdef _DEBUG
         if(logtofile) fflush(fp);
 #endif
         delete ll;

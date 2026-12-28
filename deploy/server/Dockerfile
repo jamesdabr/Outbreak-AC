@@ -19,7 +19,7 @@ COPY source/README.txt source/README_CUBEENGINE.txt source/enet/LICENSE ./notice
 COPY packages/maps/official/ac_desert.cgz packages/maps/official/official_readme.txt ./packages/maps/official/
 COPY config/outbreak-teams-server.cfg deploy/server/maprot.cfg ./config/
 COPY deploy/server/start-server.sh ./
-RUN mkdir logs demo && chown 10001:10001 logs demo config
+RUN mkdir logs demo private && chmod 700 private && chown 10001:10001 logs demo config private
 USER 10001:10001
 STOPSIGNAL SIGINT
 ENTRYPOINT ["/bin/sh", "./start-server.sh"]

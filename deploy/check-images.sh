@@ -39,7 +39,7 @@ else
     grep -q 'added 1 servermaps' <<<"$output"
     grep -q 'read 1 map rotation entries' <<<"$output"
     docker exec "$id" sh -ec '
-        test -w logs && test -w config && test -w demo
+        test -w logs && test -w config && test -w demo && test -w private
         test ! -e source && test ! -e packages/models
         grep -qi "0100007F:74A7" /proc/net/udp'
 fi
