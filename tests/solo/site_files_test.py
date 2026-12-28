@@ -74,6 +74,22 @@ class SiteFilesTest(unittest.TestCase):
                 export_site(self.bundle, self.output)
             self.assertFalse(self.output.exists())
 
+    def test_only_registered_sprites_reach_both_builds(self):
+        root = self.bundle.parent
+        sprites = root / 'assets/sprites'
+        sprites.mkdir(parents=True)
+        marker = sprites / 'marker.png'
+        marker.write_bytes(b'fixture')
+        (sprites / 'draft.png').write_bytes(b'private')
+        (root / 'sprites.json').write_text('["marker.png"]')
+        with patch('tools.content.catalog.ROOT', root), patch('tools.content.catalog.MANIFESTS', root):
+            local = site_routes(self.bundle, local=True)
+            self.assertEqual(local['/sprites/marker.png'], (marker, 'image/png'))
+            self.assertNotIn('/sprites/draft.png', local)
+            export_site(self.bundle, self.output)
+        self.assertEqual((self.output / 'sprites/marker.png').read_bytes(), marker.read_bytes())
+        self.assertFalse((self.output / 'sprites/draft.png').exists())
+
     def test_failed_export_leaves_no_partial_site(self):
         data = self.bundle / 'game.data'
         data.write_bytes(b'')
