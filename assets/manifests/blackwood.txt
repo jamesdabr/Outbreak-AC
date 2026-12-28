@@ -64,6 +64,17 @@ packages/misc/teamicons.png
 packages/misc/teams.png
 packages/misc/test.png
 packages/misc/voteicons.png
+packages/models/mapmodels/cleaner/alarm_bell/alarm_bell.jpg
+packages/models/mapmodels/cleaner/alarm_bell/alarm_bell.md3
+packages/models/mapmodels/cleaner/alarm_bell/md3.cfg
+packages/models/mapmodels/cleaner/elecbox/elecbox1/elecbox.jpg
+packages/models/mapmodels/cleaner/elecbox/elecbox1/elecbox1.md3
+packages/models/mapmodels/cleaner/elecbox/elecbox1/md3.cfg
+packages/models/mapmodels/cleaner/license.txt
+packages/models/mapmodels/toca/license.txt
+packages/models/mapmodels/toca/radarconsole/md3.cfg
+packages/models/mapmodels/toca/radarconsole/skin.jpg
+packages/models/mapmodels/toca/radarconsole/tris.md3
 packages/models/misc/debris/skin.jpg
 packages/models/misc/debris/tris.md2
 packages/models/misc/gib01/md2.cfg

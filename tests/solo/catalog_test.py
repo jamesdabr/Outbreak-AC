@@ -1,4 +1,5 @@
 import copy
+import re
 import unittest
 from unittest.mock import patch
 
@@ -17,12 +18,27 @@ class CatalogTests(unittest.TestCase):
         local = {str(dest) for _, dest in inputs(True)}
         self.assertLess(player, local)
         self.assertIn('packages/maps/official/ac_desert.cgz', local - player)
-        self.assertFalse(any('mapmodels/' in path or 'ac_desert' in path for path in player))
+        self.assertFalse(any('ac_desert' in path for path in player))
         for name in checkpoint.TEXTURES:
             if not name.startswith('outbreak/'):
                 self.assertIn('packages/textures/' + name, player)
         for face in ['bk', 'dn', 'ft', 'lf', 'rt', 'up']:
             self.assertIn(f'packages/textures/skymaps/steini/steini4_{face}.jpg', player)
+
+    def test_mission_props_and_credits(self):
+        # These only load when recon and the siren appear, five minutes in.
+        missions = (ROOT / 'source/src/solomissions.h').read_text()
+        names = re.findall(r'rendermodel\(\s*"(mapmodels/[^"]+)"', missions)
+        self.assertTrue(names)
+        expected = set()
+        for name in names:
+            folder = ROOT / 'packages/models' / name
+            self.assertTrue((folder / 'md3.cfg').is_file(), name)
+            expected.update(p for p in folder.iterdir() if p.is_file())
+            author = name.split('/')[1]
+            expected.add(ROOT / 'packages/models/mapmodels' / author / 'license.txt')
+        shipped = {source for source, dest in inputs(False) if 'mapmodels' in dest.parts}
+        self.assertEqual(shipped, expected)
 
     def test_order_and_unique_ids(self):
         catalog = copy.deepcopy(INFECTED)

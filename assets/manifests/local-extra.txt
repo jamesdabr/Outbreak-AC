@@ -6,9 +6,6 @@ packages/models/mapmodels/boeufmironton/fence_chainlink_open_gate/md3.cfg
 packages/models/mapmodels/boeufmironton/fence_chainlink_open_gate/tris.md3
 packages/models/mapmodels/boeufmironton/fence_rusty.jpg
 packages/models/mapmodels/boeufmironton/license.txt
-packages/models/mapmodels/cleaner/alarm_bell/alarm_bell.jpg
-packages/models/mapmodels/cleaner/alarm_bell/alarm_bell.md3
-packages/models/mapmodels/cleaner/alarm_bell/md3.cfg
 packages/models/mapmodels/cleaner/anti_tank/anti_tank.jpg
 packages/models/mapmodels/cleaner/anti_tank/anti_tank.md3
 packages/models/mapmodels/cleaner/anti_tank/md3.cfg
@@ -40,9 +37,6 @@ packages/models/mapmodels/cleaner/doors/door001b/md3.cfg
 packages/models/mapmodels/cleaner/dumpster_tag/dumpster_tag.jpg
 packages/models/mapmodels/cleaner/dumpster_tag/dumpster_tag.md3
 packages/models/mapmodels/cleaner/dumpster_tag/md3.cfg
-packages/models/mapmodels/cleaner/elecbox/elecbox1/elecbox.jpg
-packages/models/mapmodels/cleaner/elecbox/elecbox1/elecbox1.md3
-packages/models/mapmodels/cleaner/elecbox/elecbox1/md3.cfg
 packages/models/mapmodels/cleaner/elecbox/elecbox2/elecbox2.md3
 packages/models/mapmodels/cleaner/elecbox/elecbox2/md3.cfg
 packages/models/mapmodels/cleaner/extinguisher/extinguisher.md3
@@ -76,7 +70,6 @@ packages/models/mapmodels/cleaner/hotel_sign/tris.md3
 packages/models/mapmodels/cleaner/laundry/laundry.jpg
 packages/models/mapmodels/cleaner/laundry/laundry.md3
 packages/models/mapmodels/cleaner/laundry/md3.cfg
-packages/models/mapmodels/cleaner/license.txt
 packages/models/mapmodels/cleaner/minecart/down/md3.cfg
 packages/models/mapmodels/cleaner/minecart/down/tris.md3
 packages/models/mapmodels/cleaner/minecart/minecart.jpg
@@ -491,7 +484,6 @@ packages/models/mapmodels/toca/ledge/3_16cbs/tris.md3
 packages/models/mapmodels/toca/ledge/4_corner/md3.cfg
 packages/models/mapmodels/toca/ledge/4_corner/tris.md3
 packages/models/mapmodels/toca/ledge/skin.jpg
-packages/models/mapmodels/toca/license.txt
 packages/models/mapmodels/toca/milkcarton/md3.cfg
 packages/models/mapmodels/toca/milkcarton/skin.jpg
 packages/models/mapmodels/toca/milkcarton/tris.md3
@@ -587,9 +579,6 @@ packages/models/mapmodels/toca/powermeter/tris.md3
 packages/models/mapmodels/toca/rack/md3.cfg
 packages/models/mapmodels/toca/rack/skin.jpg
 packages/models/mapmodels/toca/rack/tris.md3
-packages/models/mapmodels/toca/radarconsole/md3.cfg
-packages/models/mapmodels/toca/radarconsole/skin.jpg
-packages/models/mapmodels/toca/radarconsole/tris.md3
 packages/models/mapmodels/toca/radioactivedrum/md3.cfg
 packages/models/mapmodels/toca/radioactivedrum/skin.jpg
 packages/models/mapmodels/toca/radioactivedrum/tris.md3

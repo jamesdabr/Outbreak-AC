@@ -32,6 +32,11 @@ web/assets/original/pack-root/packages/maps/**
 !packages/misc/**
 !packages/models/**
 packages/models/mapmodels/**
+!packages/models/mapmodels/cleaner/alarm_bell/**
+!packages/models/mapmodels/cleaner/elecbox/elecbox1/**
+!packages/models/mapmodels/cleaner/license.txt
+!packages/models/mapmodels/toca/radarconsole/**
+!packages/models/mapmodels/toca/license.txt
 packages/models/playermodels/custom/**
 !packages/textures/**
 !docs/package_copyrights.txt
