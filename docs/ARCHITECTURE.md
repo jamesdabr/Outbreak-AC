@@ -7,6 +7,7 @@ The playable Blackwood build runs the game client and embedded simulation in **o
 | Responsibility | Start here | Boundary |
 | --- | --- | --- |
 | Build and map generation | [build.py](../web/solo/build.py), [checkpoint.py](../tools/content/checkpoint.py) | Compile the Solo profile and generate matching map, routes and C++ layout. |
+| Zombies and sprites | [Content guide](CONTENT.md), [manifests](../assets/manifests/), [generators](../tools/content/) | Register Walker variants and browser sprites, then inspect them locally. |
 | Menu and engine startup | [index.html](../apps/player/index.html), [controls.cfg](../apps/player/controls.cfg) | Set Emscripten Module flags, load the game and translate browser input. |
 | Round simulation | [server.cpp](../source/src/server.cpp), [solohandling.h](../source/src/solohandling.h), [solopacts.h](../source/src/solopacts.h) | Embedded server tracks life states, inventory and two-way partnerships. |
 | CPU behavior | [solotactics.h](../source/src/solotactics.h), [solodecisions.h](../source/src/solodecisions.h) | Aggressive, cautious, opportunist and objective profiles influence movement and combat. See the [decision scenarios](../tests/outbreak/blackwood-decisions/README.md) for coordination checks. |
@@ -17,11 +18,11 @@ The playable Blackwood build runs the game client and embedded simulation in **o
 ## Which build is running?
 
 - **Local launcher** includes the map picker, diagnostics, walkthroughs and roster prototype.
-- **Static player export** uses the same compiled game. [export_site.py](../web/solo/export_site.py) strips local HTML sections and copies the shared file list without the lobby client. The menu offers Blackwood CPU games. The Blackwood asset profile omits Desert, developer walkthrough resources and stock map models.
+- **Static player export** uses the same compiled game. [export_site.py](../web/solo/export_site.py) strips local HTML sections and copies the shared file list without the lobby client. The menu offers Blackwood CPU games. The Blackwood asset profile omits Desert, developer walkthrough resources and unrelated stock map models. Recon and siren props remain available during the run.
 - **Network development profile** uses a WebSocket gateway and a separate native ENet server. Follow the [network development guide](../web/DEVELOPMENT.md) for that path. It does not connect the local lobby to a shared Blackwood round.
 
 The [MVP contracts](../MVP/README.md) describe milestones and approval status. Use the running profile and its source to verify what players can do today.
 
 ## Refactor and packaging
 
-The [codebase inventory](REFACTOR_INVENTORY.md) maps browser and native inputs, records a reduced-tree rebuild and proposes a Docker migration that preserves local play.
+The [codebase inventory](REFACTOR_INVENTORY.md) maps browser and native inputs, documents a reduced-tree rebuild and links to the [Docker builds](../deploy/README.md) and local play checks.

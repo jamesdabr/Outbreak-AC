@@ -247,7 +247,7 @@ When infected lose a target, they investigate its last known position and then w
 
 ## Explore Blackwood
 
-Choose **World map** in the menu or hold **Caps Lock** during play. The red dot shows your position, blue diamonds mark possible starting areas and green circles mark the three extraction sites. The map is north up. Choose **Exit details** for the [central site plan](checkpoint.svg).
+Choose **World map** in the menu or hold **Caps Lock** during play. The red dot shows your position, blue diamonds mark possible starting areas and green circles mark the three extraction sites. The map is north up. Choose **Exit details** for the [central site plan](../../apps/player/checkpoint.svg).
 
 The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine border. Each corner has four spawn slots, a paved approach to a crossroad and a secondary route. The north and south crossroads meet the central highway. Pine Trail and Freight Road bypass the center to the west and east. The world map marks the new buildings in cream and the barns, workshops and depots in orange. Short dark lines mark the north and south doors.
 
@@ -281,6 +281,8 @@ The launcher runs [checkpoint.py](../../tools/content/checkpoint.py) during the 
 This local build runs mode 22 with an embedded server in the tab. CPUs can get stuck and their aim is approximate. Gunfire and music play through Web Audio. Other standard engine effects remain disabled. The new Predator previews have their own optional warning sounds. Each tab runs an independent match. The existing Blackwood multiplayer prototype remains separate. Keep the generated bundle local under the original asset terms.
 
 ## Preview the Walkers
+
+See [Creating zombies and sprites](../../docs/CONTENT.md) to add an appearance or a browser sprite.
 
 Select **Blackwood**. Under **Walkthrough start**, scroll to **Character preview**. Pick a view, choose a Walker if prompted, then click **Walk through the map without CPUs**. Click inside the game to capture the mouse.
 

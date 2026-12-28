@@ -13,7 +13,7 @@ Run from the repository root. These commands build locally. No registry publicat
 
 The [shared compiler](../web/solo/compile.sh) uses Bash, Git, Python 3.10+ and Emscripten 7.0.0. It can download missing tools and ports. The launcher reuses `outbreak-browser/solo-7` under `XDG_CACHE_HOME` or `~/.cache`. The player build uses scratch space and refuses to overwrite an existing destination. Pass a fresh directory as its first argument to rebuild. Preview the default export with `python3 -m http.server 8080 --bind 127.0.0.1 --directory deploy/out/site`.
 
-The [asset profiles](../assets/manifests/) control the embedded pack. The [site routes](../web/solo/site_files.py) determine the files surrounding it. Serve only the completed export. Include the notices and review [credits](../docs/package_copyrights.txt), [player models](../packages/models/playermodels/license.txt), [weapons](../packages/models/weapons/license.txt) and derived media for distribution rights before publishing.
+The [asset profiles](../assets/manifests/) control the embedded pack. The [site routes](../web/solo/site_files.py) determine the files surrounding it. Serve only the completed export. Include the notices and review [credits](../docs/package_copyrights.txt), [player models](../packages/models/playermodels/license.txt), [weapons](../packages/models/weapons/license.txt), [radar console](../packages/models/mapmodels/toca/license.txt), [siren props](../packages/models/mapmodels/cleaner/license.txt) and derived media for distribution rights before publishing.
 
 ## Image checks
 
@@ -30,7 +30,7 @@ Run the same isolated checks as [CI](../.github/workflows/outbreak.yml) with a w
 ./deploy/check-images.sh server
 ```
 
-The [native entry point](server/start-server.sh) binds ENet to loopback UDP 29863 inside its own container. It reads the [private profile](../config/outbreak-teams-server.cfg) and [map rotation](server/maprot.cfg). Missing previous player history on first boot is expected. It should stay LAN-only with one loaded map, writable demo, log and config directories, and stop on SIGINT. Keep its ports private. Its simulation is separate from the browser game.
+The [native entry point](server/start-server.sh) binds ENet to loopback UDP 29863 inside its own container. It reads the [private profile](../config/outbreak-teams-server.cfg) and [map rotation](server/maprot.cfg). Missing previous player history on first boot is expected. It should stay LAN-only with one loaded map, writable demo, log, config and private directories, and stop on SIGINT. Keep its ports private. Its simulation is separate from the browser game.
 
 ## Render boundary
 

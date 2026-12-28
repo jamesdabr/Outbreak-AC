@@ -1,5 +1,67 @@
 # Outbreak codebase inventory and Docker refactor
 
+## Implemented layout · 28 December 2026
+
+**The player site is 22.2% smaller.** The repository keeps the shared engine, editable art, generators, local previews and tests. Restricting the player build to the files it uses removed 24,039,362 bytes from the uncompressed site. The engine binary is identical to the baseline.
+
+| Use | Entry point | What it includes |
+| --- | --- | --- |
+| Develop locally | [play-browser.sh](../play-browser.sh) | Both maps, CPU modes, diagnostics, character previews, private invitations and Quick Play on loopback. No Docker requirement. |
+| Create content | [Content guide](CONTENT.md), [assets](../assets/), [tools/content](../tools/content/) | Walker skins and models, browser sprites, layout, map and route generation. The local picker and compiled model list use the same catalog. |
+| Build for players | [build-client.sh](../deploy/build-client.sh), [player image](../deploy/client/Dockerfile) | Blackwood CPU Squads and Rogues, settings and notices. Caddy serves the exported directory on the configured HTTP port. |
+| Test a native host | [server image](../deploy/server/Dockerfile) | Two-client Desert Teams test on loopback UDP. This host cannot run a shared Blackwood round. |
+| Verify changes | [Regression suite](../tests/solo/check.sh), [image checks](../deploy/check-images.sh), [browser checks](player-menu-and-online.md) | Run gameplay checks outside both images. Use a fresh directory for every export. |
+
+The [player UI](../apps/player/) and [local tools](../tools/local/) share the [build and export code](../web/solo/). The [Blackwood input list](../assets/manifests/blackwood.txt) supplies both builds. [Local extras](../assets/manifests/local-extra.txt) add Desert and its resources. Separate Docker context rules keep local tools and source art out of the player runtime. An export requires a completed player build.
+
+### Package measurements
+
+Linux x86-64, Emscripten 7.0.0. Values count actual file bytes. The uncompressed site includes all 12 notice files. These sizes exclude image layers and the development cache.
+
+| Output | Baseline | Refactored player |
+| --- | ---: | ---: |
+| Complete site | 53 files, 103.13 MiB | 63 files, 80.20 MiB |
+| Virtual files in `game.data` | 1,690 | 475 |
+| `game.data` | 99,510,151 bytes | 75,604,564 bytes |
+| Map models and their notices | 765 files | 11 files |
+| `game.wasm` | 2,345,564 bytes | 2,345,564 bytes |
+
+An intermediate rebuild after moving the sources matched both baseline hashes below. The optimized pack shares the Farmhand skin with the Crawler and keeps separate animations and detail levels. The local pack still contains 1,689 files and weighs 97,944,522 bytes. The new player pack SHA-256 is `d01e182b49eb0645de23d0d6ee822749b4b5ca2871fb7de6cf020668addeffb1`.
+
+### Browser observations
+
+Two new Chromium contexts per build ran Squads through the same loopback Caddy configuration, in baseline, player, player, baseline order. Each used SwiftShader at 960 × 540. The compressed transfer counts only `game.js`, `game.data` and `game.wasm` from the browser resource timing entries. The frame samples cover 40 animation intervals after five warm-up frames.
+
+| Observation | Baseline | Refactored player |
+| --- | ---: | ---: |
+| Combined encoded transfer | 65.76 MiB | 44.93 MiB |
+| Play click to HUD | 5.43 and 8.04 s | 3.89 and 4.00 s |
+| Mean frame interval per sample | 82.1 and 44.6 ms | 26.3 and 30.8 ms |
+| Chromium reported JS heap | 116.0 MB | 86.4 MB |
+
+These short software-renderer samples vary with the scene and host load. They establish a comparison point only. The JS heap excludes GPU memory and other process allocations. Test with representative hardware and a real network before setting a performance target.
+
+### What the checks caught
+
+- The first slim build omitted three [mission props](../source/src/solomissions.h) that load five minutes into a round. The player now contains the radar console, electrical box and alarm bell, their textures and the authors’ notices. The [catalog checks](../tests/solo/catalog_test.py) compare mission model paths to packaged files.
+- An accelerated browser run of the corrected pack reached Gather, Make the Run, Attempt to Exit and Results at 900,000 simulated milliseconds with no missing-resource warnings. The harness advanced the browser clock and drew one frame in twenty. The round ended with no survivors extracted. The separate native and JavaScript scenarios cover successful boarding and exit choices.
+- The original lobby timeout reproduced when software rendering stalled guest polling. The menu now reuses the rasterized map drawn for the radar. The guest saw the lock in five consecutive two-tab trials. Quick Play and both player modes also passed. Desert and the Screamer encounter also loaded in local play.
+- A temporary checkout with a seventh Walker and a registered PNG exercised the three-angle preview, cycling back to the first Walker, the local sprite URL and the exported model and sprite. The test reused existing art. No sample character was added to the game.
+- Supply checks now separate ordinary pickups, reserved caches and shotguns. Pact checks use the last valid slot. The [roster manifest](../assets/manifests/rosters.json) gives Squads 16 seats and Rogues 32 including the local player. These counts apply to CPU modes and the prototype lobby. Online capacity remains a design decision.
+- [GitHub Actions](https://github.com/jamesdabr/Outbreak-AC/actions/runs/52407759466) passed the gameplay suite and both isolated Docker builds. The suite ran 26 Python tests, 11 JavaScript scenario suites, nine native Solo programs and 24,000 decision traces. The image checks exercise non-root execution, player health and Wasm MIME type, the native loopback socket, map rotation, writable directories and clean shutdown. The native logger now flushes its startup messages when output goes to a pipe.
+
+### Retirement and release boundaries
+
+The obsolete Travis job targeted the upstream desktop build and IRC channels. Commit `ba649c3a` removes it and the corresponding packaging cleanup rules. The [manual Linux build](../.github/workflows/build-linux64.yml) and [Outbreak checks](../.github/workflows/outbreak.yml) remain. Revert that isolated commit to restore the Travis integration. The Code::Blocks project files still resolve their source entries. Keep them with Windows and macOS projects, stock content, prototypes and historical manifests until their workflows are explicitly retired. None is required in the final player image.
+
+The [Render example](../deploy/render.example.yaml) describes the player only and passed local validation against the [Render schema](https://render.com/schema/render.yaml.json). No service was created. Review the [distribution notes](../deploy/README.md) before publishing. A locked local room is still a roster. Shared simulation, admission and a WebSocket gateway are [separate work](player-menu-and-online.md).
+
+---
+
+## Original inventory and plan
+
+The remaining sections describe the pre-refactor checkout. Use the links above for current build commands. Links to moved files below point to their current locations. The inventories and reproduction commands stay pinned to the original revision.
+
 26 December 2026 · Baseline `697fb5fd56008ed919aa6be926526e9cccf6d8c4` on `origin/main` · Linux x86-64
 
 **Start by separating the build inputs for the player site and native host.** Keep the engine in one place and preserve `./play-browser.sh`. A fresh directory containing only 1,775 selected files rebuilt the same WebAssembly and game data as the full 4,569-path repository. That gives us a tested starting point for the client Docker build without removing any source.
@@ -26,7 +88,7 @@ The browser count breaks down into 140 compiler inputs, 1,562 source files copie
 | --- | --- | --- |
 | [Launcher](../play-browser.sh), [exporter](../deploy/build-client.sh), [web/solo](../web/solo/) | Keep both entry points. Separate browser UI, generators, local tools and tests behind them. | Local play, debug tools, lobby, static export and content generation share this directory. |
 | [source/src](../source/src/), [source/enet](../source/enet/) | Keep shared. Extract browser bindings from round rules incrementally. Keep the Makefile until both builders have explicit source lists. | The browser parses `CLIENT_OBJS`, compiles 53 C++ and eight C files and includes an embedded server. The native target compiles eight C++ files and builds bundled ENet. Both compiler scans read 47 common files. |
-| [web/build/client-config.json](../web/build/client-config.json), [original pack](../web/assets/original/pack-root/), [controls](../web/solo/controls.cfg) | Keep in the client build stage. Preserve overlay order and virtual paths. | The builder reads the flags, copies the base pack, overlays stock content, generates assets and injects bindings. Moving only `web/solo` loses required inputs. |
+| [web/build/client-config.json](../web/build/client-config.json), [original pack](../web/assets/original/pack-root/), [controls](../apps/player/controls.cfg) | Keep in the client build stage. Preserve overlay order and virtual paths. | The builder reads the flags, copies the base pack, overlays stock content, generates assets and injects bindings. Moving only `web/solo` loses required inputs. |
 | [packages](../packages/), [bot](../bot/), [config](../config/) | Split by profile using explicit inputs. Keep originals, credits and licenses until every consumer is mapped. | Today the build copies 927 model files, 516 textures, 50 misc files and 16 crosshairs. It also requires Desert's map and waypoint graph, default map settings, the Desert preview and nine weapon sounds. |
 | [web/transport](../web/transport/), [web/server](../web/server/), [web/visible](../web/visible/), other [web/assets](../web/assets/) and [web/build](../web/build/) profiles | Isolate as networking and prototype work. Retain the gateway, ENet bridge, vendored dependency notices, server recipes, tests and asset provenance. | These support separate network, stock, greybox and Swamp experiments. The [network guide](../web/DEVELOPMENT.md) and [visible profile](../web/visible/README.md) describe their different assumptions. |
 | [source/outbreak](../source/outbreak/), [source/tests](../source/tests/), [tests](../tests/), browser checks, `web/{qa,repro,world}` | Keep as portable components, verification and evidence. Run outside final images. | Numeric, map, protocol, gameplay and reproducibility checks have consumers beyond Solo. The [reviewed source list](../web/repro/source-files.txt) names 900 paths, including 742 outside the two selections. |
@@ -79,11 +141,11 @@ tests/ + docs/                  regression coverage, decisions and runbooks
 | Player | Use a pinned Emscripten builder to run `deploy/build-client.sh` into a fresh directory. Copy only that directory and reviewed notices to a minimal HTTP image, or export the same directory for static hosting. Serve Wasm as `application/wasm`. Keep secrets and the local Python server out. |
 | Match host | Compile bundled ENet and `make -C source/src CXX=g++ server` in a Linux builder. Copy the stripped server, runtime libraries, reviewed seed, notices and entry point into a non-root runtime. Keep native UDP on loopback. The planned lobby and gateway must own the public HTTP/WebSocket listener and health check before this becomes a hosted game service. |
 
-**Current gap.** At the baseline only `deploy/.gitignore` and `deploy/build-client.sh` are tracked under `deploy/`. The workspace also contains local drafts of `.dockerignore`, `deploy/Dockerfile.server`, `deploy/start-server.sh`, `deploy/maprot.cfg`, `deploy/render.example.yaml` and `deploy/README.md`. The example describes static hosting. There is no tracked production Docker setup. The draft root ignore file excludes the player sources. It admits all top-level engine headers, including Solo headers that the standalone compiler never reads. Use separate Dockerfile-specific ignore files or explicitly staged contexts to avoid breaking the client build.
+**Packaging at the baseline.** Only `deploy/.gitignore` and `deploy/build-client.sh` are tracked under `deploy/`. The workspace also contains local drafts of `.dockerignore`, `deploy/Dockerfile.server`, `deploy/start-server.sh`, `deploy/maprot.cfg`, `deploy/render.example.yaml` and `deploy/README.md`. The example describes static hosting. There is no tracked production Docker setup. The draft root ignore file excludes the player sources. It admits all top-level engine headers, including Solo headers that the standalone compiler never reads. Use separate Dockerfile-specific ignore files or explicitly staged contexts to avoid breaking the client build.
 
 The draft server is configured to start a two-client Desert Teams process on `127.0.0.1:29863`. Its selected inputs compiled in an isolated directory, yielding a 747,136-byte stripped Linux binary. This measured the local toolchain, outside Docker. Docker socket permission was denied. Image build, runtime permissions, shutdown and Render deployment remain unverified.
 
-**Multiplayer dependency.** [server.cpp](../source/src/server.cpp) includes [outbreaksolo.h](../source/src/outbreaksolo.h) under `OUTBREAK_BROWSER_SOLO`. It couples the round to browser calls and local slot zero. The [gateway](../web/transport/gateway.cjs) has fixed local origins, ports and two admission capabilities. The [lobby](../web/solo/lobby.py) manages rosters only. Extract shared simulation rules, map data and the Director interface before connecting these pieces. Require two independent clients to agree on movement, damage, loot, CPU state, clock and extraction after the creator leaves.
+**Multiplayer dependency.** [server.cpp](../source/src/server.cpp) includes [outbreaksolo.h](../source/src/outbreaksolo.h) under `OUTBREAK_BROWSER_SOLO`. It couples the round to browser calls and local slot zero. The [gateway](../web/transport/gateway.cjs) has fixed local origins, ports and two admission capabilities. The [lobby](../tools/local/lobby.py) manages rosters only. Extract shared simulation rules, map data and the Director interface before connecting these pieces. Require two independent clients to agree on movement, damage, loot, CPU state, clock and extraction after the creator leaves.
 
 ## Work order and acceptance
 
@@ -123,7 +185,7 @@ a3af9202f0bf18e4e5bc7af3339778055558c72e4fb69e5d8d259f0e44a5041d  game.data
 
 ### Baseline checks
 
-- The [browser smoke test](../web/solo/menu-smoke.cjs) passed private rooms, Quick Play, Squads (4 of 16) and Rogues (1 of 32) on both builds. The first full-tree attempt timed out waiting for the guest to see the roster lock. An unchanged retry passed. Investigate that intermittent failure before making the check a release gate.
+- The [browser smoke test](../tests/solo/menu-smoke.cjs) passed private rooms, Quick Play, Squads (4 of 16) and Rogues (1 of 32) on both builds. The first full-tree attempt timed out waiting for the guest to see the roster lock. An unchanged retry passed. Investigate that intermittent failure before making the check a release gate.
 - All 11 JavaScript scenario suites passed. The [decision runner](../tests/outbreak/blackwood-decisions/run.py) matched 24,000 traces.
-- Five of six Python test files passed on clean main. [Supply checks](../web/solo/checkpoint_supplies_test.py) counted 148 items against 102 expected and found six rifles against four at hubs. Reconcile ordinary pickups, reserved caches and shotguns separately.
+- Five of six Python test files passed on clean main. [Supply checks](../tests/solo/checkpoint_supplies_test.py) counted 148 items against 102 expected and found six rifles against four at hubs. Reconcile ordinary pickups, reserved caches and shotguns separately.
 - Eight of nine `source/tests/solo*.cpp` programs passed. [The pact test](../source/tests/solo_pacts.cpp) expects 33 players and uses slot 32. [Solo](../source/src/solopacts.h) now allows 32 total, indexed 0–31. The local Rogues lobby independently allows 33. Document the intended distinction or align it before sharing rosters.

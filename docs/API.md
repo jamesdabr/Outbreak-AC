@@ -4,7 +4,7 @@
 
 ## GET resources
 
-`GET /` returns the menu HTML. [site_files.py](../web/solo/site_files.py) lists the exact paths for scripts, maps, audio and the compiled game. For example, `GET /game.wasm` returns binary WebAssembly with type `application/wasm`. The launcher adds Desert, the walkthrough diagram and `/lobby.js`. There is no account login. Unknown paths, query strings appended to listed paths and mismatched Host headers return 404.
+`GET /` returns the menu HTML. [site_files.py](../web/solo/site_files.py) lists the exact paths for scripts, maps, audio and the compiled game. For example, `GET /game.wasm` returns binary WebAssembly with type `application/wasm`. Both builds serve registered [browser sprites](CONTENT.md) at `/sprites/<filename>.png`. The launcher adds Desert, the walkthrough diagram and `/lobby.js`. There is no account login. Unknown paths, query strings appended to listed paths and mismatched Host headers return 404.
 
 ## POST /lobby
 
