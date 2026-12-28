@@ -219,7 +219,6 @@ fi
 # Delete stuff related to git and GitHub:
 rm -rf ./.git
 rm -f ./.gitattributes
-rm -f ./.travis.yml
 find . -type f -name ".gitignore" -delete
 # Delete gedit backups:
 find . -type f -name "*~" -delete

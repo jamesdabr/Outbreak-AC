@@ -51,7 +51,7 @@ II. fill packaging area
      The values for LAUNCHERFILE and LAUNCHERTITLE should have the "(_)dev" parts removed (at least).
 
 III. clean out packaging area
-  1. If you used 'git clone' in I.1: Delete .git folder, .gitignore, .travis.yml, if existent.
+  1. If you used 'git clone' in I.1: Delete .git folder and .gitignore if present.
   2. Should NOT be there anyway, but be sure to delete:
      - config/init*.cfg, config/saved*.cfg, config/servervita*.cfg, config/servers.cfg, config/history
      - clientlog*.txt

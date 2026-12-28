@@ -40,7 +40,6 @@ copy /Y %ACDIRMODELS_SHADOWS%\weapons\subgun\world\shadows.dat %ACDIR%\packages\
 rem delete stuff related to git and GitHub
 rmdir /S /Q %ACDIR%\.git
 del %ACDIR%\.gitattributes
-del %ACDIR%\.travis.yml
 for /r %ACDIR% %%i in (*) do if "%%~nxi"==".gitignore" del "%%i"
 
 rem create config template
