@@ -15,6 +15,7 @@ class SiteFilesTest(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.bundle = Path(scratch.name) / 'build'
         self.bundle.mkdir()
+        (self.bundle / 'profile').write_text('player')
         self.output = self.bundle.parent / 'site'
         for name in ('game.js', 'game.wasm', 'game.data', 'blackwood.svg', 'private.o', 'checkpoint_layout.h'):
             (self.bundle / name).write_bytes(name.encode())
@@ -62,6 +63,16 @@ class SiteFilesTest(unittest.TestCase):
         self.assertTrue({'notices/packages.txt', 'notices/enet.txt'} <= files)
         self.assertTrue({'/desert.jpg', '/checkpoint.svg'} <= site_routes(self.bundle, local=True).keys())
         self.assertFalse({'private.o', 'checkpoint_layout.h', 'build.py', 'score/Blackwood-preview.mp3'} & files)
+
+    def test_reject_local_or_unfinished_bundle(self):
+        stamp = self.bundle / 'profile'
+        stamp.write_text('local')
+        for case in ('local', 'unfinished'):
+            if case == 'unfinished':
+                stamp.unlink()
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, 'player build'):
+                export_site(self.bundle, self.output)
+            self.assertFalse(self.output.exists())
 
     def test_failed_export_leaves_no_partial_site(self):
         data = self.bundle / 'game.data'

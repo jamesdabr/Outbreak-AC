@@ -39,7 +39,8 @@ def current(out, profile):
     inputs = [*sources(), *SRC.rglob('*.h'), *(ROOT / 'source/enet/include').rglob('*.h'),
               SRC / 'Makefile', HERE / 'controls.cfg', ROOT / 'web/build/client-config.json',
               *(ROOT / 'tools/content').rglob('*.py'), *(ROOT / 'web/solo').glob('*.py'),
-              *(ROOT / 'assets/manifests').glob('*'), *(ROOT / 'assets/zombies').glob('*.png'),
+              *(ROOT / 'assets/manifests').glob('*'),
+              *(farmhand.skin_path(name) for name in (*farmhand.VARIANTS, *farmhand.PREDATORS)),
               *(source for source, _ in pack_inputs(profile == 'local'))]
     if profile == 'local':
         inputs.append(ROOT / 'bot/waypoints/ac_desert.wpt')

@@ -42,6 +42,10 @@ class CatalogTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 list(sprite_paths())
 
+    def test_encounter_needs_escort_models(self):
+        with self.assertRaisesRegex(ValueError, 'Screamer'):
+            read_walkers(dict(INFECTED, walkers=INFECTED['walkers'][:2]))
+
 
 if __name__ == '__main__':
     unittest.main()

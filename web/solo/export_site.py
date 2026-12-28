@@ -19,6 +19,9 @@ def player_page(html):
 def export_site(bundle, output):
     if output.exists() or output.is_symlink():
         raise FileExistsError(f'Refusing to replace {output}')
+    profile = bundle / 'profile'
+    if not profile.is_file() or profile.read_text() != 'player':
+        raise ValueError('Export requires a completed player build')
     routes = site_routes(bundle)
     output.parent.mkdir(parents=True, exist_ok=True)
     # A failed copy must never leave a partially publishable site.

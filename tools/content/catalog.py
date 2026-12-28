@@ -22,6 +22,9 @@ def read_walkers(catalog):
                 or len(scale) != 3 or not all(math.isfinite(v) and v > 0 for v in scale)):
             raise ValueError(f'Invalid or duplicate Walker definition: {name}')
         walkers[name] = spec
+    # The Screamer encounter renders the second and third models as escorts.
+    if len(walkers) < 3:
+        raise ValueError('The Screamer preview needs at least three Walker models')
     if catalog['crawlerSkin'] not in walkers:
         raise ValueError('Crawler skin must reference a registered Walker')
     return walkers
