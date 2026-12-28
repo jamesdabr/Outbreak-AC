@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Outbreak • Blackwood extraction</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--lime:#d5fa6b;--muted:#b6bcb6;--line:#ffffff32;--ink:#101513}
+body{margin:0;background:#0b100f;color:#f1f3e9;font:16px/1.5 system-ui,sans-serif}
+[hidden]{display:none!important}
+button,input,select{font:inherit;cursor:pointer;accent-color:var(--lime)}
+button{background:none;color:inherit;border:none;padding:0}
+button:hover{color:var(--lime)}
+:focus-visible{outline:3px solid white;outline-offset:5px}
+#menu{min-height:100svh;display:flex;flex-direction:column;isolation:isolate;position:relative}
+#menu:before,#menu:after{content:"";position:absolute;inset:0;z-index:-1}
+#menu.desert:before{background:url(desert.jpg) center 55%/cover;filter:grayscale(.55) sepia(.22) contrast(1.15)}
+#menu.checkpoint:before{background:#101f22 url(blackwood.svg) 72% 52%/max(90vw,900px) auto no-repeat;filter:none}
+#plan{display:flex;gap:16px;}#plan a{display:inline-block;color:var(--lime);font-size:14px;margin-bottom:12px}
+#menu:after{background:linear-gradient(90deg,#080e0efc 3%,#0b1314e8 32%,#0c161683 59%,#19201e22),linear-gradient(0deg,#090f10 0%,transparent 50%,#0c181a90)}
+header,footer,main{width:min(88%,1440px);margin:auto}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:20px}
+header,footer{padding:25px 0}
+header{border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line);color:var(--muted);flex-wrap:wrap}
+small,.tag,header button,footer,kbd,.mono{font:600 12px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase}
+.brand{display:flex;align-items:center;font-size:21px;font-weight:950;letter-spacing:.06em}
+.brand i{width:7px;height:24px;background:var(--lime);transform:skew(-20deg);box-shadow:10px 0 var(--lime),20px 0 var(--lime);margin:0 36px 0 5px}
+.tag{display:flex;align-items:center;gap:10px;color:var(--lime)}
+.tag:before{content:"";width:32px;height:2px;background:currentColor}
+main{padding:7vh 0;flex:1;display:flex;align-items:center;justify-content:space-between;gap:5vw}
+h1,h2,p{margin:0}
+h1{font:1000 clamp(58px,7.7vw,126px)/.9 Impact,"Arial Narrow",system-ui,sans-serif;text-transform:uppercase;letter-spacing:-.02em;margin:22px 0 26px}
+p{color:#d4d9d5;max-width:32em;font-size:clamp(16px,1.35vw,20px)}
+#start{display:flex;align-items:center;justify-content:space-between;background:var(--lime);color:var(--ink);width:min(100%,345px);padding:17px 24px;font-weight:850;font-size:18px;text-transform:uppercase;letter-spacing:.045em;margin-top:32px;clip-path:polygon(0 0,100% 0,100% 78%,96% 100%,0 100%)}
+#start:hover{background:white}
+#start span{font-size:26px;line-height:1}
+#tour{width:min(100%,345px);margin-top:22px;font-size:14px}
+#tour select{margin:5px 0}
+#walk{margin-top:10px;font-weight:650;border-bottom:1px solid var(--lime)}
+select{display:block;width:100%;padding:9px;background:#192325;color:white;border:1px solid var(--line);font-weight:600;margin:8px 0 14px}
+aside{align-self:flex-end;min-width:300px;background:#0c1315df;border-top:3px solid var(--lime);padding:22px 25px;backdrop-filter:blur(14px)}
+h2{font-size:30px;letter-spacing:-.03em;margin:4px 0 14px}
+aside .row{border-top:1px solid var(--line);padding:11px 0;font-size:14px}
+aside .row:last-child{padding-bottom:0}
+aside small{color:var(--lime)}
+#playlist,#connection{display:flex;border:1px solid var(--line);padding:3px;margin:10px 0 15px;gap:4px}
+#playlist button,#connection button{flex:1;min-height:38px;font-size:15px;font-weight:700}
+#playlist button[aria-pressed=true],#connection button[aria-pressed=true]{color:var(--lime);background:#cedf8b1e;box-shadow:inset 0 -2px var(--lime)}
+#pactOffer{position:absolute;left:50%;top:59%;transform:translateX(-50%);background:#0a1115dc;
+  padding:.35em .75em;border-left:2px solid var(--signal);color:var(--signal);white-space:nowrap}
+b{font-weight:600}
+kbd{display:inline-block;padding:3px 7px;border:1px solid var(--line);border-radius:3px;color:white;margin-right:5px}
+dialog{width:min(420px,90vw);padding:30px;background:#141c1d;color:white;border:1px solid var(--line)}
+dialog::backdrop{background:#0009}
+dialog label{display:block;margin:24px 0}
+dialog input[type=range]{width:100%}
+dialog button{color:var(--lime);font-weight:bold}
+#game{background:#030505;height:100dvh;display:grid;place-items:center;position:relative}
+#stage{container-type:inline-size;position:relative;width:min(100vw,177.7778dvh);aspect-ratio:16/9}
+canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
+#hud,#hint{position:absolute;pointer-events:none;text-shadow:0 1px 4px black}
+#hud{inset:0;color:#eeeedd;font:400 clamp(11px,1.38cqw,26px)/1.4 "Courier New",monospace;
+  letter-spacing:.035em;text-shadow:0 1px 2px #090d08,0 0 3px #090d08;--signal:#d9e9ae}
+#hud>div{position:absolute}
+#squadColumn{top:3%;left:2.4%}
+#squad{color:var(--signal);font-size:clamp(12px,1.04cqw,19px);line-height:1.35}
+#squad>div{display:flex;align-items:center;gap:.5em;white-space:nowrap}
+#squad>div+div{margin-top:.2em}
+#squad span{max-width:12ch;overflow:hidden;text-overflow:ellipsis}
+#squad small{font:inherit;text-transform:uppercase}
+#squad small:empty{display:none}
+#squad [data-state=Returning]{color:#d2dfeb}
+#squad [data-state=Out],#squad [data-state=Extracted]{opacity:.6}
+#squad b,.squadPin b,.pip.friend{display:grid;place-items:center;color:#111811;background:var(--signal,#d9e9ae);
+  width:1.2em;aspect-ratio:1;border-radius:50%;font:700 1em/1 monospace;text-shadow:none;box-shadow:0 0 0 1px #121816bb}
+#squad [data-state=Down] b,.squadPin.down b,.pip.friend.down{background:#ff987a;outline:0}
+#squad [data-state=Returning] b{background:#d2dfeb}
+#squadPins{inset:0;font-size:clamp(11px,1cqw,18px);color:var(--signal)}
+.squadPin{position:absolute;display:flex;align-items:center;gap:.35em;transform:translate(-50%,-50%);white-space:nowrap}
+.squadPin.faint{opacity:.48}
+.squadPin.down{color:#ff987a;font-weight:bold}
+.squadPin:after{content:"";position:absolute;top:calc(100% + 2px);left:calc(50% - .35em);
+  border:.35em solid transparent;border-top:.45em solid currentColor;filter:drop-shadow(0 1px 1px #111)}
+.squadPin.edge:after{top:50%;left:50%;transform:translate(-50%,-50%) rotate(var(--turn)) translateY(1.22em)}
+.squadPin.down.edge:after{display:none}
+.squadPin.down.edge span:before{content:var(--arrow);margin-right:.3em}
+#stage:has(#world:not([hidden])) #squadPins,#stage:has(#roster:not([hidden])) #squadPins{display:none}
+#hud i{display:block;width:10em;height:2px;background:#eeeedc50;box-shadow:0 1px 2px #000a}
+#hud i:before{content:"";display:block;width:var(--fill,0%);height:100%;background:currentColor}
+
+#boarding{top:3%;left:50%;transform:translateX(-50%);text-align:center;text-transform:uppercase;color:var(--signal);white-space:pre-line}
+#fpsMeter{top:6.5%;right:2.4%;font-size:.79em;background:#080d0cb8;padding:.2em .5em}
+#clock{right:2.4%;top:3%;text-align:right;text-transform:uppercase;color:var(--signal)}
+#action,#bar{left:50%;transform:translateX(-50%);text-align:center;width:90%}
+#action{bottom:17%}
+#controlCue{top:56%;left:50%;transform:translateX(-50%);color:#ffca93;font-weight:bold;
+  white-space:nowrap;text-shadow:0 1px 3px #000,0 0 6px #000;font-size:.92em}
+#radioCaption{bottom:24%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(62%,52ch);
+  text-align:center;font-size:.94em;line-height:1.35;background:#080d0cb8;padding:.32em .7em}
+#radioCaption:before{content:"CMD  //  ";color:var(--signal);letter-spacing:.09em}
+#action.working:after{content:"";display:block;width:12em;height:2px;margin:.25em auto;
+  background:linear-gradient(90deg,var(--signal) var(--progress),#16181290 var(--progress));box-shadow:0 1px 2px #0009}
+#hud.danger #action,#squad [data-state=Down]{color:#ff987a}
+#bar{bottom:3%;font-size:.82em}
+#vitals{left:2.4%;bottom:3%}
+#lives{font-size:.88em;text-transform:uppercase;color:var(--signal)}
+#vitals>div{display:flex;gap:.6em;align-items:center}
+#vitals span{min-width:2ch;text-align:right}
+#vitals svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.4;filter:drop-shadow(0 1px 1px #111)}
+#vitals>div+div{color:#b4c9d2}
+#loadout{bottom:3%;right:2.4%;text-align:right}
+#ammo{font-size:1.28em}
+#weapon{font-size:.85em;text-transform:uppercase}
+#slots{display:flex;justify-content:flex-end;align-items:center;gap:.8em;margin-top:.3em;
+  font-size:clamp(11px,1.08cqw,20px);text-transform:uppercase}
+#slots span{border-bottom:2px solid transparent;padding-bottom:.12em}
+#slots span.empty{opacity:.55}
+#slots span.active{color:var(--signal);border-color:currentColor}
+#slots kbd{font:inherit;color:inherit;border:1px solid currentColor;border-radius:0;padding:0 .28em;
+  background:#10151380;box-shadow:0 1px 3px #0008}
+#slots small{font:inherit}
+#hitMarker{left:50%;top:50%;width:1.4em;height:1.4em;transform:translate(-50%,-50%) rotate(45deg);
+  background:linear-gradient(currentColor 0 0) left center/28% 2px,linear-gradient(currentColor 0 0) right center/28% 2px,
+  linear-gradient(currentColor 0 0) top center/2px 28%,linear-gradient(currentColor 0 0) bottom center/2px 28%;
+  background-repeat:no-repeat;filter:drop-shadow(0 0 1px #000)}
+#hitMarker.head{color:#ff8059;width:1.8em;height:1.8em}
+#combatFeed{margin-top:1em;font-size:clamp(11px,1.1cqw,18px);text-transform:uppercase;white-space:nowrap;
+  text-shadow:0 1px 2px #000,0 0 4px #000}
+#combatFeed>div{margin-bottom:.35em;animation:feedFade 8s linear forwards}
+#combatFeed svg{width:2em;height:1em;vertical-align:middle;fill:currentColor;filter:drop-shadow(0 1px 1px #000)}
+#rogueStatus,#combatFeed [data-team="rogue"]{color:#d1d3d4}
+#rogueStatus{font-weight:bold;letter-spacing:.15em}
+#combatFeed [data-team="0"]{color:#ff9287}
+#combatFeed [data-team="1"]{color:#90caff}
+#combatFeed [data-team="2"]{color:#a7ed96}
+#combatFeed [data-team="3"]{color:#ffda78}
+@keyframes feedFade{0%,75%{opacity:1}100%{opacity:0}}
+#standings{font-size:.85em;line-height:1.65;padding-top:.6em;margin-top:.7em;border-top:1px solid #eeeedd47}
+#hud [data-level="1"]{color:#e9d78c}
+#hud [data-level="2"]{color:#ffac6b}
+#hud [data-level="3"]{color:#ff7666}
+#aim{left:50%;top:50%;transform:translate(-50%,-50%);width:4px;height:4px;border-radius:50%;background:#f4f5df;box-shadow:0 0 2px 1px #111}
+#aim.bloom::before,#aim.bloom::after{content:"";position:absolute;inset:1px -1px;
+  box-shadow:var(--gap) 0 #f4f5df,calc(-1 * var(--gap)) 0 #f4f5df;filter:drop-shadow(0 1px 1px #111)}
+#aim.bloom::after{transform:rotate(90deg)}
+#exitMarker{transform:translate(-50%,-100%);color:var(--signal);text-align:center;white-space:nowrap}
+#exitMarker:after{content:"";display:block;margin:.2em auto 0;width:0;height:0;border:.38em solid transparent;border-top:.65em solid currentColor;filter:drop-shadow(0 1px 2px #111);transform:rotate(var(--turn,0deg));transform-origin:50% 30%}
+#hud:has(#radioCaption:not([hidden])) ~ #hint{top:34%}
+#hint{top:65%;left:50%;transform:translateX(-50%);background:#0a1012ed;padding:10px 20px;text-align:center}
+#crashReport{position:absolute;top:80%;left:50%;transform:translateX(-50%);padding:8px 14px;background:#101819;color:var(--lime)}
+#quit{position:absolute;left:50%;transform:translateX(-50%);top:2%;background:#101819e8;padding:9px 14px}
+#world{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:94%;aspect-ratio:1;background:center/contain no-repeat url(blackwood.svg);box-shadow:0 5px 40px #000a;pointer-events:none}
+#marker{position:absolute;transform:translate(-50%,-50%);width:2.6%;aspect-ratio:1;border-radius:50%;background:#ff694f;border:2px solid white;box-shadow:0 0 0 3px #25140f}
+#roster{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);background:#0a1012e0;text-align:center;padding:1em 2em;pointer-events:none;font:1.2cqw monospace;text-transform:uppercase}
+#personalScore{display:block;margin-top:1em;color:var(--lime)}
+#results{width:min(480px,92vw);max-height:92dvh;overflow:auto}
+#afterAction{margin:16px 0 22px;font:13px/1.6 ui-monospace,Menlo,monospace}
+#afterAction strong{display:block;color:var(--lime);font-size:20px}
+#afterAction dl{display:grid;grid-template-columns:1fr auto;border-block:1px solid var(--line);padding:10px 0}
+#afterAction dd{text-align:right}
+#counts{display:block;font-size:3em;color:var(--lime)}
+#field{right:2.4%;top:10%;width:15cqw;text-align:right;font-size:.85em;text-transform:uppercase}
+#radar{position:relative;overflow:hidden;aspect-ratio:1;background:#111b19dc;border:1px solid #bcc89b88}
+#terrain{position:absolute;width:426.6667%;height:auto;will-change:transform;top:50%;left:50%;opacity:.76}
+#radar #heading{position:absolute;left:calc(50% - .45em);top:calc(50% - .55em);width:.9em;height:1.1em;background:white;clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%);z-index:1}
+#radar:after{content:'N';position:absolute;left:48%;top:0}
+.pip{position:absolute;transform:translate(-50%,-50%);width:.65em;aspect-ratio:1;border-radius:50%;background:#c9ff81;box-shadow:0 0 0 1px #101a13}
+#radar,#world{container-type:inline-size}
+.pip.friend{font-size:clamp(10px,.6em,15px);z-index:2}
+.pip.shifted:before,.pip.shifted:after{content:"";position:absolute;bottom:100%;width:1px;
+  height:calc(var(--line) - .6em);background:inherit;box-shadow:0 0 1px #000}
+.pip.shifted:after{bottom:calc(50% + var(--line) - 1.5px);width:3px;height:3px;border-radius:50%}
+.pip.shifted.above:before{top:100%;bottom:auto}
+.pip.shifted.above:after{top:calc(50% + var(--line) - 1.5px);bottom:auto}
+.pip.candidate{font:700 1em/1.5 monospace;text-align:center;width:1.5em;background:#171912ee;color:#ffdb8d;border:1px dashed currentColor;border-radius:2px}
+/* The defense circle spans 64 units on the 240-unit radar and 1024-unit map. */
+.pip.confirmed{display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;background:#c5ee5d15;color:#d5fa6b;box-shadow:0 0 2px #111}
+#radar .confirmed{width:26.6667%}
+#world .confirmed{width:6.25%}
+#world .candidate{font-size:clamp(12px,1.7cqw,24px)}
+.pip.job{display:grid;place-items:center;font:800 1em/1 monospace;width:1.55em;background:#101715f5;border:1px solid;color:var(--inkColor)}
+#world .job{font-size:clamp(12px,2cqw,23px)}
+.recon{--inkColor:#89e2fa}.siren{--inkColor:#ffa579}.cache{--inkColor:#cff888}
+.sounding{background:#ae3e21!important;color:#fff!important}
+#dispatch{position:absolute;left:78%;width:20%;top:50%;transform:translateY(-50%);background:#0b110ff0;
+  padding:1em;font:500 clamp(11px,1.04cqw,18px)/1.4 ui-monospace,monospace;color:#e5e6db;pointer-events:none}
+#dispatch strong{font-size:.86em;letter-spacing:.14em;color:#b8beb1}
+#dispatch div{border-top:1px solid #ffffff30;padding-top:.7em;margin-top:.7em}
+#dispatch b{display:block;color:var(--inkColor);text-transform:uppercase;margin-bottom:.15em}
+#world[hidden] + #dispatch,#stage:has(#dispatch:not([hidden])):has(#world:not([hidden])) #field{display:none}
+#marker,#heading{z-index:1}
+.pip.down{background:white;outline:2px solid #da643b}
+.pip.shot{background:#ff683d;outline:1px solid #ff744e;outline-offset:3px}
+#history{width:min(760px,90vw)}
+#history select,#log{display:block;background:#0b1213;color:#e0e8d6;width:100%;margin:1em 0;padding:.7em;border:1px solid var(--line)}
+#log{height:46vh;font:13px/1.5 monospace}
+dialog button+button{margin-left:2em}
+@media(max-width:1180px){main{flex-direction:column;align-items:start;padding:40px 0}aside{width:100%;min-width:0}footer{font-size:10px;gap:10px}#menu:after{background:#0a1214cc}h1{font-size:clamp(40px,12vw,75px)}}
+#lobby input{display:block;width:100%;background:var(--ink);border:1px solid var(--line);padding:9px;margin:6px 0}
+#lobby button{color:var(--lime);font-weight:700;padding:10px 0}
+#lobby p{font-size:15px}
+#members{max-height:26vh;overflow:auto;overflow-wrap:anywhere}
+#roomStatus{margin:16px 0}
+#lobby #leave{border-top:1px solid var(--line);width:100%;color:white}
+</style>
+<section id="menu">
+<header><div class="brand"><i></i>OUTBREAK</div><button id="settings">Settings &nbsp; ⚙</button></header>
+<main>
+<div>
+<div class="tag">VS CPU &nbsp; / &nbsp; 15 min</div>
+<h1 id="heading">Blackwood<br>extraction</h1>
+<p id="briefing">Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.</p>
+<button id="start">Play vs CPU <span>⟶</span></button>
+<!-- local:start -->
+<div id="tour"><label for="site">Walkthrough start</label>
+<select id="site"><option value="0">A · Highway gate</option><option value="1">B · Emergency helipad</option><option value="2">C · Railway yard</option>
+<optgroup label="Team starts"><option value="3">Cedar Heights · NW</option><option value="4">North Orchard · NE</option><option value="5">Blackwood Dairy · SW</option><option value="6">Motor Works · SE</option></optgroup>
+<optgroup label="Around town"><option value="7">School</option><option value="8">Clinic</option><option value="9">Market square</option><option value="10">Pine Trail · Ranger station</option><option value="11">Freight Road · Depot</option></optgroup>
+<optgroup label="Predator encounters">
+<option value="17">Screamer · Scream and spit</option>
+<option value="19">Brute · Charge</option>
+<option value="21">Apex · Highway gate</option>
+<option value="15">Stalker · Pounce encounter</option>
+</optgroup>
+<optgroup label="Character preview">
+<option value="23">Predators · Full lineup</option>
+<option value="18">Screamer · Three angles</option>
+<option value="20">Brute · Three angles</option>
+<option value="22">Apex · Three angles</option>
+<option value="16">Stalker · Three angles</option>
+<option value="14">Walkers · Full lineup</option>
+<option value="12">Walker · Follow me</option>
+<option value="13">Walker · Three angles</option>
+</optgroup></select>
+<div id="character" hidden>
+<label for="walker">Walker</label>
+<select id="walker">
+<!-- walker-options -->
+</select>
+</div></div>
+<button id="walk">Walk through the map without CPUs</button><!-- local:end -->
+
+</div>
+<aside>
+<small>01 &nbsp; / &nbsp; Match briefing</small>
+<!-- local:start -->
+<h2><label for="map">Choose map</label></h2>
+<select id="map"><option value="checkpoint">Blackwood · Three exits</option><option value="desert">Desert Village</option></select>
+<div id="plan"><a href="blackwood.svg" target="_blank" rel="noopener">World map ↗</a><a href="checkpoint.svg" target="_blank" rel="noopener">Exit details ↗</a></div>
+<!-- local:end -->
+<!-- local:start -->
+<div id="connection" role="group" aria-label="Connection">
+  <button id="cpu" aria-pressed="true">VS CPU</button>
+  <button id="online" aria-pressed="false">Online</button>
+</div>
+<!-- local:end -->
+<div id="playlist" role="group" aria-label="Solo mode">
+  <button id="squads" aria-pressed="true">Squads</button>
+  <button id="rogues" aria-pressed="false">Rogues</button>
+</div>
+<div class="row"><span id="teamLabel">Teams</span><b id="teamSize">4 × 4</b></div>
+<div class="row"><span>Roster</span><b id="rosterSize">You + 15 CPUs</b></div>
+<div class="row"><span>Extraction site</span><b id="destination">Highway gate</b></div>
+<div class="row"><span id="exitRule">Exit confirmed</span><b>05:00 left</b></div>
+</aside>
+</main>
+<footer><span><kbd>WASD</kbd>Move</span><span><kbd>C</kbd>Toggle crouch</span><span><kbd>Mouse 1</kbd>Fire / throw</span><span><kbd>Mouse 2</kbd>Scope</span><span><kbd>E</kbd>Take / hold to swap</span><span><kbd>G</kbd>Drop</span><span><kbd>1 / 2</kbd>Firearms</span><span><kbd>3</kbd>Knife</span><span><kbd>4</kbd>Grenade</span><span><kbd>Wheel</kbd>Switch</span><span><kbd>R</kbd>Reload</span><span id="pactKey" hidden><kbd>T</kbd>Form pact</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>Caps Lock</kbd>Map</span><span><kbd>Tab</kbd>Alive</span><span><kbd>Esc</kbd>Release mouse</span></footer>
+</section>
+<!-- local:start -->
+<dialog id="lobby" aria-labelledby="roomTitle">
+  <div class="tag">Local lobby test</div>
+  <h2 id="roomTitle">Online</h2>
+  <p>Open another tab on this computer to join. Shared gameplay is still in development.</p>
+  <div id="roomSetup">
+    <label>Display name <input id="nickname" maxlength="20" placeholder="Survivor"></label>
+    <div class="row"><button id="quick">Quick Play</button><button id="create">Create private room</button><button id="join" hidden>Join room</button></div>
+  </div>
+  <div id="roomState" hidden>
+    <label id="inviteLabel">Invite link <input id="invite" readonly> <button id="copyInvite">Copy</button></label>
+    <ol id="members"></ol>
+    <button id="lock" hidden>Lock roster</button>
+    <button id="practice" hidden>Leave and play vs CPU</button>
+  </div>
+  <p id="roomStatus" role="status"></p>
+  <button id="leave">Back to VS CPU</button>
+</dialog>
+<script defer src="lobby.js"></script>
+<!-- local:end -->
+<dialog id="options">
+<form method="dialog"><div class="tag">VS CPU</div><h2>Settings</h2>
+<label>Mouse sensitivity <output id="value">3</output><input type="range" id="sense" min="0.5" max="10" value="3" step="0.5"></label>
+<label><input type="checkbox" id="high" checked> High resolution (1280 × 720)</label>
+<!-- local:start -->
+<label><input type="checkbox" id="showFps"> Show Blackwood FPS and frame time</label>
+<label><input type="checkbox" id="cues" checked> Predator encounter sounds</label>
+<!-- local:end -->
+<label>Gunfire volume <output id="gunLevel"></output><input type="range" id="gunVolume" min="0" max="100" value="65"></label>
+<label>Radio volume <output id="radioLevel"></output><input type="range" id="radioVolume" min="0" max="100" value="80"></label>
+<label>Music volume <output id="musicLevel"></output><input type="range" id="volume" min="0" max="100" value="45"></label>
+<!-- local:start -->
+<label>Preview soundtrack<select id="tracks"></select></label>
+<button type="button" id="logs">Director logs</button><!-- local:end -->
+<button>Done</button></form>
+</dialog>
+<!-- local:start -->
+<dialog id="history"><form method="dialog"><div class="tag">Director logs · last five local rounds</div>
+<select id="rounds" aria-label="Round"></select><textarea id="log" aria-label="Director decisions" readonly></textarea>
+<button type="button" id="copyLog">Copy log</button><button>Done</button></form>
+</dialog>
+<!-- local:end -->
+<dialog id="results" closedby="none"><div class="tag">Round over</div><h2 id="result"></h2><p id="outcome"></p><div id="afterAction"></div><button id="return">Back to menu</button>
+</dialog>
+<section id="game" hidden>
+<div id="stage">
+<canvas id="canvas" width="960" height="540" tabindex="0" aria-label="Outbreak solo match"></canvas>
+<div id="hud" hidden>
+  <div id="pactOffer" hidden></div>
+  <div id="squadPins" aria-hidden="true"></div><div id="squadColumn"><span id="rogueStatus" hidden>ROGUE</span><div id="squad"></div><div id="combatFeed"></div></div>
+  <div id="field" hidden><div id="radar"><img id="terrain" src="blackwood.svg" alt=""><i id="heading"></i></div><span id="zone"></span></div>
+  <div id="radioCaption" role="status" hidden></div><div id="clock"></div><div id="fpsMeter" hidden></div><div id="boarding" hidden></div><div id="action"></div><div id="controlCue" hidden></div>
+  <div id="hitMarker" hidden></div><div id="aim"></div><div id="exitMarker" hidden></div>
+  <div id="vitals">
+    <small id="lives" hidden></small>
+    <div><svg viewBox="0 0 20 20" aria-label="Health"><path d="M7 2h6v5h5v6h-5v5H7v-5H2V7h5z"/></svg><span id="hp"></span><i></i></div>
+    <div><svg viewBox="0 0 20 20" aria-label="Armour"><path d="M10 2 18 5Q18 14 10 19Q2 14 2 5Z"/></svg><span id="armour"></span><i></i></div>
+  </div>
+  <div id="loadout"><div id="ammo"></div><div id="weapon"></div>
+    <div id="slots" hidden>
+      <small id="wheelHint">↕ Wheel</small>
+      <span><kbd>1</kbd>Pistol</span><span><kbd>2</kbd>Rifle</span><span><kbd>3</kbd>Knife</span>
+      <span hidden aria-label="Grenades"><kbd>4</kbd><svg width="1em" height="1em" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="12" r="6"/><path d="M8 6V3h5l5 7M7 7l6 10M4 12h12M13 7L7 17"/><circle cx="5" cy="3" r="2"/></svg><small id="fragCount"></small></span>
+    </div>
+  </div>
+  <div id="bar" hidden></div>
+</div>
+<div id="world" role="img" aria-label="Blackwood map. Your position is marked in red." hidden><i id="marker"></i></div>
+<div id="dispatch" hidden><strong>OPTIONAL / COMMAND</strong>
+  <div class="recon"><b>R · Recon</b><span></span></div>
+  <div class="siren"><b>! · Siren</b><span></span></div>
+  <div class="cache"><b>+ · Supplies</b><span></span></div>
+</div>
+<div id="roster" hidden><b id="counts"></b><span id="aliveLabel">Squad alive | Total alive</span><span id="personalScore"></span><div id="standings" hidden></div></div>
+<div id="hint" role="status">Loading map…</div>
+<a id="crashReport" hidden download="blackwood-crash.txt">Save crash report</a>
+</div>
+<button id="quit">Back to menu</button>
+</section>
+<script src="director.js"></script>
+<script src="telemetry.js"></script>
+<script src="graphics.js"></script>
+<script src="combat.js"></script>
+<script src="field.js"></script>
+<script src="music.js"></script>
+<script src="radio.js"></script>
+<script src="gunfire.js"></script>
+<script>
+const byId = id => document.getElementById(id);
+const canvas = byId('canvas'), hint = byId('hint'), quit = byId('quit');
+let ready = false, failed = false;
+const showFps=byId('showFps');
+if(showFps) try { showFps.checked=localStorage.getItem('blackwood.showFps')==='1'; } catch {}
+if(showFps) showFps.onchange=()=>{
+  try { localStorage.setItem('blackwood.showFps',showFps.checked?'1':'0'); } catch {}
+};
+function setText(el,text) {
+  if(el.textContent!==String(text)) el.textContent=text;
+}
+const volume=byId('volume'), tracks=byId('tracks');
+try { volume.value=localStorage.getItem('blackwood.music') ?? volume.value; } catch {}
+const music=BlackwoodMusic.create(volume);
+const radioVolume=byId('radioVolume');
+try { radioVolume.value=localStorage.getItem('blackwood.radio') ?? radioVolume.value; } catch {}
+const radio=BlackwoodRadio.create(radioVolume,byId('radioCaption'),music);
+const combat=BlackwoodCombat.create(byId('combatFeed'),byId('hitMarker'),byId('standings'),radio);
+byId('radioLevel').value=radioVolume.value+'%';
+radioVolume.oninput=()=>{
+  byId('radioLevel').value=radioVolume.value+'%';
+  radio.level();
+  try { localStorage.setItem('blackwood.radio',radioVolume.value); } catch {}
+};
+byId('musicLevel').value=volume.value+'%';
+volume.oninput=()=>{
+  byId('musicLevel').value=volume.value+'%';
+  music.level();
+  try { localStorage.setItem('blackwood.music',volume.value); } catch {}
+};
+if(tracks) for(const [id,title] of Object.entries(BlackwoodMusic.titles))
+  tracks.add(new Option(title+' · '+id[0].toUpperCase()+id.slice(1),id));
+if(tracks) tracks.onchange=()=>music.play(tracks.value);
+byId('options').onclose=()=>{
+  if(tracks) tracks.value='menu';
+  if(!byId('menu').hidden) music.play('menu');
+};
+function startMusic() {
+  Gunfire.init(music.unlock());
+  if(!byId('menu').hidden) music.play(tracks?.value || 'menu');
+  window.removeEventListener('pointerdown',startMusic);
+  window.removeEventListener('keydown',startMusic);
+}
+window.addEventListener('pointerdown',startMusic);
+window.addEventListener('keydown',startMusic);
+byId('settings').onclick = () => byId('options').showModal();
+byId('sense').oninput = e => byId('value').value = e.target.value;
+byId('logs')?.addEventListener('click', Field.history);
+byId('results').oncancel = e => e.preventDefault();
+byId('return').onclick = quit.onclick = () => location.reload();
+canvas.oncontextmenu = e => e.preventDefault();
+const site = byId('site'), walker = byId('walker');
+if(site) site.onchange = () => {
+  byId('character').hidden = !['12','13'].includes(site.value);
+};
+site?.onchange();
+// Rasterize the static map once. Moving a detailed SVG under the radar
+// on every frame is especially expensive on software compositors.
+const terrain=byId('terrain');
+terrain.decode().then(()=>{
+  const surface=document.createElement('canvas');
+  surface.width=surface.height=1024;
+  surface.getContext('2d').drawImage(terrain,0,0,1024,1024);
+  surface.id=terrain.id;
+  surface.setAttribute('aria-hidden','true');
+  surface.style.transform=terrain.style.transform;
+  terrain.replaceWith(surface);
+}).catch(()=>{}); // Keep the SVG fallback if the canvas is unavailable.
+const roster = byId('roster');
+const world = byId('world'), marker = byId('marker');
+function showPosition() {
+  const pos = window.OUTBREAK_DIAGNOSTICS?.player_position;
+  if(!pos) return;
+  marker.style.left = (pos[0] / 1024 * 100) + '%';
+  marker.style.top = (pos[1] / 1024 * 100) + '%';
+}
+function toggleOverlay(e) {
+  if(!ready || failed || document.pointerLockElement !== canvas) return;
+  if(Module.rogues && e.code==='KeyT') {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if(e.type==='keydown' && !e.repeat && Module.pactOffer>=0 && world.hidden && roster.hidden)
+      Module.pactRequest=Module.pactOffer;
+    return;
+  }
+  if((Module.stalkerState === 3 || Module.pinned) && e.code === 'KeyE') {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if(e.type === 'keydown' && !e.repeat) Module.shakes++;
+    return;
+  }
+  if(Module.previewWalker && ['BracketLeft','BracketRight'].includes(e.code)) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if(e.type === 'keydown' && !e.repeat) {
+      const step = e.code === 'BracketLeft' ? -1 : 1;
+      walker.selectedIndex = (walker.selectedIndex + step + walker.length) % walker.length;
+      Module.walker = walker.selectedIndex;
+    }
+    return;
+  }
+  if(e.code === 'CapsLock' && Module.checkpoint) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if(!e.repeat) {
+      world.hidden = e.type !== 'keydown';
+      roster.hidden = true;
+      showPosition();
+    }
+    return;
+  }
+  if(e.key !== 'Tab') return;
+  e.stopImmediatePropagation();
+  if(e.type === 'keydown') world.hidden = true;
+  e.preventDefault();
+  roster.hidden = e.type !== 'keydown';
+}
+window.addEventListener('keydown', toggleOverlay, true);
+window.addEventListener('keyup', toggleOverlay, true);
+window.addEventListener('blur', () => world.hidden = roster.hidden = true);
+function capture() {
+  const locked = document.pointerLockElement === canvas;
+  if(!locked) world.hidden = roster.hidden = true;
+  quit.hidden = locked;
+  hint.hidden = locked && !failed;
+  if (ready && !failed) hint.textContent = 'Click the game to take control';
+}
+document.addEventListener('pointerlockchange', capture);
+function fail(message) {
+  if(failed) return;
+  failed = true;
+  radio.stop();
+  music.play(null);
+  const state = window.OUTBREAK_DIRECTOR?.state;
+  const report = {
+    build: Field.buildInfo(), error: String(message), stack: message?.stack,
+    map: map.value, clock: byId('clock').textContent,
+    position: window.OUTBREAK_DIAGNOSTICS?.player_position,
+    elapsedMs: state?.timeMs, life: state?.players.find(p => p.id === 0)?.life,
+    weapon: byId('weapon').textContent,
+    walkers: window.OUTBREAK_DIRECTOR?.world.walkers,
+    specials: window.OUTBREAK_DIRECTOR?.world.predators
+  };
+  const link = byId('crashReport');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(report,null,2)], {type:'text/plain'}));
+  link.hidden = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  hint.hidden = quit.hidden = false;
+  hint.textContent = 'Game stopped. ' + String(message).slice(0,200);
+}
+// Local preview cues. Generate a voiced growl with a breathy noise layer so
+// the warning and impact remain distinct even when the target is off camera.
+let cueAudio;
+canvas.addEventListener('pointerdown', () => {
+  if(!Module.predator || !byId('cues')?.checked || !window.AudioContext) return;
+  try {
+    cueAudio ||= new AudioContext();
+    if(cueAudio.state === 'suspended') cueAudio.resume().catch(() => {});
+  } catch { /* Visual attack warnings remain available without audio. */ }
+});
+function predatorCue(name, stage, volume=1) {
+  if(!cueAudio || cueAudio.state !== 'running') return;
+  const scream = name === 'Screamer' && stage === 2;
+  const roar = name === 'Apex' && stage === 1;
+  const step = name==='Brute' && stage===0;
+  const impact = (name==='Apex' || name==='Brute') && stage===5 || step;
+  const grunt = (name === 'Brute' || name==='Crawler' || name==='Stalker') && stage === 1;
+  if(!scream && !roar && !impact && !grunt) return;
+  const duration = step ? .21 : scream ? 1.15 : roar ? 1.45 : grunt ? .85 : .48;
+  const rate = cueAudio.sampleRate;
+  const buffer = cueAudio.createBuffer(1, Math.floor(rate*duration), rate);
+  const data = buffer.getChannelData(0);
+  let phase = 0, noise = 0;
+  for(let i=0; i<data.length; i++) {
+    const t = i/data.length, time = i/rate;
+    const f = scream ? 380+220*Math.sin(t*3.6) : impact ? 44+85*Math.exp(-12*t)
+      : (roar ? 54 : 92)*(1.1+.42*Math.sin(4*t));
+    phase += 2*Math.PI*f*(1+.065*Math.sin(79*time))/rate;
+    noise += (Math.random()*2-1-noise)*(scream ? .4 : .12);
+    const voice = Math.sin(phase+1.4*Math.sin(2*phase))+.45*Math.sin(phase*3.04);
+    const envelope = impact ? Math.exp(-6*t) : Math.sin(Math.PI*t)**.65;
+    data[i] = volume*(step ? .10 : .16)*envelope*Math.tanh(voice+noise*(impact ? 6 : 2));
+  }
+  const source = cueAudio.createBufferSource();
+  source.buffer = buffer;
+  source.connect(cueAudio.destination);
+  source.start(cueAudio.currentTime+(impact && name==='Apex' ? .6 : 0));
+}
+var Module = {
+  canvas, onAbort: fail, shakes: 0,
+  onPredator(stage, hp, maxHP, effect, nextSpit) {
+    const name = this.predator;
+    if(this.predatorStage !== stage) predatorCue(name, stage);
+    this.predatorStage = stage;
+    const warning = name === 'Screamer' ? (nextSpit ? 'Spit incoming • Move away' : 'Shoot the exposed throat')
+      : name === 'Brute' ? 'Charge incoming • Sidestep' : 'Slam incoming • Leave the ring';
+    const action = ['Tracking', warning, 'Walkers alerted', 'Spitting', 'Charging', 'Ground slam',
+      'Recovering • Fire now', 'Defeated • Esc to leave'][stage];
+    const message = ['','Acid • Move out of the pool','Impact • Knocked back','Stunned • Fire now'][effect] || action;
+    const label = name + '   ' + hp + ' / ' + maxHP + ' HP';
+    if(this.predatorMessage === message && this.predatorLabel === label) return;
+    this.predatorMessage = message;
+    this.predatorLabel = label;
+    byId('clock').textContent = label;
+    byId('action').textContent = message;
+    byId('hud').classList.toggle('danger', stage >= 1 && stage <= 5 || effect === 1 || effect === 2);
+  },
+  onStalker(state, taps, hits) {
+    if(this.stalkerState === state && this.stalkerTaps === taps && this.stalkerHits === hits) return;
+    this.stalkerState = state;
+    this.stalkerTaps = taps;
+    this.stalkerHits = hits;
+    byId('hud').classList.toggle('danger', state >= 1 && state <= 3);
+    const messages = ['Hunting • Shoot to interrupt', 'Pounce • Dodge sideways!', 'Pouncing!',
+      'Pinned • Tap E to escape  ' + taps + '/4', 'Staggered • Shoot now', 'Stalker defeated • Esc to leave'];
+    byId('action').textContent = messages[state];
+    byId('clock').textContent = 'Stalker   ' + (3-hits) + ' / 3 HP';
+  },
+  onInfectedCue(kind,target,volume,spit,duration) {
+    const name=['','Stalker','Screamer','','Apex','Crawler'][kind];
+    predatorCue(name,kind===2?2:1,volume);
+    if(target!==0 && kind!==4) return;
+    if(kind===4 && volume<.65) return;
+    this.cueUntil=performance.now()+duration;
+    this.cueText=kind===1?(duration>400?'POUNCE  /  SIDESTEP':'STALKER  /  MOVE'):
+      kind===2?(spit?'ACID  /  MOVE':'SCREAM  /  SHOOT THROAT'):
+      kind===4?'SLAM  /  LEAVE THE RING':'CRAWLER  /  STEP BACK';
+  },
+  onControl(kind,taps,remaining) {
+    this.pinned=kind===1;
+    const el=byId('controlCue');
+    const text=this.pinned?'PINNED  /  TAP E  '+taps+'/4':
+      kind===5?'ANKLE GRAB  /  '+(remaining/1000).toFixed(1)+'s':
+      kind===2?'ACID  /  MOVE OUT':performance.now()<this.cueUntil?this.cueText:'';
+    if(el.textContent!==text) { el.textContent=text; el.hidden=!text; }
+  },
+  onBrute(cue,volume) {
+    predatorCue('Brute',[0,1,5][cue],volume);
+  },
+  onShotSound: Gunfire.play,
+  onGraphics(...args) { if(ready && !failed) Field.renderFrame(...args); },
+  onGunfire: Field.shot,
+  onPact(offer,mate) {
+    if(this.pactOffer===offer && this.partner===mate) return;
+    this.pactOffer=offer;
+    this.partner=mate;
+    const notice=byId('pactOffer');
+    notice.hidden=offer<0;
+    if(offer>=0) notice.textContent='[T] Form pact · Rogue '+String(offer).padStart(2,'0');
+    const label=byId('rogueStatus');
+    label.hidden=false;
+    label.textContent=mate<0?'ROGUE':'PACT';
+    if(mate<0) Field.trimSquad(0);
+  },
+  onSoloEvent(...args) {
+    if(args[1]==='rogue' && args[2]===0) {
+      byId('rogueStatus').hidden=false;
+      Field.trimSquad(0);
+    }
+    Field.event(...args);
+    if(Module.director) combat.event(...args);
+  },
+  onCpuDecision: Field.cpu,
+  onLoadout: Field.loadout,
+  onRunEvent(time,kind,who,site,value) {
+    Field.runEvent(time,kind,who,site,value);
+    if(kind==='cache' || kind==='salvage') radio.opportunity(kind);
+  },
+  onRun(data) {
+    Field.run(data);
+    const p=window.OUTBREAK_DIRECTOR?.state?.players.find(p=>p.id===0)?.position;
+    radio.siren(data && data.sounding>data.time ? (p ? Math.hypot(p[0]-data.siren[0],p[1]-data.siren[1]) : 250) : null);
+  },
+  onExitOptions(mask,sites,known=mask) {
+    Module.exitMask=mask;
+    if(known && known!==mask) radio.opportunity('intel');
+    Field.options(known,sites,known!==mask);
+  },
+  onSquadCount: Field.trimSquad,
+  onSquad(index, name, state, seconds, position, x, y, w, blocked) {
+    const list = byId('squad');
+    let row = list.children[index];
+    if(!row) {
+      row = document.createElement('div');
+      row.innerHTML = '<b></b><span></span><small></small>';
+      row.firstChild.textContent = index+1;
+      list.append(row);
+    }
+    if(row.dataset.state !== state) row.dataset.state = state;
+    setText(row.children[1], Module.rogues ? name.replace(/^CPU /,'Rogue ') : name);
+    const status = state === 'Active' ? '' : state === 'Down' ? '+ Downed' :
+      state === 'Returning' ? 'Returning '+seconds+'s' : state;
+    setText(row.lastChild, status);
+    if(Module.director) Field.mate(row,position,state,x,y,w,blocked);
+  },
+  onExitMarker(x, y, distance) {
+    const el = byId('exitMarker');
+    el.hidden = x === null;
+    if(el.hidden) return;
+    const side = Math.abs(x) > .89, vertical = Math.abs(y) > .68;
+    el.style.left = 50 + Math.max(-44, Math.min(44, x*50)) + '%';
+    // Lift the label clear of the physical gate sign and the aiming dot.
+    const lift = side || vertical ? 0 : 9;
+    el.style.top = 50 - Math.max(-34, Math.min(34, y*50 + lift)) + '%';
+    el.style.setProperty('--turn', (side ? -90*Math.sign(x) : vertical && y > 0 ? 180 : 0) + 'deg');
+    const label = distance + ' u';
+    if(el.textContent !== label) el.textContent = label;
+  },
+  onSolo(round, action, cpus, ours, total, x, y, yaw, time, health, armour, weapon, magazine, reserve, alive, slots = 0, equipped = 0, first = 0, second = 1, grenades = 0, lives = -1, spread = 0) {
+    if(failed) return;
+    if(!world.hidden) showPosition();
+    if(!ready && (Module.walkthrough ? total > 0 : cpus + 1 === BlackwoodDirector.rosterSize(Module.rogues))) { ready = true; capture(); }
+    const counts = ours+' | '+total;
+    if(byId('counts').textContent !== counts) byId('counts').textContent = counts;
+    if(Module.director && ready) radio.clock(time);
+    if(Module.director) Field.update(x,y,yaw,time);
+    if(Module.predator) {
+      if(!Module.predatorLabel) {
+        byId('clock').textContent = Module.predator;
+        byId('action').textContent = 'Click to start the encounter';
+      }
+    } else if(Module.walksite === 15 && Module.stalkerState === undefined) {
+      byId('clock').textContent = 'Stalker';
+      byId('action').textContent = 'Dodge with A or D when it crouches';
+    } else if(Module.walksite !== 15) {
+      setText(byId('clock'), round);
+      const cue = byId('action');
+      setText(cue, action);
+      const progress = action.match(/(\d+)%$/);
+      cue.classList.toggle('working', !!progress);
+      if(progress) cue.style.setProperty('--progress', progress[0]);
+    }
+    for(const [id, value] of [['hp',health], ['armour',armour]]) {
+      const el = byId(id);
+      setText(el, Math.max(0, value));
+      el.nextElementSibling.style.setProperty('--fill', Math.max(0, Math.min(100, value)) + '%');
+    }
+    const lifeLabel = byId('lives');
+    lifeLabel.hidden = lives === -1;
+    const lifeText = lives === -2 ? 'Returns open' : 'Final life';
+    if(lifeLabel.textContent !== lifeText) lifeLabel.textContent = lifeText;
+    const aim=byId('aim');
+    const gap=alive && spread>0 ? Math.round(spread*100) : 0;
+    if(aim.gap!==gap) {
+      aim.gap=gap;
+      aim.classList.toggle('bloom',gap>0);
+      if(gap) aim.style.setProperty('--gap','calc(6px + '+gap/100+'cqw)');
+    }
+    setText(byId('weapon'), weapon);
+    setText(byId('ammo'), magazine < 0 ? '' : magazine + ' / ' + reserve);
+    const strip = byId('slots');
+    setText(byId('fragCount'), '×' + grenades);
+    strip.hidden = !slots;
+    byId('wheelHint').hidden = !(slots & (slots - 1));
+    strip.querySelectorAll('span').forEach((el, i) => {
+      if(i < 2) el.lastChild.nodeValue = ({1:'Pistol',3:'Shotgun',5:'Sniper',6:'Rifle'})[i ? second : first] || '';
+      const emptyFrag = i===3 && lives!==-1 && !(slots & 8);
+      el.hidden = !emptyFrag && !(slots & (1 << i));
+      el.classList.toggle('empty',emptyFrag);
+      el.classList.toggle('active', equipped === (1 << i));
+    });
+    byId('aim').hidden = byId('loadout').hidden = byId('vitals').hidden = !alive;
+    byId('bar').hidden = !Module.previewWalker;
+    if(Module.previewWalker) byId('bar').textContent = walker.selectedOptions[0].text + '  •  [ / ] Change Walker';
+    byId('hud').hidden = !ready;
+  }
+};
+const map = byId('map') || {value:'checkpoint'};
+let rogues=false;
+function selectMode(active) {
+  rogues=active && map.value==='checkpoint';
+  byId('playlist').hidden=map.value!=='checkpoint';
+  byId('squads').setAttribute('aria-pressed',String(!rogues));
+  byId('rogues').setAttribute('aria-pressed',String(rogues));
+  byId('teamLabel').textContent=rogues?'Pacts':'Teams';
+  byId('teamSize').textContent=rogues?'Optional · 2 max':'4 × 4';
+  const cpuCount=BlackwoodDirector.rosterSize(rogues)-1;
+  byId('rosterSize').textContent='You + '+cpuCount+' CPUs';
+  byId('pactKey').hidden=!rogues;
+  byId('menu').classList.toggle('desert', map.value === 'desert');
+  byId('menu').classList.toggle('checkpoint', map.value === 'checkpoint');
+  byId('briefing').textContent = rogues
+    ? 'Start alone against '+cpuCount+' Rogues. Face a willing survivor and press T to team up. Friendly fire breaks the pact. Unlimited returns until 05:00. Each survivor needs a seat.'
+    : map.value === 'checkpoint'
+    ? 'Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.'
+    : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';
+  for(const id of ['mapKey','tour','plan','connection'])
+    if(byId(id)) byId(id).hidden = map.value !== 'checkpoint';
+  byId('heading').innerHTML = map.value === 'checkpoint' ? 'Blackwood<br>extraction' : 'Desert<br>extraction';
+  byId('destination').textContent = map.value === 'checkpoint' ? '3 at 10:00 · 2 at 07:00' : 'Revealed at 10:00';
+  byId('exitRule').textContent = map.value === 'checkpoint' ? 'Exit confirmed' : 'Extraction opens';
+};
+map.onchange=()=>selectMode(false);
+byId('squads').onclick=()=>selectMode(false);
+byId('rogues').onclick=()=>selectMode(true);
+map.onchange();
+byId('start').onclick = () => launch(false);
+byId('walk')?.addEventListener('click', () => launch(true));
+function launch(walkthrough) {
+  if(walkthrough && !site) return;
+  Gunfire.init(music.unlock());
+  Module.checkpoint = map.value === 'checkpoint';
+  Module.walkthrough = walkthrough;
+  Module.rogues=Module.checkpoint && !walkthrough && rogues;
+  if(Module.rogues) byId('aliveLabel').textContent='Your group alive | Total alive';
+  byId('fpsMeter').hidden=!Module.checkpoint || !showFps?.checked;
+  if(Module.checkpoint && !walkthrough && window.BlackwoodDirector)
+    Module.director = BlackwoodDirector.observe(result => {
+      window.OUTBREAK_DIRECTOR = result;
+      if(result) {
+        combat.update(result.state);
+        Field.report(result);
+        if(!failed) { radio.report(result.state,Module.exitMask); music.update(result); }
+      }
+    },undefined,Module.rogues);
+  if(Module.director) {
+    cueAudio=music.unlock();
+    radio.init(cueAudio);
+  }
+  Module.walksite = walkthrough && Module.checkpoint ? +site.value : 0;
+  Module.predator = ({17:'Screamer', 19:'Brute', 21:'Apex'})[Module.walksite];
+  const preview=Module.predator?.toLowerCase() || (Module.walksite===15?'stalker':null);
+  music.play(Module.director?'gather':preview);
+  Module.previewWalker = [12, 13].includes(Module.walksite);
+  Module.walker = walker?.selectedIndex ?? 0;
+  hint.textContent = 'Loading ' + (map.selectedOptions?.[0].text || 'Blackwood') + '…';
+  byId('menu').hidden = true;
+  byId('game').hidden = false;
+  Module.sensitivity = +byId('sense').value;
+  Module.highResolution = byId('high').checked;
+  window.addEventListener('error', e => fail(e.error || e.message));
+  window.addEventListener('unhandledrejection', e => fail(e.reason));
+  const script = document.createElement('script');
+  script.src = 'game.js';
+  script.onerror = () => fail('Could not load the game. Reload to retry.');
+  document.body.appendChild(script);
+};
+</script>
+</html>

@@ -1,0 +1,10 @@
+# Template only. Import manually after distribution review.
+# The private Desert process has no public HTTP or WebSocket endpoint.
+services:
+  - type: web
+    name: outbreak-player
+    runtime: docker
+    autoDeployTrigger: 'off'
+    dockerfilePath: ./deploy/client/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz

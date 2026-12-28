@@ -1,0 +1,25 @@
+name: Outbreak checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'notes/**', '**/*.md']
+  pull_request:
+    paths-ignore: ['docs/**', 'notes/**', '**/*.md']
+permissions:
+  contents: read
+jobs:
+  gameplay:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tests/solo/check.sh
+  containers:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [client, server]
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./deploy/check-images.sh "${{ matrix.target }}"

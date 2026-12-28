@@ -5,7 +5,7 @@ import re
 import shutil
 import tempfile
 
-from site_files import response_prefix, site_routes
+from .site_files import response_prefix, site_routes
 
 
 def player_page(html):
@@ -13,7 +13,7 @@ def player_page(html):
     page, count = re.subn(start + '.*?' + end, '', html, flags=re.S)
     if not count or start in page or end in page or count != html.count(start):
         raise ValueError('Invalid local menu regions')
-    return page
+    return re.sub(r'^#menu\.desert:before\{[^}]*\}\n', '', page, flags=re.M)
 
 
 def export_site(bundle, output):

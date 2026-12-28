@@ -79,11 +79,11 @@ The recordings in `radio/` were synthesized offline using Kokoro v1.0 with a ble
 
 **Settings → Gunfire volume** controls gunshots and grenade sounds independently of music. Your shots play in the center. Nearby CPU shots pan with your facing direction and fade with distance, reaching silence at 120 map units. The browser remembers both volume settings.
 
-[Listen to the 79-second sampler](score/Blackwood-preview.mp3) or open **Settings → Preview soundtrack** and choose any of the eleven tracks. The menu theme begins on your first click or key press. Set **Music volume** to zero for silence. The browser saves that setting separately from Predator encounter sounds.
+[Listen to the 79-second sampler](../../apps/player/score/Blackwood-preview.mp3) or open **Settings → Preview soundtrack** and choose any of the eleven tracks. The menu theme begins on your first click or key press. Set **Music volume** to zero for silence. The browser saves that setting separately from Predator encounter sounds.
 
 The score follows your survivor in Blackwood Solo. Nearby active Walkers bring in a heartbeat. Six or more within 46 units trigger the horde rhythm. A Predator within 55 units takes priority, with a brief silence before the Apex. The extraction area has its own theme. Elimination plays a final heartbeat once, while successful extraction fades the score out.
 
-The tracks are original stereo recordings synthesized from the arrangements in [render.cjs](score/render.cjs). The launcher serves the included Ogg files directly. Regeneration is optional and uses Node and FFmpeg with libvorbis via `node web/solo/score/render.cjs`.
+The tracks are original stereo recordings synthesized from the arrangements in [render.cjs](../../apps/player/score/render.cjs). The launcher serves the included Ogg files directly. Regeneration is optional and uses Node and FFmpeg with libvorbis via `node tests/solo/score/render.cjs`.
 
 ## Optional tasks during Make the Run
 
@@ -276,7 +276,7 @@ Select a **Walkthrough start** and choose **Walk through the map without CPUs**.
 
 Stay within four units of the center. The visual markings are guides. At B the painted landing circle is wider than the extraction area.
 
-The launcher runs [checkpoint.py](checkpoint.py) during the local build. It produces the native map, materials, anchor definitions, terrain overview and a connected waypoint graph. The browser uses reverse edges to compute routes to each target. CPUs share a route to the selected extraction zone once revealed. Desert keeps its original waypoints. The blueprint is an illustration and does not drive gameplay.
+The launcher runs [checkpoint.py](../../tools/content/checkpoint.py) during the local build. It produces the native map, materials, anchor definitions, terrain overview and a connected waypoint graph. The browser uses reverse edges to compute routes to each target. CPUs share a route to the selected extraction zone once revealed. Desert keeps its original waypoints. The blueprint is an illustration and does not drive gameplay.
 
 This local build runs mode 22 with an embedded server in the tab. CPUs can get stuck and their aim is approximate. Gunfire and music play through Web Audio. Other standard engine effects remain disabled. The new Predator previews have their own optional warning sounds. Each tab runs an independent match. The existing Blackwood multiplayer prototype remains separate. Keep the generated bundle local under the original asset terms.
 
@@ -290,7 +290,7 @@ Select **Blackwood**. Under **Walkthrough start**, scroll to **Character preview
 
 In either single-character view, press **[** or **]** to cycle backward or forward through the six Walkers. Switching during pursuit preserves the current position and movement.
 
-The launcher builds a 192-frame MD3 for each Walker from the [Farmhand rig](farmhand.py), the [original skin](farmhand.png) and [five additional skins](walkers/). They share the idle, shamble, pivot, three pursuit speeds, swipe and collapse animations. Clothing and proportions vary. Movement speed, perception and collision dimensions are the same. The moving Walker checks world collision and can use waypoints to detour around cover. In regular matches a kill immediately stops attacks and leaves the falling body visible for four seconds. Walkers occupy no roster slots. These previews have no attacks, damage or blocking of player movement.
+The launcher builds a 192-frame MD3 for each Walker from the [Farmhand rig](../../tools/content/farmhand.py), the [original skin](../../assets/zombies/farmhand.png) and [five additional skins](../../assets/zombies/). They share the idle, shamble, pivot, three pursuit speeds, swipe and collapse animations. Clothing and proportions vary. Movement speed, perception and collision dimensions are the same. The moving Walker checks world collision and can use waypoints to detour around cover. In regular matches a kill immediately stops attacks and leaves the falling body visible for four seconds. Walkers occupy no roster slots. These previews have no attacks, damage or blocking of player movement.
 
 ## Try the Stalker
 
@@ -325,9 +325,9 @@ Start a normal **Blackwood** solo round with `./play-browser.sh`. In the browser
 Run the generated scenarios from the repository root with Node.js. No package installation is needed.
 
 ```sh
-node web/solo/horde-scenarios.cjs
-node web/solo/director-scenarios.cjs
-node web/solo/director-scenarios.cjs --json > /tmp/blackwood-director.json
+node tests/solo/horde-scenarios.cjs
+node tests/solo/director-scenarios.cjs
+node tests/solo/director-scenarios.cjs --json > /tmp/blackwood-director.json
 ```
 
 The JSON includes the generated snapshots, simulated population and placement checks, and every proposed command. The simulator supplies regional occupants separately from idle Walkers available to move. Each spawn site represents a distinct prevalidated slot. These generated cases run independently of live matches.

@@ -37,7 +37,7 @@ def build(tmp):
             line = source.count('\n',0,a)+1
             chunks.append(f'#line {line} "{file}"\n'+source[a:b])
         (tmp/(name+'.inc')).write_text('\n'.join(chunks)+'\n')
-    layout = runpy.run_path(str(repo/'web/solo/checkpoint.py'))['layout']()
+    layout = runpy.run_path(str(repo/'tools/content/checkpoint.py'))['layout']()
     (tmp/'checkpoint_layout.h').write_text(layout)
     emit('vec','geom.h',('struct vec\n','static inline bool htcmp'))
     emit('ids','entity.h',('enum                            // static entity types','extern short entwraparound'),

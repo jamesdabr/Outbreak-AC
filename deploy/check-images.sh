@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# No registry push, host networking, published ports or cloud deployment.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+target=${1:?specify client or server}
+case "$target" in client|server) ;; *) exit 2 ;; esac
+image="outbreak-$target:check"
+docker build --platform linux/amd64 --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" \
+    -f "deploy/$target/Dockerfile" -t "$image" .
+id=$(docker run -d --network none -e PORT=17945 "$image")
+cleanup() {
+    docker logs "$id"
+    docker rm -f "$id" >/dev/null
+}
+trap cleanup EXIT
+for i in {1..30}; do
+    if [[ $target == client ]]; then
+        if docker exec "$id" wget -qO- http://127.0.0.1:17945/healthz | grep -qx ok; then break; fi
+    else
+        if docker logs "$id" 2>&1 | grep -q 'read 1 map rotation entries'; then break; fi
+    fi
+    sleep 1
+done
+docker exec "$id" sh -ec 'test "$(id -u)" = 10001 && ! command -v g++'
+if [[ $target == client ]]; then
+    docker exec "$id" sh -ec '
+        cd /srv
+        base=http://127.0.0.1:17945
+        test "$(wget -qO- "$base/healthz")" = ok
+        wget -S -O /dev/null "$base/game.wasm" 2>&1 | grep -i "content-type: application/wasm"
+        test -s game.data && test -s notices/enet.txt
+        ! grep -E "id=\"(online|walk|map)\"|lobby.js" index.html
+        for file in lobby.js checkpoint.svg desert.jpg game.cpp .git/config; do
+            test ! -e "$file"
+        done'
+else
+    output=$(docker logs "$id" 2>&1)
+    grep -q 'LAN-only' <<<"$output"
+    grep -q 'added 1 servermaps' <<<"$output"
+    grep -q 'read 1 map rotation entries' <<<"$output"
+    docker exec "$id" sh -ec '
+        test -w logs && test -w config && test -w demo
+        test ! -e source && test ! -e packages/models
+        grep -qi "0100007F:74A7" /proc/net/udp'
+fi
+docker stop -t 12 "$id" >/dev/null
+test "$(docker inspect -f '{{.State.ExitCode}}' "$id")" = 0

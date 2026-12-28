@@ -1,0 +1,12 @@
+{
+  "walkers": [
+    {"id": "farmhand", "label": "Farmhand", "scale": [1, 1, 1], "uv": "farmhand"},
+    {"id": "nurse", "label": "Nurse", "scale": [0.89, 0.94, 0.90], "uv": "civic"},
+    {"id": "mechanic", "label": "Mechanic", "scale": [1.15, 0.99, 1.14], "uv": "industrial"},
+    {"id": "civilian", "label": "Civilian", "scale": [0.96, 0.97, 0.97], "uv": "civic"},
+    {"id": "soldier", "label": "Soldier", "scale": [1.08, 1.02, 1.10], "uv": "industrial"},
+    {"id": "railway", "label": "Railway worker", "scale": [1.04, 1, 1.06], "uv": "industrial"}
+  ],
+  "predators": ["stalker", "screamer", "brute", "apex"],
+  "crawlerSkin": "farmhand"
+}

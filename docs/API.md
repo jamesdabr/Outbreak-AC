@@ -1,10 +1,10 @@
 # Local launcher HTTP API
 
-[serve.py](../web/solo/serve.py) listens on the printed loopback URL, normally `http://127.0.0.1:54614`. Use the exact host and port. The [static export](WORKFLOWS.md) has no lobby endpoint.
+[serve.py](../tools/local/serve.py) listens on the printed loopback URL, normally `http://127.0.0.1:54614`. Use the exact host and port. The [static export](WORKFLOWS.md) has no lobby endpoint.
 
 ## GET resources
 
-`GET /` returns the menu HTML. [site_files.py](../web/solo/site_files.py) lists the exact paths for scripts, maps, audio and the compiled game. For example, `GET /game.wasm` returns binary WebAssembly with type `application/wasm`. The launcher adds `/lobby.js`. There is no account login. Unknown paths, query strings appended to listed paths and mismatched Host headers return 404.
+`GET /` returns the menu HTML. [site_files.py](../web/solo/site_files.py) lists the exact paths for scripts, maps, audio and the compiled game. For example, `GET /game.wasm` returns binary WebAssembly with type `application/wasm`. The launcher adds Desert, the walkthrough diagram and `/lobby.js`. There is no account login. Unknown paths, query strings appended to listed paths and mismatched Host headers return 404.
 
 ## POST /lobby
 
@@ -44,6 +44,6 @@ Use the actual identifiers in the next request body.
 {"action":"poll","code":"ROOM_CODE","token":"MEMBER_TOKEN"}
 ```
 
-The [client](../web/solo/lobby.js) schedules another poll after one second. Membership expires after 15 seconds without refresh. The response lists display names in join order. `host` refers to the caller, `cpus` counts vacant slots and `countdown` is null or whole seconds rounded up. `practice` allows a lone public member to leave for CPU play after 30 seconds. See [capacity differences](player-menu-and-online.md).
+The [client](../tools/local/lobby.js) schedules another poll after one second. Membership expires after 15 seconds without refresh. The response lists display names in join order. `host` refers to the caller, `cpus` counts vacant slots and `countdown` is null or whole seconds rounded up. `practice` allows a lone public member to leave for CPU play after 30 seconds. See [roster rules](player-menu-and-online.md).
 
 Invalid JSON or lobby validation errors return 400, for example `{"error":"Session expired. Rejoin the lobby."}`. The HTTP handler sends HTML errors for rejected path, Host, Origin or media type (403) and missing, zero or oversized numeric content length (413). Check status before decoding.

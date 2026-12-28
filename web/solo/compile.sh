@@ -14,7 +14,7 @@ if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
     echo "Use Python 3.10 or newer. On macOS with Homebrew, run brew install python." >&2
     exit 1
 fi
-if ! python3 -B web/solo/build.py "$build" --current; then
+if ! python3 -B -m web.solo.build "$build" --profile "${2:-local}" --current; then
     if ! command -v em++ >/dev/null || ! em++ --version | grep -q ' 7\.0\.0 '; then
         echo "Preparing Emscripten 7.0.0 in $sdk for the local browser build."
         revision=99c1928d46a29232be300eb18ebe8b3a8069b414
@@ -31,5 +31,5 @@ if ! python3 -B web/solo/build.py "$build" --current; then
         source "$sdk/emsdk_env.sh" >/dev/null
         set -u
     fi
-    python3 -B web/solo/build.py "$build"
+    python3 -B -m web.solo.build "$build" --profile "${2:-local}"
 fi

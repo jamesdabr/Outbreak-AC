@@ -9,5 +9,5 @@ if [[ $# -gt 1 || -e "$output" || -L "$output" ]]; then
 fi
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/outbreak-client.XXXXXXXX")"
 trap 'rm -rf -- "$scratch"' EXIT
-bash web/solo/compile.sh "$scratch"
-python3 -B web/solo/export_site.py "$scratch" "$output"
+bash web/solo/compile.sh "$scratch" player
+python3 -B -m web.solo.export_site "$scratch" "$output"

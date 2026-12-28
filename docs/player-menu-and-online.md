@@ -8,7 +8,7 @@ Choose **Online → Create private room** and open the invite in a second tab on
 
 For **Quick Play**, open two tabs on the same launcher URL, select the same mode and join the queue in both. The local server puts players into the oldest open public room for their mode. The second arrival starts a 30-second countdown. More players can join during it. Losing the second player cancels it. A lone player who has waited 30 seconds can explicitly leave and start a CPU game.
 
-These are prototype settings. The [lobby](../web/solo/lobby.py) calculates vacant seats from 16 in Squads and 33 in Rogues. [Solo](../source/src/solopacts.h) now caps Rogues at 32 including the player. With two human members the Rogues lobby therefore shows 31 CPU seats, one more than would fit in Solo. A locked room stops accepting players. No bots spawn or game starts there. Membership expires after 15 seconds without a poll. Rooms are in memory and disappear on restart. The launcher binds to loopback, so invites work only on the same machine.
+The [roster manifest](../assets/manifests/rosters.json) sets 16 seats in Squads and 32 in Rogues, including the player. Two humans leave 30 CPU seats in Rogues. A locked room stops accepting players. No bots spawn or game starts there. Membership expires after 15 seconds without a poll. Rooms are in memory and disappear on restart. The launcher binds to loopback, so invites work only on the same machine.
 
 ## Player package
 
@@ -16,12 +16,12 @@ Run `./deploy/build-client.sh` with a fresh output directory, then preview with 
 
 The exporter removes local HTML regions and omits the lobby client. Both builds use the same engine and gameplay scripts. Only Blackwood Squads and Rogues against CPUs appear in the player menu. Verify both launch and settings work. Before public distribution, confirm asset permissions and review the bundled data separately from the visible menu.
 
-Run `python3 -B web/solo/site_files_test.py` and `python3 -B web/solo/lobby_test.py` for packaging and matchmaking checks.
+Run `python3 -B -m unittest tests/solo/site_files_test.py` and `python3 -B -m unittest tests/solo/lobby_test.py` for packaging and matchmaking checks.
 
 With Playwright and Chromium available, run the two-browser check against both running servers. Substitute the launcher URL printed by the local script if the default port is busy. Set `CHROMIUM_PATH` to use a custom browser executable.
 
 ```sh
-node web/solo/menu-smoke.cjs http://127.0.0.1:54614/ http://127.0.0.1:8080/
+node tests/solo/menu-smoke.cjs http://127.0.0.1:54614/ http://127.0.0.1:8080/
 ```
 
 ## Next milestones

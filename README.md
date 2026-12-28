@@ -24,6 +24,8 @@ In Squads you start with a knife alongside three CPU teammates in a field of 16.
 - [Workflows](docs/WORKFLOWS.md) covers play, local rooms and the static player export.
 - [API](docs/API.md), [storage](docs/DATABASE.md) and [configuration](docs/CONFIGURATION.md) cover the launcher and its dependencies.
 
+For a local static export, the private Linux server image and the Render preparation checklist, see [Packaging Outbreak](deploy/README.md). The Solo launcher does not require Docker.
+
 ## What is AssaultCube?
 
 The following sections describe the upstream game. Its multiplayer features and system requirements differ from the Outbreak browser build.

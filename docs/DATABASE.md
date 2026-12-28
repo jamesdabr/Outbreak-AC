@@ -8,9 +8,9 @@ Keys are scoped to the browser profile and origin, including the port. A fallbac
 
 | Key | Stored value | Writer and reader |
 | --- | --- | --- |
-| `blackwood.director.v1.<start>` | JSON round review keyed by start time in Unix milliseconds | [field.js](../web/solo/field.js) saves the round and loads the log selector. |
-| `blackwood.runSites` | JSON array of up to four integer plans shared by Squads and Rogues | [director.js](../web/solo/director.js) reads the cycle and appends a plan during Make the Run. |
-| `blackwood.music`, `blackwood.radio`, `blackwood.gunfire` | Volume control values as strings | [Menu](../web/solo/index.html) and [gunfire.js](../web/solo/gunfire.js). |
+| `blackwood.director.v1.<start>` | JSON round review keyed by start time in Unix milliseconds | [field.js](../apps/player/field.js) saves the round and loads the log selector. |
+| `blackwood.runSites` | JSON array of up to four integer plans shared by Squads and Rogues | [director.js](../apps/player/director.js) reads the cycle and appends a plan during Make the Run. |
+| `blackwood.music`, `blackwood.radio`, `blackwood.gunfire` | Volume control values as strings | [Menu](../apps/player/index.html) and [gunfire.js](../apps/player/gunfire.js). |
 | `blackwood.showFps` | `1` enabled or `0` disabled | Local menu FPS control. |
 
 Round records include start, mode flag (`rogues`), build, seed, rolls, caps, elapsed time, outcome, log lines, omitted count and a review with telemetry and graphics. Optional opportunities capture mid-round activity. An unfinished round is marked `Interrupted`. A review cannot restore the simulation.
@@ -21,7 +21,7 @@ Each rotation plan encodes the supply district as `plan % 4` and recon district 
 
 ## Launcher memory
 
-[Lobby](../web/solo/lobby.py) serializes requests under a lock. Its two dictionary lookups are the only indexes for membership.
+[Lobby](../tools/local/lobby.py) serializes requests under a lock. Its two dictionary lookups are the only indexes for membership.
 
 - `rooms[code]` holds mode, private flag, ordered members, optional countdown deadline and locked flag.
 - `room.members[token]` holds a display name, join time and last-seen time. Both times and the deadline use the server's monotonic clock. Names need not be unique.
