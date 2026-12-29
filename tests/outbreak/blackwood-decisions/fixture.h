@@ -13,7 +13,7 @@
 using std::min; using std::max; using std::clamp; using std::swap;
 using uchar = unsigned char;
 constexpr float RAD=3.14159265359f/180;
-constexpr int MAXCLIENTS=64, ENT_CAMERA=2, CS_ALIVE=0, ST_EMPTY=0;
+constexpr int MAXCLIENTS=64, ENT_PLAYER=0, ENT_CAMERA=2, CS_ALIVE=0, ST_EMPTY=0;
 enum {ANIM_CROUCH_WALK, ANIM_RUN, ANIM_JUMP, ANIM_PAIN, ANIM_IDLE};
 constexpr bool m_fourteam=true;
 #define loopi(n) for(int i=0;i<(n);++i)
@@ -49,10 +49,12 @@ static const char* behindpath(const char *s){return s;}
 namespace ob_browser_map { bool checkpoint=true,walkthrough=false,rogues=false; int walksite=0; }
 struct physent {
     vec o,vel;
-    int type=0;
+    int type=ENT_PLAYER,state=CS_ALIVE;
+    bool cancollide=true;
     float radius=1.1f,eyeheight=4.5f,aboveeye=.7f;
 };
 struct playerent:physent {
+    int clientnum=-1;
     struct weapon { int type; void ondeselecting(){} };
     weapon *weaponsel=nullptr,*nextweaponsel=nullptr;
     bool scoping=false;
@@ -98,6 +100,7 @@ struct game {
 } world, *sg=&world;
 client roster[MAXCLIENTS];
 playerent bodies[MAXCLIENTS],*player1=bodies;
+vector<playerent*> players;
 vector<client*> clients;
 vector<entity> ents;
 playerent* getclient(int i){return &bodies[i];}
@@ -146,6 +149,7 @@ namespace sololoot {
     void clipShot(const vec& from,vec& end){intersectgeometry(from,end);}
 
 }
+#include "contacts.inc"
 namespace solo_run {
     #include "missions.inc"
 }

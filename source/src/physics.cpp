@@ -13,6 +13,16 @@ static int controlledSurvivor(physent *mover)
     if(humanPlayers>1 && mover->type==ENT_PLAYER && mover==getclient(1)) return 1;
     return -1;
 }
+
+// Infected, map probes and survivors can all have type ENT_PLAYER. Only
+// registered survivor bodies get the Blackwood movement exceptions.
+static int survivorSlot(physent *body)
+{
+    if(body->type != ENT_PLAYER || !m_fourteam || !sololoot::enabled()) return -1;
+    if(body == player1) return 0;
+    loopv(players) if(players[i] == body) return players[i]->clientnum;
+    return -1;
+}
 #endif
 
 float raycube(const vec &o, const vec &ray, vec &surface)
@@ -83,7 +93,7 @@ bool raycubelos(const vec &from, const vec &to, float margin)
 
 physent *hitplayer = NULL;
 
-bool plcollide(physent *d, physent *o, float &headspace, float &hi, float &lo)          // collide with physent
+bool plcollide(physent *d, playerent *o, float &headspace, float &hi, float &lo)          // collide with physent
 {
     if(o->state!=CS_ALIVE || !o->cancollide) return false;
     const float r = o->radius+d->radius;
@@ -91,6 +101,11 @@ bool plcollide(physent *d, physent *o, float &headspace, float &hi, float &lo)  
     const float deyeheight = d->eyeheight, oeyeheight = o->eyeheight;
     if((d->type==ENT_PLAYER && o->type==ENT_PLAYER ? dr.sqrxy() < r*r : fabs(dr.x)<r && fabs(dr.y)<r) && dr.dotxy(d->vel) >= 0.0f)
     {
+#ifdef OUTBREAK_BROWSER_SOLO
+        // Resolve identity only on contact, never for every distant pair.
+        int mover = survivorSlot(d);
+        if(mover >= 0 && sololoot::passThrough(mover, o==player1 ? 0 : o->clientnum)) return false;
+#endif
         if(d->o.z-deyeheight<o->o.z-oeyeheight) { if(o->o.z-oeyeheight<hi) hi = o->o.z-oeyeheight-1; }
         else if(o->o.z+o->aboveeye>lo) lo = o->o.z+o->aboveeye;
 
@@ -316,18 +331,9 @@ bool collide(physent *d, bool spawn, float drop, float rise)
         {
             playerent *o = players[i];
             if(!o || o==d) continue;
-#ifdef OUTBREAK_BROWSER_SOLO
-            // A friendly CPU cannot pin the local survivor in a doorway.
-            // Keep the body solid for opponents, grenades and other CPUs.
-            if(sololoot::teammate(o->clientnum,controlledSurvivor(d))) continue;
-#endif
             if(plcollide(d, o, headspace, hi, lo)) return true;
         }
-        if(d!=player1
-#ifdef OUTBREAK_BROWSER_SOLO
-           && !sololoot::teammate(0,controlledSurvivor(d))
-#endif
-           && plcollide(d,player1,headspace,hi,lo)) return true;
+        if(d!=player1 && plcollide(d,player1,headspace,hi,lo)) return true;
     }
 
     headspace -= 0.01f;
@@ -617,6 +623,27 @@ void moveplayer(physent *pl, int moveres, bool local, int curtime)
         hitplayer = NULL;
         bool spect3rd = player1->spectatemode > SM_FOLLOW1ST && player1->spectatemode <= SM_FOLLOW3RD_TRANSPARENT;
         if((pl->type == ENT_CAMERA && pl == camera1 && spect3rd) || !collide(pl, false, drop, rise)) continue;
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(hitplayer && survivorSlot(pl) >= 0)
+        {
+            // Remove only the inward component against an opponent. Keeping
+            // tangential velocity lets either side strafe or back out without
+            // fighting accumulated forward velocity. Check the new step
+            // against the entire world, including any second opponent.
+            vec normal = vec(o_null).sub(hitplayer->o);
+            normal.z = 0;
+            if(normal.sqrxy() > .000001f && normal.dot(d) < 0)
+            {
+                collided = true;
+                normal.normalize();
+                d.sub(vec(normal).mul(normal.dot(d)));
+                pl->vel.sub(vec(normal).mul(min(0.f,normal.dot(pl->vel))));
+                pl->o = vec(o_null).add(vec(d).mul(f));
+                hitplayer = NULL;
+                if(!collide(pl, false, drop, rise)) continue;
+            }
+        }
+#endif
         int cornersurface1 = cornersurface;
         vec o_trying = pl->o;  // o_trying = o_null + f * d  (= one microstep in desired direction)
         if(!cornersurface1)

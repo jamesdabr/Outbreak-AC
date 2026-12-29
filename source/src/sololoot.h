@@ -80,6 +80,7 @@ namespace sololoot
     extern kit kits[MAXCLIENTS];
     float aimRadius();
     bool teammate(int cn, int mover=0);
+    bool passThrough(int mover, int other);
     int now();
     void grenadeinput(bool held);
     void blast(const vec &origin);

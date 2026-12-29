@@ -52,6 +52,22 @@ static playerent *retreatSupport(const client &c, const pressure &p, int now)
     return best;
 }
 
+// Check terrain and props for the next three units without treating a
+// passing survivor as a permanent obstacle.
+static bool walkableStep(const playerent &d, const vec &step, physent &probe)
+{
+    probe.type = ENT_CAMERA;
+    probe.radius = d.radius;
+    probe.eyeheight = d.eyeheight;
+    probe.aboveeye = d.aboveeye;
+    for(int j = 1; j <= 3; ++j)
+    {
+        probe.o = vec(d.o).add(vec(step).mul(j));
+        if(collide(&probe,true) || fabsf(probe.o.z-d.o.z) > 1.25f) return false;
+    }
+    return true;
+}
+
 static void evade(playerent &d, brain &b, const pressure &p, const vec &route, bool retreat, int now,
                   const playerent *shooter = NULL, maneuver mode = FREE_MOVE, const playerent *support = NULL)
 {
@@ -126,17 +142,7 @@ static void evade(playerent &d, brain &b, const pressure &p, const vec &route, b
         if(shooter) score += .8f*fabsf(step.dot(left));
         if(score + (shooter ? 2.f : 0.f) <= best) continue;
         physent probe;
-        probe.type = ENT_CAMERA; // skip player collisions, still check props and terrain
-        probe.radius = d.radius;
-        probe.eyeheight = d.eyeheight;
-        probe.aboveeye = d.aboveeye;
-        bool blocked = false;
-        for(int j = 1; j <= 3; ++j)
-        {
-            probe.o = vec(d.o).add(vec(step).mul(j));
-            if(collide(&probe,true) || fabsf(probe.o.z-d.o.z) > 1.25f) { blocked = true; break; }
-        }
-        if(blocked) continue;
+        if(!walkableStep(d,step,probe)) continue;
         if(shooter && !visible(shooter->o,probe.o)) score += 2.f;
         if(score <= best) continue;
         best = score;
@@ -151,10 +157,13 @@ static void evade(playerent &d, brain &b, const pressure &p, const vec &route, b
 // facing the route, but take a walkable step aside when the player closes.
 static bool giveRoom(client &c, playerent &d, brain &b, const pressure &p, int now)
 {
-    if(b.following != 0 || !available(clients[0]) || !rescueteam(c,*clients[0])) return false;
-    vec away = vec(d.o).sub(player1->o);
+    if(b.following < 0 || b.following >= humanPlayers || !available(clients[b.following]) ||
+       !rescueteam(c,*clients[b.following])) return false;
+    playerent *leader = getclient(b.following);
+    if(!leader) return false;
+    vec away = vec(d.o).sub(leader->o);
     away.z = 0;
-    if(away.sqrxy() >= 7*7 || !visible(d.o,player1->o)) return false;
+    if(away.sqrxy() >= 7*7 || !visible(d.o,leader->o)) return false;
     if(away.sqrxy() < .01f) away = vec(0,c.clientnum%2 ? 1 : -1,0);
     if(away.sqrxy() >= 5*5)
     {
@@ -168,6 +177,34 @@ static bool giveRoom(client &c, playerent &d, brain &b, const pressure &p, int n
     }
     evade(d,b,p,away,false,now);
     return true;
+}
+
+// A teammate crossing a CPU's path should not have to move out of its way.
+// Keep the current aim and forward progress, even on the final approach.
+// In a narrow doorway, pass through rather than turn back or wait.
+static void passAlly(client &c, playerent &d, const brain &b)
+{
+    if(!d.move || d.strafe || c.life.intent >= 0 || b.patient >= 0 || control[c.clientnum].slot >= 0) return;
+    const float angle = (d.yaw-90)*RAD;
+    const vec forward(cosf(angle),sinf(angle),0), lateral(forward.y,-forward.x,0);
+    int side = 0;
+    float nearest = 5*5;
+    loopv(clients)
+    {
+        if(i == c.clientnum || !available(clients[i]) || !rescueteam(c,*clients[i])) continue;
+        const playerent *mate = getclient(i);
+        if(!mate) continue;
+        vec gap = vec(mate->o).sub(d.o);
+        float offset = gap.dot(lateral);
+        if(gap.squaredlen() >= nearest || gap.dot(forward)*d.move < 0 ||
+           fabsf(offset) >= d.radius+mate->radius || !visible(d.o,mate->o)) continue;
+        nearest = gap.squaredlen();
+        side = offset > 0 ? -1 : 1;
+    }
+    if(!side) return;
+    physent probe;
+    vec step = vec(forward).mul(d.move).add(vec(lateral).mul(side)).mul(.707107f);
+    if(walkableStep(d,step,probe)) d.strafe = side;
 }
 
 // When boarding opens, don't double back straight through a pursuing pack.

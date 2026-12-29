@@ -52,6 +52,8 @@ def build(tmp):
          ('static bool canassist(','\n\n'),
          ('static void stopassisting(client &h)\n{','\n\n'))
     emit('weapons','weapon.cpp',('static inline bool intersectcylinder(', '#ifdef OUTBREAK_BROWSER_SOLO'), ('bool infectedintersection(', 'void predator_actor::shot('))
+    emit('contacts','physics.cpp',('static int survivorSlot(physent *body)', '#endif'),
+         ('physent *hitplayer = NULL;', 'int cornertest('))
     emit('handling','solohandling.h',('kit kits[MAXCLIENTS];','// Handle both button edges'),
          ('void choose(int slot)', 'static void leave('),
          ('static bool reachable(', 'static void scavenge('), ('static void acquire(', 'void take(bool held)'),

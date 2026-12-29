@@ -16,7 +16,7 @@ Both bots had to stay up and clear the Walkers. The final column isolates surviv
 | P2 · Two Walkers in the original wounded teammate setup | 99.0% | 99.0% | 99.0% | 99.2% | 99.2% | 100.0% |
 | P3 · Same pair approaching from the west | 99.0% | 99.0% | 98.8% | 98.5% | 98.5% | 100.0% |
 | P4 · Two Walkers approaching from opposite sides | 96.5% | 96.5% | 96.5% | 97.0% | 96.5% | 100.0% |
-| P5 · Two fast Walkers chasing a wounded bot | 98.8% | 98.8% | 97.8% | 98.8% | 98.8% | 100.0% |
+| P5 · Two fast Walkers chasing a wounded bot | 98.8% | 98.5% | 97.8% | 98.8% | 98.8% | 100.0% |
 | P6 · A wounded bot with a Walker already close | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
 | P7 · One pursuer per healthy bot | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
 | P8 · Two Walkers chasing a healthy bot | 90.2% | 90.2% | 90.2% | 90.2% | 90.2% | 100.0% |
@@ -32,12 +32,12 @@ Both bots and the patient had to be standing at the end. Deadline changes only t
 | R1 · Quiet rescue with two eligible helpers | 100.0% | 100.0% | 100.0% | — | — | — |
 | R2 · Wounded helper already reviving under pursuit | 96.0% | 100.0% | 100.0% | 100.0% | 100.0% | 96.0% |
 | R3 · 4.2 s to bleed-out and a blocked firing lane | 99.0% | 99.0% | 99.0% | 99.0% | 99.0% | 99.0% |
-| R4 · Two pursuers interrupt an accepted revive | 20.5% | 23.5% | 23.5% | 23.5% | 23.5% | 20.5% |
+| R4 · Two pursuers interrupt an accepted revive | 21.0% | 24.0% | 24.0% | 24.0% | 24.0% | 21.0% |
 | R5 · Same deadline as R3 with the guard off-axis | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
 | R6 · Same deadline and lane as R3 with a 42 HP helper | 49.0% | 49.0% | 49.0% | 49.0% | 49.0% | 49.0% |
-| R7 · Same as R3 with 9 s to bleed-out | 97.0% | 97.0% | 97.0% | 97.0% | 97.0% | 97.0% |
+| R7 · Same as R3 with 9 s to bleed-out | 98.0% | 98.0% | 98.0% | 98.0% | 98.0% | 98.0% |
 | R8 · Same as R3 with a 14 HP helper | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
-| R9 · Varied health, deadline and attacker positions | 37.0% | 36.8% | 36.5% | 36.5% | 42.2% | 42.8% |
+| R9 · Varied health, deadline and attacker positions | 36.8% | 36.5% | 36.5% | 36.5% | 42.2% | 42.5% |
 
 ## Rescue decisions under changing conditions
 
@@ -45,11 +45,11 @@ R9 starts with a revive in progress. An interrupted rescue can still succeed if 
 
 | Rule | Interrupted | Guard fired during aid | Everyone standing | HP lost |
 | --- | ---: | ---: | ---: | ---: |
-| current | 282 | 197 | 148 | 3.9 |
-| cover | 283 | 197 | 147 | 3.8 |
-| finish | 275 | 205 | 146 | 4.4 |
-| deadline | 266 | 211 | 171 | 4.5 |
-| risk | 259 | 219 | 169 | 5.1 |
+| current | 282 | 197 | 147 | 4.0 |
+| cover | 283 | 197 | 146 | 4.0 |
+| finish | 275 | 205 | 146 | 4.5 |
+| deadline | 266 | 211 | 170 | 4.7 |
+| risk | 259 | 219 | 169 | 5.2 |
 
 ## Costs and tradeoffs
 
@@ -57,14 +57,14 @@ Gains and losses count matched outcomes that flipped. HP lost and shots are aver
 
 | Comparison | Pairs | Gains | Losses | HP lost | Shots | Same target |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| P1–P10 · current → retreat | 4000 | 25 | 155 | 3.2 → 3.7 | 8.0 → 7.9 | 288 → 262 |
-| P1–P10 · current → cover | 4000 | 18 | 39 | 3.2 → 3.3 | 8.0 → 8.1 | 288 → 1760 |
-| P1–P10 · current → both | 4000 | 35 | 176 | 3.2 → 3.8 | 8.0 → 8.0 | 288 → 1706 |
+| P1–P10 · current → retreat | 4000 | 25 | 156 | 3.2 → 3.7 | 8.0 → 7.9 | 294 → 262 |
+| P1–P10 · current → cover | 4000 | 18 | 39 | 3.2 → 3.3 | 8.0 → 8.1 | 294 → 1760 |
+| P1–P10 · current → both | 4000 | 35 | 176 | 3.2 → 3.8 | 8.0 → 8.0 | 294 → 1706 |
 | P1–P10 · both → split | 4000 | 30 | 36 | 3.8 → 3.8 | 8.0 → 8.0 | 1706 → 1250 |
-| R2–R8 · current → deadline | 2800 | 0 | 0 | 2.8 → 2.8 | 5.3 → 5.3 | 93 → 93 |
-| R2–R8 · split → finish | 2800 | 0 | 0 | 2.8 → 2.8 | 5.4 → 5.4 | 383 → 231 |
-| R2–R8 · finish → risk | 2800 | 0 | 0 | 2.8 → 2.8 | 5.4 → 5.4 | 231 → 231 |
-| R9 · current → deadline | 400 | 23 | 0 | 3.9 → 4.5 | 6.9 → 6.9 | 21 → 25 |
+| R2–R8 · current → deadline | 2800 | 0 | 0 | 2.8 → 2.8 | 5.3 → 5.3 | 88 → 88 |
+| R2–R8 · split → finish | 2800 | 0 | 0 | 2.8 → 2.8 | 5.4 → 5.4 | 384 → 232 |
+| R2–R8 · finish → risk | 2800 | 0 | 0 | 2.8 → 2.8 | 5.4 → 5.4 | 232 → 232 |
+| R9 · current → deadline | 400 | 23 | 0 | 4.0 → 4.7 | 6.9 → 6.9 | 21 → 25 |
 
 ## Personality and slot checks
 

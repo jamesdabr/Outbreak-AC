@@ -1058,7 +1058,11 @@ namespace solo
                 d.move = d.strafe = 0;
                 d.jumpnext = false;
             }
-            else if(decision) think(c, d, b, now);
+            else if(decision)
+            {
+                think(c, d, b, now);
+                if(solo_director::enabled()) passAlly(c,d,b);
+            }
             if(decision && solo_run::active(now) && solo_director::enabled())
                 solo_run::operate(c,d.combat.downed || b.objective == solo_run::CACHE ? solo_run::NONE : b.objective,now);
             moveplayer(&d, 4, true);

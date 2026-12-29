@@ -129,6 +129,7 @@ void thinkNow(int id=subject){
     assert(solo_director::enabled() && available(&roster[id]));
     if(ob_browser_map::rogues)updatePacts(clockMs);
     think(roster[id],bodies[id],minds[id],clockMs);
+    passAlly(roster[id],bodies[id],minds[id]);
     assert(minds[id].action);
 }
 void reset(int n,int style,int seed){
@@ -425,6 +426,66 @@ void checkHandling(){
     }
 }
 
+void checkContacts(){
+    reset(T01,OBJECTIVE,0);
+    add(0,1,0);
+    add(2,1,1);
+    auto& enemy=add(3,1,-1,TEAM_GREEN);
+    for(int i=1;i<=3;i++) players.add(&bodies[i]);
+    auto contact=[](physent& mover,playerent& other){
+        float headspace=10,hi=100,lo=0;
+        hitplayer=nullptr;
+        bool blocked=plcollide(&mover,&other,headspace,hi,lo);
+        assert(hitplayer==(blocked ? &other : nullptr));
+        return blocked;
+    };
+    auto pair=[&](int a,int b,bool pass){
+        for(int i:{a,b}){
+            bodies[i].clientnum=i;
+            bodies[i].vel=vec(0,0,0);
+        }
+        assert(contact(bodies[a],bodies[b])==!pass);
+        assert(contact(bodies[b],bodies[a])==!pass);
+    };
+    pair(0,subject,true);
+    pair(subject,2,true);
+    pair(subject,3,false);
+    // An unregistered body with the same type and slot must remain solid.
+    playerent infected=body;
+    assert(contact(infected,bodies[0]));
+    assert(!sololoot::passThrough(-1,subject));
+    enemy.life.bleedend=clockMs+1000;pair(subject,3,true);
+    enemy.life.bleedend=0;pair(subject,3,false);
+    enemy.life.redeployAt=clockMs+1000;pair(subject,3,true);
+    enemy.life.redeployAt=0;pair(subject,3,false);
+    enemy.life.eliminated=true;pair(subject,3,true);
+    enemy.life.eliminated=false;enemy.outbreakextracted=true;pair(subject,3,true);
+    betrayals[subject]=2;pair(0,subject,false);pair(subject,2,false);
+    betrayals[subject]=0;
+
+    reset(I01,OBJECTIVE,0);add(2,1,1);
+    pair(subject,2,false);
+    assert(pacts.join(subject,2,clockMs));
+    pair(subject,2,true);
+    body.move=1;body.yaw=90;
+    setClock(840000);
+    solo_director::defense.openedAt=660000;
+    passAlly(bot,body,mind);
+    assert(body.strafe==1 && body.move==1 && body.yaw==90);
+    // A blocked sidestep leaves the direct route open. Avoid steering
+    // helpers out of a revive or overriding a tactical strafe.
+    corner=true;
+    body.strafe=0;passAlly(bot,body,mind);assert(!body.strafe && body.move);
+    corner=false;
+    bot.life.intent=2;passAlly(bot,body,mind);assert(!body.strafe);
+    bot.life.intent=-1;body.strafe=-1;passAlly(bot,body,mind);assert(body.strafe==-1);
+    assert(pacts.hit(subject,2,clockMs,outbreak_round::DURATION_MS));
+    pair(subject,2,false);
+    body.strafe=0;passAlly(bot,body,mind);assert(!body.strafe);
+    players.clear();
+    hitplayer=nullptr;
+}
+
 void checkMovement(int style){
     for(bool rogue:{false,true}){
         reset(rogue?I01:T01,style,0);
@@ -542,6 +603,7 @@ int main(int argc, char **argv){
         return 0;
     }
     checkHandling();
+    checkContacts();
     for(int style=AGGRESSIVE;style<=OBJECTIVE;style++){
         checkMovement(style);
         checkJudgement(style);

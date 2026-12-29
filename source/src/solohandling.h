@@ -31,6 +31,14 @@ namespace sololoot
         return c.type != ST_EMPTY && c.state.state == CS_ALIVE && !c.life.locked() && !c.outbreakextracted;
     }
 
+    // Movement only. A downed survivor still receives hits and can be revived.
+    // Check both directions, including CPU pairs and current Rogue pacts.
+    bool passThrough(int mover, int other)
+    {
+        if(!enabled() || !m_fourteam || !clients.inrange(mover) || !clients.inrange(other)) return false;
+        return !live(mover) || !live(other) || teammate(other,mover);
+    }
+
     static bool available(int cn)
     {
         return live(cn) && !solorecovery(cn) && clients[cn]->life.intent < 0 && kits[cn].doing != RISE;

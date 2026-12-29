@@ -3579,6 +3579,12 @@ void forcedeath(client *cl)
 {
     sdropflag(cl->clientnum);
     cl->state.state = CS_DEAD;
+#ifdef OUTBREAK_AUTHORITY
+    // The headless room has no SV_FORCEDEATH consumer. Retire its physics
+    // body here as well. sendspawn restores both states on redeployment.
+    if(m_fourteam && sololoot::enabled())
+        if(playerent *d = getclient(cl->clientnum)) d->state = CS_DEAD;
+#endif
     cl->state.lastdeath = sg->gamemillis;
     cl->state.respawn();
     sendf(-1, 1, "rii", SV_FORCEDEATH, cl->clientnum);
