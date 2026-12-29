@@ -1,5 +1,36 @@
 # Outbreak codebase inventory and Docker refactor
 
+## Repository cleanup · 29 December 2026
+
+A checkout of `main` now has **3,540 tracked files**, down from 4,595 at [77e72d9a](https://github.com/jamesdabr/Outbreak-AC/tree/77e72d9a2732163136f6d2108bf6a5aa5d72fec2). Their uncompressed contents fell from 115.67 MiB to 75.59 MiB. This measures the files at the branch tip using `git ls-tree -rl`. Git history still contains the previous files. The browser download size is unchanged by this cleanup.
+
+| Removed from the checkout | Files | What stays available |
+| --- | ---: | --- |
+| Historical project records (`6fd4159a`) | 687 | The [ticket register](../tickets/INDEX.md) and [notes guide](../notes/README.md) link to the archive. We kept open work, decisions, templates and records that tools or tests read. |
+| Upstream desktop distribution (`1c208ce3`) | 105 | The [Linux server](../deploy/server/Dockerfile), shared engine, ENet, required headers, SDL2 framework and referenced third-party notices remain. We retired Windows binaries, installers, desktop projects and the desktop packaging workflow. |
+| Unused content (`3a01cf8f`) | 263 | We removed 135 sound files, 84 map and preview files, 43 waypoint files and one preview MP3. Blackwood, Desert, the Swamp profile inputs, editable Walker art, sprites and generators remain. |
+
+[Ignore rules](../.gitignore) keep local notes, environment files, dependencies, generated previews and test reports out of future commits. Use [the content guide](CONTENT.md) when adding new game art.
+
+### Recover historical files
+
+The archive includes 412 retired handoff files, 70 questions and 205 closed or accepted tickets. To read one ticket or extract all records into a new directory without touching your checkout, run these commands in a clone with the original history.
+
+```sh
+git show 77e72d9a:tickets/T016.md
+archive=$(mktemp -d)
+git archive 77e72d9a -- tickets notes/handoffs notes/questions | tar -xf - -C "$archive"
+printf '%s\n' "$archive"
+```
+
+Use the complete [pre-cleanup tree](https://github.com/jamesdabr/Outbreak-AC/tree/77e72d9a2732163136f6d2108bf6a5aa5d72fec2) for historical stock asset scans or old desktop packaging instructions.
+
+### Verification
+
+Fresh builds of both the local launcher and the player export produced byte-identical `game.data` and `game.wasm` compared with the pre-cleanup builds. Chromium checks covered private rooms, Quick Play, both CPU modes, Desert, the Nurse preview and the Screamer encounter. The Solo suite and native team tests passed. All 900 [reproducibility paths](../web/repro/source-files.txt) still exist and the 249 Swamp inputs match their pinned digest.
+
+The separate [native round test](../source/tests/outbreakround_server.cpp#L41) fails on both revisions. It tries to move the exit on Desert, where [the server fixes its location](../source/src/server.cpp#L981). The cleanup leaves those rules and assertions unchanged.
+
 ## Implemented layout · 28 December 2026
 
 **The player site is 22.2% smaller.** The repository keeps the shared engine, editable art, generators, local previews and tests. Restricting the player build to the files it uses removed 24,039,362 bytes from the uncompressed site. The engine binary is identical to the baseline.
@@ -52,7 +83,7 @@ These short software-renderer samples vary with the scene and host load. They es
 
 ### Retirement and release boundaries
 
-The obsolete Travis job targeted the upstream desktop build and IRC channels. Commit `ba649c3a` removes it and the corresponding packaging cleanup rules. The [manual Linux build](../.github/workflows/build-linux64.yml) and [Outbreak checks](../.github/workflows/outbreak.yml) remain. Revert that isolated commit to restore the Travis integration. The Code::Blocks project files still resolve their source entries. Keep them with Windows and macOS projects, stock content, prototypes and historical manifests until their workflows are explicitly retired. None is required in the final player image.
+[Outbreak checks](../.github/workflows/outbreak.yml) run the Solo suite and both Docker image checks. The upstream Travis job and manual desktop packaging workflow were retired in `ba649c3a` and `1c208ce3`, respectively. The [local launcher](../play-browser.sh) continues to work without Docker.
 
 The [Render example](../deploy/render.example.yaml) describes the player only and passed local validation against the [Render schema](https://render.com/schema/render.yaml.json). No service was created. Review the [distribution notes](../deploy/README.md) before publishing. A locked local room is still a roster. Shared simulation, admission and a WebSocket gateway are [separate work](player-menu-and-online.md).
 
@@ -93,7 +124,7 @@ The browser count breaks down into 140 compiler inputs, 1,562 source files copie
 | [web/transport](../web/transport/), [web/server](../web/server/), [web/visible](../web/visible/), other [web/assets](../web/assets/) and [web/build](../web/build/) profiles | Isolate as networking and prototype work. Retain the gateway, ENet bridge, vendored dependency notices, server recipes, tests and asset provenance. | These support separate network, stock, greybox and Swamp experiments. The [network guide](../web/DEVELOPMENT.md) and [visible profile](../web/visible/README.md) describe their different assumptions. |
 | [source/outbreak](../source/outbreak/), [source/tests](../source/tests/), [tests](../tests/), browser checks, `web/{qa,repro,world}` | Keep as portable components, verification and evidence. Run outside final images. | Numeric, map, protocol, gameplay and reproducibility checks have consumers beyond Solo. The [reviewed source list](../web/repro/source-files.txt) names 900 paths, including 742 outside the two selections. |
 | `MVP/`, `notes/`, `tickets/`, `docs/`, root governance and audits | Keep searchable in Git. Exclude from runtime except required distribution notices. | Project decisions, compatibility history and test provenance would be lost. The first three directories alone contain 1,456 files. |
-| `bin_*`, root desktop launchers and installers, `source/{xcode,vcpp,codeblocks,lib,include,dev_tools,tools,doxygen}`, `mods/`, `demos/`, `screenshots/` | Exclude from both images. Review retirement per platform. Keep the root browser launcher. | Native desktop builds, installers and older manifests can reference these. [Linux CI](../.github/workflows/build-linux64.yml) still builds and installs desktop binaries. Audit that workflow and `.travis.yml` before retiring their inputs. |
+| `bin_*`, root desktop launchers and installers, `source/{xcode,vcpp,codeblocks,lib,include,dev_tools,tools,doxygen}`, `mods/`, `demos/`, `screenshots/` | Exclude from both images. Review retirement per platform. Keep the root browser launcher. | Native desktop builds, installers and older manifests can reference these. [Linux CI](https://github.com/jamesdabr/Outbreak-AC/blob/697fb5fd56008ed919aa6be926526e9cccf6d8c4/.github/workflows/build-linux64.yml) still builds and installs desktop binaries. Audit that workflow and `.travis.yml` before retiring their inputs. |
 
 ### What to remove first
 
