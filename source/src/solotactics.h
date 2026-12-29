@@ -105,6 +105,22 @@ static bool inperimeter(const client &c)
     return vec(c.state.o).sub(sg->outbreakexit).sqrxy() <= radius*radius;
 }
 
+// Use only the announced exit and public defense clock. Allow extra travel
+// time for bends in the route. A late arrival can make a long retreat
+// unaffordable even before the last minute.
+enum exitPace { NO_EXIT, APPROACH, ADVANCE, PRESS, COMMIT, LAST_CALL };
+static exitPace paceFor(const client &c, int now)
+{
+    if(!outbreak_round::exit_open(now)) return NO_EXIT;
+    int left = outbreak_round::DURATION_MS-now;
+    float gap = sqrtf(vec(c.state.o).sub(sg->outbreakexit).sqrxy());
+    int spare = left-solo_director::defense.remaining-int(max(0.f,gap-solo_director::defenseClock::RADIUS)*100);
+    if(left <= 30000 || spare <= 3000) return LAST_CALL;
+    if(left <= 60000 || spare <= 10000) return COMMIT;
+    if(left <= 120000 || spare <= 25000) return PRESS;
+    return left <= 180000 ? ADVANCE : APPROACH;
+}
+
 // Only an independent leader chooses a detour. Followers still provide
 // cover and scavenge on approach. Rescue, retreat and rearming come first.
 static solo_run::task detourFor(client &c, const squadplan &plan, int now, int &loot)
@@ -143,9 +159,9 @@ static solo_run::task detourFor(client &c, const squadplan &plan, int now, int &
     return NONE;
 }
 
-static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &plan, int here, const pressure &local)
+static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &plan, int here, const pressure &local, exitPace pace)
 {
-    const bool exit = outbreak_round::exit_open(now);
+    const bool exit = pace != NO_EXIT;
     const bool board = exit && solo_director::canboard();
     const int candidate = !exit && now >= plan.departure ?
         publicsite(solo_director::knownSites(now,c),plan.rank) : -1;
@@ -172,7 +188,8 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
     // defense only divert to nearby supplies while still outside the zone.
     float radius = solo_supply::radius(unarmed,b.regroup,fleeing,exit,candidate >= 0,cautious);
     vec pickup;
-    if(!board && (!exit || !inperimeter(c)))
+    if(pace >= ADVANCE) radius = min(radius, unarmed ? 15.f : 9.f);
+    if(!board && (!exit || (!inperimeter(c) && pace < COMMIT && (pace < PRESS || unarmed))))
         b.loot = supply(c,gun,now,radius,unarmed,unarmed || exit ? NULL : leader,leash,local,pickup);
     if(b.loot != -1)
     {

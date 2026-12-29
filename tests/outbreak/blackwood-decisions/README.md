@@ -6,13 +6,29 @@ The tests exercise the Blackwood Solo decision tree for Squads and Rogues. The f
 
 ## Changes you can reproduce
 
-- In S08, Aggressive and Objective shoot at two approaching Walkers. Cautious and Opportunistic retreat. Against three close pursuers all four fall back.
+- In S01 and S08, all four healthy rifle users engage two or three approaching Walkers with an armed ally nearby. A dry rifle, a loaded backup and low health are tested separately.
 - In S07, adding a second visible pack across the escape lane changes the destination. The bot still checks the map for a walkable first step.
 - In T04, swapping roster positions no longer switches which casualty gets help. Both arrangements lead to the urgent patient in reach. An accepted revive uses only the remaining channel time.
 - In T06, at 79 HP, three profiles leave the nearby kit for a teammate at 11 HP. Opportunistic pursues it. An unarmed bot can now seek a visible dropped gun before it comes into pickup range.
 - In E09, the bot defends the exit once the pursuers are gone. Previously, a retreat could outlast the match.
 
-All four styles agreed on a full tactical decision in 20 of the 40 original cases, down from 26. This measure includes timers. Looking only at the action name, agreement rose from 28 to 31 cases. Some differences are in how long a bot retreats or whom it helps.
+All four styles agreed on a full tactical decision in 25 of 40 cases, up from 20 after the collision fix. This measure includes timers. Looking only at the action name, agreement rose from 31 to 33 cases.
+
+## Retreats and extraction
+
+The CPU weighs pursuit, contact time, health, armor, rounds already loaded in either firearm and a nearby ally's ability to cover it. Each long retreat has a fixed deadline. A change of route cannot renew it. Before the exit is public, a survivor can continue moving clear of a real pack beyond the 25-unit pressure scan, then regroup for up to four seconds.
+
+Once the exit is announced the CPU steers around infected while aiming independently. It uses the public hold clock and estimated travel time to increase urgency if its margin runs short. The following cutoffs are the latest each behavior can start.
+
+| Time left | Movement and defense |
+| --- | --- |
+| 05:00 | Prefer fallback routes toward the exit. Limit a retreat to 2.5 seconds and keep healthy defenders in the ring. |
+| 03:00 | Limit retreats to 1.6 seconds and shorten supply detours. |
+| 02:00 | Limit retreats to 0.9 seconds outside the ring. Only unarmed survivors seek supplies. |
+| 01:00 | Stop long retreats and supply detours. Keep dodging and shooting on the way in. |
+| 00:30 | Accept tighter gaps between infected on approach. |
+
+When boarding opens, the existing boarding and rescue checks still apply. A CPU making little progress for 3.5 seconds can temporarily avoid a failed waypoint. Off the navigation grid, it also checks the ground for a walkable detour. The decision tests cover retreat expiry, urgency, flanking, a blocked route and an obstructed building approach.
 
 ## Moving encounters
 
@@ -20,11 +36,11 @@ The optional `--encounters` run adds 40 short situations in [encounters.h](encou
 
 | Condition | Combat | Horde clearance | Looting | Teamwork | Boarding |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Standard | 62.8% | 90.6% | 96.9% | 62.6% | 98.1% |
-| Faster Walkers | 62.6% | 26.4% | 96.9% | 46.8% | 78.0% |
-| Lower accuracy | 43.8% | 91.4% | 96.9% | 53.5% | 97.5% |
-| Slower survivors | 60.6% | 69.5% | 96.9% | 63.0% | 89.0% |
-| Six starting rounds | 8.0% | 90.8% | 96.9% | 58.0% | 97.5% |
+| Standard | 72.9% | 87.8% | 96.9% | 62.6% | 98.1% |
+| Faster Walkers | 76.5% | 25.9% | 96.9% | 46.2% | 78.0% |
+| Lower accuracy | 57.1% | 88.1% | 96.9% | 53.5% | 97.5% |
+| Slower survivors | 75.2% | 68.1% | 96.4% | 63.0% | 89.0% |
+| Six starting rounds | 14.5% | 86.0% | 96.9% | 58.0% | 97.5% |
 
 Combat requires the bot to survive and clear all active threats. A safe disengagement can fail that test. Horde clearance requires no damage and a final gap of at least 25 units. Looting requires the intended recipient to get the item and the bot to survive. Teamwork requires everyone standing, which is impossible in T7 because one casualty is out of reach. Boarding counts only the bot. Check `ally_out` for a companion.
 
@@ -86,7 +102,7 @@ The runner also checks close-range spacing, teammate and pact eligibility, idle 
 
 ## Pressure study
 
-[Measured decisions, approaches and full rooms](PRESSURE.md) record the baseline on game revision `0db4a771`. No balance or behavior changes are applied. The study separates a CPU’s first order, its subsequent movement and the outcome of a full match.
+[Measured decisions, approaches and full rooms](PRESSURE.md) record the current behavior. The [comparison](COMPARISON.md) uses the collision fix at `b75dba70` as the baseline. The study separates a CPU’s first order, its subsequent movement and the outcome of a full match.
 
 ### Reproduce
 

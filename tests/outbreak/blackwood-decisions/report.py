@@ -124,7 +124,7 @@ def summarize(raw):
         "Each cell covers 100 seeds. A single entry applies to all 100. "
         "Fire means a shot was requested. A prompt is the human’s pact option. "
         "A pact identifies an existing or newly formed partnership. "
-        "Retreat times exclude the additional four seconds of regrouping.", "",
+        "Retreat times exclude the four-second regroup window used before extraction.", "",
         "## Agreement across the 4,000 matched decisions per pair", "",
         "| Personality pair | Same tactical decision | Also same goal and movement input |",
         "| --- | ---: | ---: |",

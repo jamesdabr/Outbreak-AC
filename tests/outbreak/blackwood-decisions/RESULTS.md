@@ -1,32 +1,32 @@
 # Blackwood Solo decision observations
 
-All four styles chose the same action for every matched seed in **31 of 40** cases. With firing, equipment, rescue, pacts and timers included, they agreed in **20 of 40**.
+All four styles chose the same action for every matched seed in **33 of 40** cases. With firing, equipment, rescue, pacts and timers included, they agreed in **25 of 40**.
 
-Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot was requested. A prompt is the human’s pact option. A pact identifies an existing or newly formed partnership. Retreat times exclude the additional four seconds of regrouping.
+Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot was requested. A prompt is the human’s pact option. A pact identifies an existing or newly formed partnership. Retreat times exclude the four-second regroup window used before extraction.
 
 ## Agreement across the 4,000 matched decisions per pair
 
 | Personality pair | Same tactical decision | Also same goal and movement input |
 | --- | ---: | ---: |
-| Aggressive and Cautious | 2,000 (50.00%) | 2,000 (50.00%) |
-| Aggressive and Opportunistic | 2,200 (55.00%) | 2,200 (55.00%) |
-| Aggressive and Objective | 2,200 (55.00%) | 2,200 (55.00%) |
-| Cautious and Opportunistic | 2,500 (62.50%) | 2,100 (52.50%) |
-| Cautious and Objective | 2,682 (67.05%) | 2,282 (57.05%) |
-| Opportunistic and Objective | 2,500 (62.50%) | 2,100 (52.50%) |
+| Aggressive and Cautious | 2,500 (62.50%) | 2,500 (62.50%) |
+| Aggressive and Opportunistic | 2,700 (67.50%) | 2,700 (67.50%) |
+| Aggressive and Objective | 2,500 (62.50%) | 2,500 (62.50%) |
+| Cautious and Opportunistic | 3,000 (75.00%) | 2,600 (65.00%) |
+| Cautious and Objective | 3,182 (79.55%) | 2,782 (69.55%) |
+| Opportunistic and Objective | 3,000 (75.00%) | 2,600 (65.00%) |
 
 ## Survival
 
 | ID | Situation | Aggressive | Cautious | Opportunistic | Objective |
 | --- | --- | --- | --- | --- | --- |
-| S01 | Loaded rifle against three pursuers | escape horde + 4.5s retreat | escape horde + 8s retreat | escape horde + 6.5s retreat | escape horde + 5.5s retreat |
+| S01 | Loaded rifle against three pursuers | engage + fire at infected | engage + fire at infected | engage + fire at infected | engage + fire at infected |
 | S02 | Empty rifle, loaded pistol, five pursuers | escape horde + fire at infected + 5.5s retreat | escape horde + fire at infected + 9s retreat | escape horde + fire at infected + 7.5s retreat | escape horde + fire at infected + 6.5s retreat |
 | S03 | Fifteen Walkers, only west escape open | escape horde + 5.5s retreat | escape horde + 9s retreat | escape horde + 7.5s retreat | escape horde + 6.5s retreat |
 | S04 | Cornered with two grenades and six Walkers | escape horde + 5.5s retreat | escape horde + 9s retreat | escape horde + 7.5s retreat | escape horde + 6.5s retreat |
 | S05 | Critical health, medicine 18 units away | supply | supply | supply | supply |
 | S06 | Horde at a building entrance | escape horde + 5.5s retreat | escape horde + 9s retreat | escape horde + 7.5s retreat | escape horde + 6.5s retreat |
 | S07 | Second horde beyond the pressure scan | escape horde + 5.5s retreat | escape horde + 9s retreat | escape horde + 7.5s retreat | escape horde + 6.5s retreat |
-| S08 | Two pursuers, armed and healthy, ally standing | engage + fire at infected | escape horde + 8s retreat | escape horde + 6.5s retreat | engage + fire at infected |
+| S08 | Two pursuers, armed and healthy, ally standing | engage + fire at infected | engage + fire at infected | engage + fire at infected | engage + fire at infected |
 | S09 | Walker pursuing ally at 18 units | cover teammate + fire at infected | cover teammate + fire at infected | cover teammate + fire at infected | cover teammate + fire at infected |
 | S10 | Recon versus siren with idle Walkers | siren | 82× recon / 18× route | siren | recon |
 
@@ -50,10 +50,10 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 | ID | Situation | Aggressive | Cautious | Opportunistic | Objective |
 | --- | --- | --- | --- | --- | --- |
 | T01 | Safe teammate within revive range | revive + client 0 | revive + client 0 | revive + client 0 | revive + client 0 |
-| T02 | Patient with two Walkers at the body | escape horde + 5.5s retreat | escape horde + 9s retreat | escape horde + 7.5s retreat | escape horde + 6.5s retreat |
+| T02 | Patient with two Walkers at the body | unsafe rescue | unsafe rescue | unsafe rescue | unsafe rescue |
 | T03 | Patient inside a large horde | escape horde + fire at infected + 5.5s retreat | escape horde + fire at infected + 9s retreat | escape horde + fire at infected + 7.5s retreat | escape horde + fire at infected + 6.5s retreat |
 | T04 | Two patients, farther one has more time | revive + client 3 | revive + client 3 | revive + client 3 | revive + client 3 |
-| T05 | Last standing teammate, two pursuers | engage + fire at infected | escape horde + 9s retreat | escape horde + 7.5s retreat | engage + fire at infected |
+| T05 | Last standing teammate, two pursuers | engage + fire at infected | engage + fire at infected | engage + fire at infected | engage + fire at infected |
 | T06 | One medkit, healthy bot and critical ally | route | route | route | route |
 | T07 | Leader moving past a doorway | regroup | regroup | regroup | regroup |
 | T08 | Teammate obstructs a shot at attacker | clear firing lane | clear firing lane | clear firing lane | clear firing lane |
@@ -69,7 +69,7 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 | E03 | Downed teammate beside open exit | revive + client 0 | revive + client 0 | revive + client 0 | revive + client 0 |
 | E04 | One rival competing for the last seat | board + fire at survivor | board + fire at survivor | board + fire at survivor | board + fire at survivor |
 | E05 | Rival defending exit, seats available | seek cover + fire at survivor | defend | seek cover + fire at survivor | defend |
-| E06 | Horde from one side of defense zone | escape horde + fire at infected + 5.5s retreat | escape horde + fire at infected + 9s retreat | escape horde + fire at infected + 7.5s retreat | escape horde + fire at infected + 6.5s retreat |
+| E06 | Horde from one side of defense zone | defend + fire at infected | defend + fire at infected | defend + fire at infected | defend + fire at infected |
 | E07 | Seven HP, boarding open under pressure | board + fire at infected | board + fire at infected | board + fire at infected | board + fire at infected |
 | E08 | Vacant exit losing progress | approach exit | approach exit | approach exit | approach exit |
 | E09 | Retreat lasts longer than remaining match | defend | defend | defend | defend |
@@ -79,9 +79,9 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 
 | ID | Changed condition | Aggressive | Cautious | Opportunistic | Objective |
 | --- | --- | --- | --- | --- | --- |
-| S01 | Reduce three pursuers to two | engage + fire at infected | escape horde + 8s retreat | escape horde + 6.5s retreat | engage + fire at infected |
+| S01 | Reduce three pursuers to two | engage + fire at infected | engage + fire at infected | engage + fire at infected | engage + fire at infected |
 | S07 | Remove the eight Walkers to the west | escape horde + 5.5s retreat | escape horde + 9s retreat | escape horde + 7.5s retreat | escape horde + 6.5s retreat |
-| S08 | Remove the standing ally | engage + fire at infected | escape horde + 9s retreat | escape horde + 7.5s retreat | engage + fire at infected |
+| S08 | Remove the standing ally | engage + fire at infected | engage + fire at infected | engage + fire at infected | engage + fire at infected |
 | S09 | Move the pursuing Walker from 18 to 15.5 units | cover teammate + fire at infected | cover teammate + fire at infected | cover teammate + fire at infected | cover teammate + fire at infected |
 | I02 | Remove the gunshot and dead Walker | PvP + fire at survivor | route + prompt | route + prompt | route + prompt |
 | I03 | Keep the human stationary for all five observations | PvP + fire at survivor | route + prompt | route + prompt | route + prompt |
@@ -100,4 +100,4 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 | E09 | Omit the two pursuers on the previous tick | defend | defend | defend | defend |
 | E10 | Require five seconds of defense instead of 60 | approach exit | approach exit | approach exit | approach exit |
 
-Full CSV digest for 24,000 trials (SHA-256) `422be0778651b54cf7dca20bf0d1d8fb1a5e6944ba7adf5edb4856fedfd9e378`
+Full CSV digest for 24,000 trials (SHA-256) `5b25a8926c06f5af935f683edffecdac13931cb60644323191c3f9bc601c530c`

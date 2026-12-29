@@ -516,6 +516,74 @@ void checkMovement(int style){
     assert(!blocked(w.o) && w.clip==ANIM_IDLE && w.roamAgain>clockMs+200);
 }
 
+void checkCommitment(int style){
+    using namespace solo_director;
+    const int end=outbreak_round::DURATION_MS;
+    auto action=[](const char* name){return !std::strcmp(mind.action,name);};
+    auto start=[&](int left){
+        reset(E08,style,0);
+        // Align this defender's offset rally point with the eastbound lane.
+        sg->outbreakexit=at(84,-6);
+        setClock(end-left);
+    };
+    // Same pursuers, different readiness. A loaded second weapon counts,
+    // a dry primary with only reserve ammunition does not.
+    start(300000);crowd(3,9);
+    pressure local;local.observe(body,subject);
+    assert(readyForPack(bot,local));
+    arm(subject,GUN_ASSAULT,0,60);assert(!readyForPack(bot,local));
+    kit.slots[0]={GUN_PISTOL,12,0};assert(readyForPack(bot,local));
+    bot.state.health=20;assert(!readyForPack(bot,local));
+    thinkNow();assert(action("escape horde"));
+    const int until=mind.retreatUntil;
+    setClock(clockMs+1000);thinkNow();assert(mind.retreatUntil==until);
+    setClock(until);thinkNow();
+    assert(mind.fallback<0 && mind.retryRetreat>clockMs && !action("escape horde"));
+
+    start(300000);
+    assert(paceFor(bot,end-300001)==NO_EXIT && paceFor(bot,clockMs)==APPROACH);
+    assert(paceFor(bot,end-180000)==ADVANCE && paceFor(bot,end-120000)==PRESS);
+    defense.remaining=20000;
+    assert(paceFor(bot,end-60000)==COMMIT && paceFor(bot,end-30000)==LAST_CALL);
+    defense.remaining=60000;
+    assert(paceFor(bot,end-70000)==COMMIT);
+    // Advance while firing. Local crowd avoidance may choose either side.
+    walker(16,0);thinkNow();
+    assert(!bot.events.empty() && body.move>0 && mind.fallback<0);
+    start(300000);crowd(5,16);thinkNow();
+    assert(action("flank") && mind.fallback<0 && (body.strafe || body.move));
+    start(60000);crowd(8,7);thinkNow();
+    assert(mind.fallback<0 && (body.move || body.strafe));
+    sg->outbreakexit=at(10,0);thinkNow();
+    assert(action("defend") && mind.fallback<0);
+    defense.remaining=0;defense.openedAt=clockMs-200;
+    thinkNow();assert(action("board") && mind.fallback<0);
+
+    // Back-and-forth movement within one cell should change the route.
+    // The failed waypoint becomes available again after the detour.
+    start(300000);
+    int here=nearest(bot.state.o);
+    mind.goal=nearest(sg->outbreakexit);
+    int first=exitStep(bot,mind,here,clockMs);
+    assert(first>=0 && first!=mind.goal);
+    bot.state.o=at(0,2);
+    assert(exitStep(bot,mind,here,clockMs+3000)==first);
+    int other=exitStep(bot,mind,here,clockMs+3600);
+    assert(other>=0 && other!=first && mind.avoided==first);
+    bot.state.o=at(18,0);
+    assert(exitStep(bot,mind,here,clockMs+9700)==first && mind.avoided<0);
+
+    // From outside a building, a direct step east runs into its facade.
+    // A recovery destination must lie along a physically clear lane.
+    reset(T07,style,0);sg->outbreakexit=at(84,0);
+    detourFromWall(body,mind,clockMs);
+    assert(mind.detourUntil>clockMs && fabsf(mind.detour.y-origin.y)>=12);
+    for(int j=1;j<=24;j++){
+        vec point=vec(mind.detour).sub(body.o).mul(j/24.f).add(body.o);
+        assert(!blocked(point));
+    }
+}
+
 // These invariants run even when intentionally recording a new snapshot.
 void checkJudgement(int style){
     using namespace solo_director;
@@ -568,7 +636,7 @@ void checkJudgement(int style){
     setClock(clockMs+200);thinkNow();
     assert(mind.fallback<0 && !mind.retreatUntil);
     reset(S08,style,0);scene(S08,0);thinkNow();
-    assert(action("escape horde")== (style==CAUTIOUS || style==OPPORTUNIST));
+    assert(action("engage") && mind.fallback<0 && !bot.events.empty());
 
     reset(T06,style,0);scene(T06,1);thinkNow();
     assert((mind.loot==0)==(style==OPPORTUNIST));
@@ -605,6 +673,7 @@ int main(int argc, char **argv){
     checkHandling();
     checkContacts();
     for(int style=AGGRESSIVE;style<=OBJECTIVE;style++){
+        checkCommitment(style);
         checkMovement(style);
         checkJudgement(style);
         checkCoordination(style);

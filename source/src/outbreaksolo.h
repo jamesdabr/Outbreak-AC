@@ -20,14 +20,15 @@ namespace solo
 
     struct route
     {
-        int target;
+        int target, avoided = -1;
         vector<short> next;
         route() : target(-1) {}
 
-        int step(int here, int goal)
+        int step(int here, int goal, int avoid = -1)
         {
-            if(target == goal) return next[here];
+            if(target == goal && avoided == avoid) return next[here];
             target = goal;
+            avoided = avoid;
             if(next.empty()) next.pad(nodecount);
             loopi(nodecount) next[i] = -1;
             next[goal] = goal;
@@ -38,7 +39,7 @@ namespace solo
                 for(int j = offsets[at]; j < offsets[at+1]; ++j)
                 {
                     int from = incoming[j];
-                    if(next[from] >= 0) continue;
+                    if(next[from] >= 0 || from == avoid) continue;
                     next[from] = at;
                     queue[tail++] = from;
                 }
@@ -60,6 +61,9 @@ namespace solo
         int hearduntil = 0, sidestepUntil = 0;
         int noise[6] = {}, cursor = 0, cover = -1, coverUntil = 0, retreatUntil = 0;
         int fallback = -1, regroupUntil = 0;
+        int retryRetreat = 0;
+        int progressAt = -1, avoided = -1, avoidUntil = 0, detourUntil = 0;
+        vec anchor = vec(0,0,0), detour = vec(0,0,0);
         vec abandoned = vec(0,0,0);
         int hold = 0, sample = 0, flankUntil = 0;
         int role = 0, formationAt = 0, waitUntil = 0, waitAgain = 0;
@@ -384,6 +388,8 @@ namespace solo
         const bool exit = outbreak_round::exit_open(now);
         const bool board = blackwood && exit && solo_director::canboard();
         const bool defending = blackwood && exit && !board && inperimeter(c);
+        const exitPace pace = blackwood ? paceFor(c,now) : NO_EXIT;
+        const bool push = pace != NO_EXIT && !defending && !board;
         const squadplan plan = planFor(c);
         const judgement &style = profiles[plan.style];
         d.move = d.strafe = 0;
@@ -429,7 +435,7 @@ namespace solo
         }
         pressure local;
         if(blackwood) local.observe(d,c.clientnum);
-        if(blackwood && withdrawFromHorde(c,b,d,local,enemy,returning,now,board,defending,style)) return;
+        if(blackwood && withdrawFromHorde(c,b,d,local,enemy,returning,now,board,defending,style,pace)) return;
         const bool urgent = local.distance < 8 || local.attacking >= 0;
         const bool coverAlly = blackwood && !board && !urgent && !returning && local.assist >= 0 &&
                                (local.own < 0 || d.o.dist(zombie(local.own).o) > 10);
@@ -440,11 +446,12 @@ namespace solo
         const bool fragile = (c.state.health < 50 && !c.state.armour) || sololives(c.clientnum) == 1;
         playerent *supporter = blackwood && !exit && !enemy && !urgent && control[c.clientnum].acid < 0 ?
                                retreatSupport(c,local,now) : NULL;
-        if(!board && (supporter || local.count >= 6 || local.distance < 8 || (local.chasing && local.distance <= 15) ||
+        if(!board && !push && (supporter || local.distance < 8 ||
+           (local.chasing && local.distance <= 15 && !readyForPack(c,local)) ||
            (local.count >= 3 && (fragile || loud)))) b.retreatUntil = now+1100;
         const bool losing = blackwood && !board && !defending && opponents &&
             solo_safety::withdraw(c.state.health,c.state.armour,opponents,allies,hasrounds(c));
-        const bool retreat = now < b.retreatUntil;
+        const bool retreat = !push && now < b.retreatUntil;
         // Protect the rescuer at close range. Other squad members remain
         // free to defend when a teammate already has a helper.
         bool immediate = blackwood && (danger < 8 || urgent || returning);
@@ -499,7 +506,7 @@ namespace solo
             int prior = b.shot;
             if(blackwood && !knife && now>=b.shot && c.state.mag[gun]>0 && friendlyInLine(c,d.o,aim))
             {
-                if(!board)
+                if(!board && !push)
                 {
                     vec side(-delta.y,delta.x,0);
                     if(c.clientnum%2) side.mul(-1);
@@ -512,13 +519,13 @@ namespace solo
             if(threat && prior != b.shot) { b.cover = focus; b.coverUntil = now+450; }
             // Hold a clear shot instead of following a patrol waypoint out
             // of range. Resume movement as soon as contact is imminent.
-            if(blackwood && !exit && !retreat && !urgent && !enemy && threat && !knife &&
+            if(blackwood && !exit && (!run || helping) && !retreat && !urgent && !enemy && threat && !knife &&
                local.contact > 1600 && local.distance > 13 && control[c.clientnum].acid < 0)
             {
                 decide(c,b,now,helping ? "cover teammate" : "engage",local,ammo);
                 return;
             }
-            if(blackwood && !board && !threat && !finishing && (losing || returning || fragile || !c.state.mag[gun]))
+            if(blackwood && !board && !push && !threat && !finishing && (losing || returning || fragile || !c.state.mag[gun]))
             {
                 // Keep facing the opponent while stepping out of the firing lane.
                 vec away = vec(d.o).sub(getclient(enemy->clientnum)->o);
@@ -528,7 +535,7 @@ namespace solo
                 evade(d,b,local,away,retreat,now,getclient(enemy->clientnum),defending ? DEFEND_RING : FREE_MOVE);
                 return;
             }
-            if(!board && !threat && !retreat && b.guard < 0 && (!blackwood || control[c.clientnum].acid<0))
+            if(!board && !push && !threat && !retreat && b.guard < 0 && (!blackwood || control[c.clientnum].acid<0))
             {
                 if(blackwood) decide(c,b,now,"PvP",local,ammo);
                 if(!defending && danger > 15) d.move = 1;
@@ -536,7 +543,7 @@ namespace solo
                 return;
             }
         }
-        if((losing || (returning && knife)) && !aiming && !board && !defending)
+        if((losing || (returning && knife)) && !aiming && !board && !defending && !push)
         {
             vec away = vec(d.o).sub(getclient(enemy->clientnum)->o);
             away.z = 0;
@@ -544,7 +551,7 @@ namespace solo
             evade(d,b,local,away,true,now,getclient(enemy->clientnum));
             return;
         }
-        if(!board && !defending && !aiming && !frienddown && !urgent &&
+        if(!board && !defending && pace < ADVANCE && !aiming && !frienddown && !urgent &&
            (distrusted || (b.unsafeBody>=0 && c.state.o.dist(clients[b.unsafeBody]->state.o)<13)))
         {
             const client &risk = distrusted ? *distrusted : *clients[b.unsafeBody];
@@ -555,7 +562,7 @@ namespace solo
             evade(d,b,local,away,true,now);
             return;
         }
-        if(avoid && !aiming && !frienddown && !threat && !board && !defending && !retreat && b.guard < 0)
+        if(avoid && !aiming && !frienddown && !threat && !board && !defending && pace < ADVANCE && !retreat && b.guard < 0)
         {
             vec away = vec(c.state.o).sub(avoid->state.o);
             d.yaw = atan2f(away.y,away.x)/RAD + 90;
@@ -573,7 +580,7 @@ namespace solo
             b.goal = nearest(goal);
             b.retarget = 0;
         }
-        else if(blackwood) goal = squadgoal(c,b,gun,now,plan,here,local);
+        else if(blackwood) goal = squadgoal(c,b,gun,now,plan,here,local,pace);
         else if(run)
         {
             // Desert retains the original single revealed goal.
@@ -589,10 +596,28 @@ namespace solo
             }
             goal = nodes[b.goal]; goal.z -= 2;
         }
-        b.next = ((!blackwood && run && !frienddown) ? extraction : patrol[c.clientnum]).step(here, b.goal);
+        const bool approaching = (push || board) && !frienddown && b.guard < 0 && b.loot == -1;
+        if(approaching)
+        {
+            // The geometrically closest cell can be across a fence.
+            int reachable = horde_routes::node(bodypoint(c));
+            if(reachable >= 0) here = reachable;
+            b.next = exitStep(c,b,here,now);
+        }
+        else
+        {
+            b.progressAt = -1;
+            b.detourUntil = 0;
+            b.next = ((!blackwood && run && !frienddown) ? extraction : patrol[c.clientnum]).step(here, b.goal);
+        }
         vec direct = vec(goal); direct.z += d.eyeheight;
         bool close = d.o.dist(direct) < 11 && visible(d.o, direct);
         vec aim = close || b.next < 0 || here == b.goal ? direct : nodes[b.next];
+        if(approaching && now < b.detourUntil)
+        {
+            if(vec(d.o).sub(b.detour).sqrxy() < 3*3) b.detourUntil = 0;
+            else aim = b.detour;
+        }
         vec delta = vec(aim).sub(d.o);
         if(!aiming || board)
         {
@@ -621,7 +646,7 @@ namespace solo
                 decide(c,b,now,"give space",local,ammo);
                 return;
             }
-            if(!board && !defending && retreat && local.count >= 3 && local.distance >= 8 && d.move && now >= b.flankUntil)
+            if(!board && !defending && (retreat || approaching) && local.count >= 3 && local.distance >= 8 && d.move && now >= b.flankUntil)
                 chooseflank(d,b,local,delta,now);
             const char *action = frienddown ? "approach rescue" : board ? "board" :
                 defending && b.guard < 0 ? "defend" : b.unsafeBody>=0 && !retreat && !aiming ? "unsafe rescue" : now < b.flankUntil && local.distance >= 8 ? "flank" : retreat ? (local.count >= 6 ? "escape crowd" :
@@ -636,8 +661,9 @@ namespace solo
             if(board && !frienddown && skirtPack(c,d,b,local,now)) return;
             if(control[c.clientnum].acid>=0 || (!board && (aiming || retreat || ((local.count || now < b.flankUntil) && d.move))))
             {
-                evade(d,b,local,delta,retreat,now,NULL,defending && !frienddown ? DEFEND_RING : FREE_MOVE,
-                      frienddown ? NULL : supporter);
+                evade(d,b,local,delta,retreat,now,push && returning ? getclient(enemy->clientnum) : NULL,
+                      defending && !frienddown ? DEFEND_RING : FREE_MOVE,
+                      frienddown ? NULL : supporter, approaching && !board ? pace : NO_EXIT);
                 return;
             }
         }
@@ -1053,7 +1079,9 @@ namespace solo
             const bool decision = now >= b.think;
             if(d.combat.downed)
             {
-                b.fallback = -1; b.regroupUntil = b.retreatUntil = 0;
+                b.fallback = b.progressAt = b.avoided = -1;
+                b.detourUntil = 0;
+                b.regroupUntil = b.retreatUntil = b.retryRetreat = 0;
                 if(b.patient >= 0 || b.guard >= 0) rescuejob(c,b,-1,-1);
                 d.move = d.strafe = 0;
                 d.jumpnext = false;

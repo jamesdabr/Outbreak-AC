@@ -142,6 +142,7 @@ def room(d, actors):
     assert len(frames[0][3]) == (14 if mode == 'squads' else 30)
     events = [e for e in d['events'] if e[0] >= 600000]
     entrants = {e[2] for e in events if e[1] == 'presence' and e[4]}
+    early = {e[2] for e in events if e[1] == 'presence' and e[4] and e[0] <= 660000}
     escaped = {e[2] for e in events if e[1] == 'extract'}
     assert escaped <= entrants and len(escaped) == d['winners'] <= d['seats']
     boards = [e[0] for e in events if e[1] == 'board']
@@ -178,7 +179,8 @@ def room(d, actors):
                            if len(tail) == 61 else ''))
     downs = [e for e in events if e[1] == 'down']
     return dict(mode=mode, seed=seed, site=site, eligible=len(eligible), approach=len(approach),
-                entered=len(entrants), best_hold_s=credit/1000, end_hold_s=(60000-frames[-1][1])/1000,
+                entered=len(entrants), entered_first_minute=len(early),
+                best_hold_s=credit/1000, end_hold_s=(60000-frames[-1][1])/1000,
                 open_ms=boards[0] if boards else '', escaped=len(escaped), seats=d['seats'], stalls=stalled,
                 downs=len(downs), infected_downs=sum(e[2] < 0 for e in downs),
                 wave_samples=sum(w[4] > 0 for w in d['waves']), peak_common=max(w[1] for w in d['waves']))
@@ -243,9 +245,14 @@ def order_summary(groups, progress):
     print('For bots outside before boarding, compare distance to the exit one second later. '
           'Both samples must show the same CPU standing. The middle band allows a one-unit change. '
           'A bot may change orders or take a useful detour during the interval.\n')
+    # Include all orders, even the ones omitted from the breakdown. Net
+    # distance guards against renaming a retreat without improving movement.
+    total = Counter()
+    for counts in progress.values():
+        total.update(counts)
     movement = []
-    for label in ('escape horde', 'regroup', 'approach exit', 'engage', 'avoid'):
-        c = progress[label]
+    for label in ('All orders', 'escape horde', 'regroup', 'approach exit', 'engage', 'flank', 'avoid'):
+        c = total if label == 'All orders' else progress[label]
         n = c['closer'] + c['flat'] + c['farther']
         if n:
             movement.append([label, f'{n:,}', *(rate(c[k], n) for k in ('closer', 'flat', 'farther')),
@@ -280,9 +287,9 @@ def rooms(folder, logs):
     print('Each row is a full headless match. Both human slots disconnect after the first tick. '
           'Squads has 14 CPUs with two missing from the first squad. Rogues has 30 CPUs. '
           'Each seed starts with empty rotation history. Small samples and different rosters limit comparisons.\n')
-    table(['Room', 'Site', 'Live at 05:00', 'Within 80', 'Inside 32', 'Best hold (s)', 'End hold (s)',
+    table(['Room', 'Site', 'Live at 05:00', 'Within 80', 'Inside by 04:00', 'Inside 32 ever', 'Best hold (s)', 'End hold (s)',
            'Escaped / seats', 'Stalled'],
-          ([f"{r['mode'].title()} {r['seed']}", r['site'], r['eligible'], r['approach'], r['entered'],
+          ([f"{r['mode'].title()} {r['seed']}", r['site'], r['eligible'], r['approach'], r['entered_first_minute'], r['entered'],
             r['best_hold_s'], r['end_hold_s'], f"{r['escaped']} / {r['seats']}", r['stalls']] for r in results))
     for name in MODES:
         group = [r for r in results if r['mode'] == name.lower()]
@@ -294,7 +301,8 @@ def rooms(folder, logs):
               f"{values['escaped']} escaped. Infected caused {values['infected_downs']} of {values['downs']} "
               "down events in the last phase.")
     print('\nLive includes downed survivors at the cutoff. Approach counts any standing one-second sample '
-          'within 80 units or a confirmed entry. Ring entries are distinct CPUs from the engine’s presence events. '
+          'within 80 units or a confirmed entry. Ring entries count distinct CPUs in the engine’s presence events '
+          'during the first minute of defense and across the whole extraction phase. '
           'Best hold uses those events and one-second snapshots. An empty ring pauses credit and starts losing it '
           'after ten seconds. Boarding requires a 60-second hold, then a four-unit horizontal radius and two-unit height tolerance.\n')
     print('A stall requires standing with movement input at all 61 samples of the final minute, '
@@ -311,7 +319,7 @@ def main():
     p.add_argument('output', type=Path)
     p.add_argument('rounds', type=Path)
     args = p.parse_args()
-    print('# Blackwood CPU pressure baseline\n')
+    print('# Blackwood CPU pressure results\n')
     print('See [method and reproduction](README.md#pressure-study) for the setup and limitations. '
           'Only the full rooms use Blackwood physics, the live Director and the full roster of CPU opponents.\n')
     rooms(args.output, args.rounds)
