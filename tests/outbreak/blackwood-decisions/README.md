@@ -83,3 +83,65 @@ The runner also checks close-range spacing, teammate and pact eligibility, idle 
 - [fixture.h](fixture.h) supplies the roster, clock, inventory state, event sinks and collision checks. Local geometry is a 35×35 grid with six-unit spacing and scripted obstacles. Other actors are placed by the scenario. There is no full map, Director spawn cycle, live physics, damage resolution or multiplayer simulation. Unused engine operations that would require more simulation abort if reached.
 - Each row records the final decision at a fixed observation. I03 has five prior observations and E09 has one. I02 supplies a human gunshot and a dead Walker as cues, without attributing a kill. I05 runs the normal nearby pickup check. I08 and I10 start with a forced pact to isolate partner behavior, including for Aggressive, which ordinarily offers no pact. A firing request, revive intent, movement input or boarding decision does not establish a hit, rescue, arrival or extraction.
 - [report.py](report.py) compares action, shot target, equipped weapon, inventory action, patient, revive intent, loot, prompt, partner and retreat timers per matched seed. The movement comparison adds relative goal coordinates and the horizontal movement command scaled by 100. A zero goal can mean no goal was assigned. The CSV uses `variant=0` for the primary case and `1` for its paired control. Client 0 is the human. Absent targets are recorded as `-1`. Loot IDs below `-1` identify dropped firearms. Times are in milliseconds. The prompt is a UI option for the human, separate from joining a pact.
+
+## Pressure study
+
+[Measured decisions, approaches and full rooms](PRESSURE.md) record the baseline on game revision `0db4a771`. No balance or behavior changes are applied. The study separates a CPU’s first order, its subsequent movement and the outcome of a full match.
+
+### Reproduce
+
+Run at the repository root with the browser toolchain active. The recorded build used Emscripten 7.0.0, Node 26.13.0, GCC 13.3 and Python 3.12. Use a fresh directory to keep large traces out of the repository. Each match needs its own process to reset engine globals. The commands run locally without a browser or listening socket.
+
+```sh
+set -e
+work=$(mktemp -d)
+lab=tests/outbreak/blackwood-decisions
+python3 -B "$lab/run.py" --pressure --out "$work/native"
+python3 -B -m services.match.build "$work/engine"
+for mode in squads rogues
+do
+    for seed in 11 12 13 14 15 16
+    do
+        node "$lab/round.cjs" "$work/engine/engine.cjs" "$work/rounds" "$mode" "$seed"
+    done
+done
+python3 -B "$lab/study.py" "$work/native" "$work/rounds" > "$work/observed.md"
+diff -u "$lab/PRESSURE.md" "$work/observed.md"
+```
+
+To replay one room, run the same command with another output folder and compare the two JSON files. The engine clock is fixed per seed. The Director receives a separate reproducible seed. Changing the game, compiler or build options may change a trace.
+
+### Controlled decisions
+
+[pressure.h](pressure.h) uses the production decision functions with controlled inputs. The 102,400 main cases cross both modes, four profiles, eight times remaining, ten Walker counts from zero to 100, five ally states, four pack placements, four Walker behaviors and two layouts. The open and doorway layouts share a 101×101 navigation graph with six-unit spacing. An ally is a teammate in Squads or an existing pact partner in Rogues. The profiles are assigned explicitly.
+
+The extra 19,840 observations vary distance to the exit, number and spacing of partners, pending returns, health, weapon, ammo and a rival’s recent conduct. Synthetic exit gaps of 500 units extend past the test graph and only probe the first command. `states.csv` records placed Walkers, the actual visible count within 25 units, how many are chasing that CPU, and the resulting order, movement, aid and shot request. Adding distant Walkers need not change the local count.
+
+### Moving trials
+
+The focal bot starts with 100 HP, no armor, a 30-round rifle, no reserve and a knife. The ally, when present, follows its own decisions with the same profile. Each trial starts with enough seats and one group. Identical seeds keep the shot rolls matched. The clock and existing defense credit vary together.
+
+| Time remaining | Defense left | Observation window |
+| --- | --- | --- |
+| 05:00 | 60 seconds | 90 seconds |
+| 01:00 | 20 seconds | 60 seconds |
+| 00:30 | Already open | 30 seconds |
+
+Commands, Walker tracking, gait, wound alerts, attack reach and the defense clock come from the game. Trials use a 200 ms step, immediate turns, a fixed survivor speed of 16 units per second and a simplified 65% rifle hit roll for 22 damage. Walkers have a 400 ms windup. The floor has no collision response, opponents, new spawns, special infected or pickups. Lethal damage ends an active bot’s trial. A partner who starts down can be revived. Observations stop when the focal bot boards, dies or reaches the time limit. Ally outcomes are measured at that point.
+
+Use `progress.csv` to compare time to the ring and retreat behavior. The first 15 seconds stay inside the graph. Later movement can go beyond the graph and is flagged in `outside_grid`. The model lets bots dodge far too easily to estimate real Walker damage or set game balance.
+
+### Full Blackwood rooms
+
+[round.cjs](round.cjs) runs the production WebAssembly match authority, generated Blackwood map and routes, Director, physics, damage, player combat, revives and extraction at 50 ms per tick. The two human slots disconnect after one tick, leaving 14 CPUs in Squads and 30 in Rogues. This removes idle human targets and leaves the first squad short. These runs omit live human decisions, browser rendering and networking. Each process starts without saved rotation history.
+
+Each room JSON has the seed, Director seed, site, capacity, winners and four ordered traces. Times are milliseconds elapsed. An early finish can jump directly to the results timestamp. Missing time is never filled with duplicate positions.
+
+| Array | Fields |
+| --- | --- |
+| `decisions` | time, CPU, action, visible infected within 25, chasing, nearest distance, ammo, leader gap |
+| `moments` | time, defense remaining, boarding open, CPU list. Each CPU has ID, faction, life, HP, gun, X, Y and movement input |
+| `events` | time, kind, actor, target, value, detail. Presence events carry occupancy and remaining defense time |
+| `waves` | time, common infected, special infected, accepted orders, accepted horde or overrun orders |
+
+Life codes are 0 standing, 1 downed, 2 eliminated, 3 extracted and 4 returning. The movement flag records a command. Use successive coordinates to measure progress. [study.py](study.py) validates coverage and room consistency, writes `rooms.csv` and `bots.csv` beside the native traces, and prints the report. The stalled-bot check uses horizontal positions rounded to hundredths. It cannot resolve a particular obstacle or a height mismatch.

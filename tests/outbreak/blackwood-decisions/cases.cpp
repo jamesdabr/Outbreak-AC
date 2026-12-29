@@ -9,7 +9,6 @@ enum Scene {
     E01, E02, E03, E04, E05, E06, E07, E08, E09, E10,
 };
 constexpr int subject=1;
-constexpr int side=35;
 static_assert(AGGRESSIVE==0 && CAUTIOUS==1 && OPPORTUNIST==2 && OBJECTIVE==3);
 const char* styleName[]={"Aggressive","Cautious","Opportunistic","Objective"};
 const char* labels[]={
@@ -62,7 +61,8 @@ auto& kit=sololoot::kits[subject];
 auto& body=bodies[subject];
 vec at(float x,float y){return vec(origin).add(vec(x,y,0));}
 
-void grid(){
+template<int side=35> void grid(){
+    static_assert(side*side<=MAX_NODES);
     // Synthetic six-unit floor graph. Rebuild route caches when walls change.
     memset(horde_routes::grid,0,sizeof(horde_routes::grid));
     nodecount=0; offsets.clear(); incoming.clear();
@@ -527,7 +527,12 @@ void checkJudgement(int style){
 }
 #include "simulation.h"
 #include "coordination.h"
+#include "pressure.h"
 int main(int argc, char **argv){
+    if(argc==2 && !std::strcmp(argv[1],"--pressure")){
+        lab::study::run();
+        return 0;
+    }
     if(argc==2 && !std::strcmp(argv[1],"--coordination")){
         lab::pairs::run();
         return 0;

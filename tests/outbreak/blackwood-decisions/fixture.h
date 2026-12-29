@@ -104,7 +104,13 @@ playerent* getclient(int i){return &bodies[i];}
 static int aimed=-1;
 void solo_event(const char* kind,int,int target,int,int){if(!strcmp(kind,"cpuAim"))aimed=target;}
 static int lastmillis=0;
-static int attackdelay(int){std::abort();}
+// Only these two weapons ask for a fixed post-shot delay in solo::fire.
+// The loadout probe takes one decision, so it never advances the cooldown.
+static int attackdelay(int gun){
+    if(gun==GUN_SHOTGUN)return 880;
+    if(gun==GUN_SNIPER)return 1500;
+    std::abort();
+}
 static int reloadtime(int){std::abort();}
 static int magsize(int){std::abort();}
 static bool corridor=false, corner=false, shelter=false;
@@ -159,6 +165,7 @@ namespace solo {
     #include "movement.inc"
     #include "actors.inc"
     #include "control.inc"
+    #include "pursuit.inc"
     namespace horde_routes {
         #include "grid.inc"
     }

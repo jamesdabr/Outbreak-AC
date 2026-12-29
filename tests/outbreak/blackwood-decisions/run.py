@@ -19,8 +19,11 @@ parser.add_argument('--sanitize', action='store_true')
 parser.add_argument('--out', type=Path, help='save traces, requested simulation CSVs and reports here')
 parser.add_argument('--encounters', action='store_true', help='also simulate the 40 moving encounters and sensitivity checks')
 parser.add_argument('--coordination', action='store_true', help='also compare two autonomous squad bots under matched rules')
+parser.add_argument('--pressure', action='store_true', help='run the current policy across Walker counts, times and teammate positions')
 parser.add_argument('--record', action='store_true', help='replace the requested reference reports after review')
 args = parser.parse_args()
+if args.pressure and not args.out:
+    parser.error('--pressure requires --out for the trace files')
 repo = args.repo.resolve()
 src = repo/'source/src'
 
@@ -62,6 +65,11 @@ def build(tmp):
          ('static bool available(client *c)\n{','static bool safesite('),
          ('struct pursuit\n','// Sight rays can clear'),
          ('static void wander(', 'static void moveinfected('))
+    emit('pursuit','soloinfected.h',('static bool apexused, interceptExit;','static bool available(client *);'),
+         ('static void investigate(infected &w,','// A shot is a sound'),
+         ('static void alertwalkers(', 'static void hurtinfected('),
+         ('static void track(infected &w,','// Wound speed persists'),
+         ('static bool inreach(const infected &w,','static void bruteSound('))
     emit('movement','outbreaksolo.h',('static bool advance(farmhand_actor &actor,', 'static void driveescorts('))
     emit('control','solocontrol.h',('struct restraint\n','static void releasehold('))
     emit('grid','solopressure.h',('enum { STEP =','struct routes'),('static int node(', 'static void sample('))
@@ -93,6 +101,8 @@ if __name__=='__main__':
         raw = subprocess.check_output([exe, *CONTROLS], text=True)
         out = args.out or Path(work)
         out.mkdir(parents=True, exist_ok=True)
+        if args.pressure:
+            subprocess.run([exe, '--pressure'], cwd=out, check=True)
         if args.encounters:
             subprocess.run([exe, '--encounters'], cwd=out, check=True)
             print(summarize_encounters(out/'episodes.csv'))
