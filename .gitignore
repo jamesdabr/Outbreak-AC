@@ -19,8 +19,6 @@ packages/maps/*.cgz
 !packages/maps/new_content.cgz
 !packages/maps/dev_*.cgz
 packages/misc/checksums_md5.txt
-source/codeblocks/AssaultCube.layout
-source/codeblocks/AssaultCube_Linux.layout
 source/enet/.deps/
 source/enet/.libs/
 source/enet/Makefile
@@ -69,3 +67,32 @@ web/toolchains/T090/*.tar.xz
 /web/assets/stock-player-profile/pack-root/
 /web/assets/stock-combat-profile/pack-root/
 /web/assets/swamp-profile/pack-root/
+
+# Local project notes
+/app_notes/
+
+# Local secrets and tool environments. Keep example files available to commit.
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.template
+.venv/
+venv/
+node_modules/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Local exports, test reports and preview media
+/dist/
+/out/
+/game.js
+/game.data
+/game.wasm
+/blackwood.svg
+/apps/player/score/*-preview.mp3
+/notes/previews/
+/playwright-report/
+/test-results/
