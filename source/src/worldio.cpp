@@ -979,7 +979,9 @@ int load_world(char *mname)        // still supports all map formats that have e
     hdr = tmp;
     mapconfigdata.clear();
     rebuildtexlists();
+#ifndef OUTBREAK_AUTHORITY
     loadingscreen("%s", hdr.maptitle);
+#endif
     resetmap();
     int res = 0;
     if(hdr.version>=4)
@@ -1096,6 +1098,7 @@ int load_world(char *mname)        // still supports all map formats that have e
     conoutf("read map %s rev %d (%d milliseconds)", cgzname, hdr.maprevision, watch.elapsed());
     conoutf("%s", hdr.maptitle);
     mapconfigerror = 0;
+#ifndef OUTBREAK_AUTHORITY
     pushscontext(IEXC_MAPCFG); // untrusted altogether
     if(hdr.flags & MHF_AUTOMAPCONFIG)
     { // full featured embedded config: no need to read any other map config files
@@ -1109,6 +1112,7 @@ int load_world(char *mname)        // still supports all map formats that have e
     }
     parseheaderextra();
     popscontext();
+#endif
 
     short p[5];
     if(getvantagepoint(p))
@@ -1126,6 +1130,7 @@ int load_world(char *mname)        // still supports all map formats that have e
 
     c2skeepalive();
 
+#ifndef OUTBREAK_AUTHORITY
     watch.start();
     loopi(256) if(texuse[i]) lookupworldtexture(i, autodownload ? true : false);
     int texloadtime = watch.elapsed();
@@ -1166,6 +1171,7 @@ int load_world(char *mname)        // still supports all map formats that have e
     clientlogf("loaded mapsounds (%d milliseconds)", audioloadtime+watch.elapsed());
     c2skeepalive();
 
+#endif
     // determine index of first clipped entity
     clentstats.firstclip = max(0, ents.length() - 1); // fallback for "no clipped entities at all"
     loopv(ents)

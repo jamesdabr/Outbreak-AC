@@ -80,5 +80,5 @@ static void fireShotgun(client &shooter, shotevent &shot)
             if(rival && victim.state.health < before) confirm = true;
         }
     }
-    if(confirm && !shooter.clientnum) solo_event("confirm",0,-1,int(headshot),GUN_SHOTGUN);
+    if(confirm && shooter.clientnum < humanPlayers) solo_event("confirm",shooter.clientnum,-1,int(headshot),GUN_SHOTGUN);
 }

@@ -219,11 +219,11 @@ dialog button+button{margin-left:2em}
 <header><div class="brand"><i></i>OUTBREAK</div><button id="settings">Settings &nbsp; ⚙</button></header>
 <main>
 <div>
-<div class="tag">VS CPU &nbsp; / &nbsp; 15 min</div>
+<div class="tag">Blackwood &nbsp; / &nbsp; 15 min</div>
 <h1 id="heading">Blackwood<br>extraction</h1>
 <p id="briefing">Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.</p>
 <button id="start">Play vs CPU <span>⟶</span></button>
-<button id="duo" hidden>Online co-op <small>2 players ↗</small></button>
+<button id="duo" hidden>Play online <small>2 players ↗</small></button>
 <!-- local:start -->
 <div id="tour"><label for="site">Walkthrough start</label>
 <select id="site"><option value="0">A · Highway gate</option><option value="1">B · Emergency helipad</option><option value="2">C · Railway yard</option>
@@ -300,10 +300,10 @@ dialog button+button{margin-left:2em}
 <script defer src="lobby.js"></script>
 <!-- local:end -->
 <dialog id="duoRoom" aria-labelledby="duoTitle">
-  <div class="tag">Online co-op · Playtest</div>
-  <h2 id="duoTitle">Highway Gate</h2>
-  <p>Two survivors, three minutes. Follow the highway north. Hold the marked gate together for 15 seconds to extract.</p>
-  <p>Move with WASD, aim with the mouse and hold fire to shoot. R reloads your rifle. Hold F beside a downed partner to revive them.</p>
+  <div class="tag">Blackwood extraction · 15 min</div>
+  <h2 id="duoTitle">Play online</h2>
+  <p id="duoBrief"></p>
+  <p>Start with a knife. Pick up a weapon with E and equip it with 1 or 2. Hold Caps Lock for the map and objectives.</p>
   <div id="duoSetup">
     <label>Display name <input id="duoName" maxlength="20" placeholder="Survivor"></label>
     <button id="duoQuick">Quick Play</button><button id="duoCreate">Create private room</button>
@@ -680,7 +680,7 @@ var Module = {
     const status = state === 'Active' ? '' : state === 'Down' ? '+ Downed' :
       state === 'Returning' ? 'Returning '+seconds+'s' : state;
     setText(row.lastChild, status);
-    if(Module.director) Field.mate(row,position,state,x,y,w,blocked);
+    if(Module.director || Module.coop) Field.mate(row,position,state,x,y,w,blocked);
   },
   onExitMarker(x, y, distance) {
     const el = byId('exitMarker');
@@ -701,8 +701,8 @@ var Module = {
     if(!ready && ((Module.coop || Module.walkthrough) ? total > 0 : cpus + 1 === BlackwoodDirector.rosterSize(Module.rogues))) { ready = true; capture(); }
     const counts = ours+' | '+total;
     if(byId('counts').textContent !== counts) byId('counts').textContent = counts;
-    if(Module.director && ready) radio.clock(time);
-    if(Module.director) Field.update(x,y,yaw,time);
+    if((Module.director || Module.coop) && ready) radio.clock(time);
+    if(Module.director || Module.coop) Field.update(x,y,yaw,time);
     if(Module.predator) {
       if(!Module.predatorLabel) {
         byId('clock').textContent = Module.predator;
@@ -790,7 +790,7 @@ function launch(walkthrough) {
   Gunfire.init(music.unlock());
   Module.checkpoint = map.value === 'checkpoint';
   Module.walkthrough = walkthrough;
-  Module.rogues=Module.checkpoint && !walkthrough && !Module.coop && rogues;
+  Module.rogues=Module.checkpoint && !walkthrough && rogues;
   if(Module.rogues) byId('aliveLabel').textContent='Your group alive | Total alive';
   byId('fpsMeter').hidden=!Module.checkpoint || !showFps?.checked;
   if(Module.checkpoint && !walkthrough && !Module.coop && window.BlackwoodDirector)
@@ -802,14 +802,14 @@ function launch(walkthrough) {
         if(!failed) { radio.report(result.state,Module.exitMask); music.update(result); }
       }
     },undefined,Module.rogues);
-  if(Module.director) {
+  if(Module.director || Module.coop) {
     cueAudio=music.unlock();
     radio.init(cueAudio);
   }
   Module.walksite = walkthrough && Module.checkpoint ? +site.value : 0;
   Module.predator = ({17:'Screamer', 19:'Brute', 21:'Apex'})[Module.walksite];
   const preview=Module.predator?.toLowerCase() || (Module.walksite===15?'stalker':null);
-  music.play(Module.director?'gather':preview);
+  music.play(Module.director || Module.coop ? 'gather' : preview);
   Module.previewWalker = [12, 13].includes(Module.walksite);
   Module.walker = walker?.selectedIndex ?? 0;
   hint.textContent = 'Loading ' + (map.selectedOptions?.[0].text || 'Blackwood') + '…';

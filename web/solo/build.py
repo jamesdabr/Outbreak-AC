@@ -47,11 +47,7 @@ def current(out, profile):
     return all(p.is_file() and p.stat().st_mtime_ns <= stamp for p in inputs)
 
 
-def build(out, profile):
-    engine = revision('source/src', 'source/enet', 'web/build/client-config.json',
-                      'web/solo/*.py', 'tools/content', 'assets', 'apps/player/controls.cfg')
-    out.mkdir(parents=True, exist_ok=True)
-    (out / 'profile').unlink(missing_ok=True)
+def compile_objects(out, authority=False):
     layout = out / 'checkpoint_layout.h'
     models = ', '.join(f'"outbreak/{name}"' for name in farmhand.VARIANTS)
     data = checkpoint.layout() + f'static const char *const walker_models[] = {{{models}}};\n'
@@ -64,13 +60,17 @@ def build(out, profile):
     def compile_one(src):
         cpp = src.suffix == '.cpp'
         obj = out / (str(src.relative_to(ROOT)).replace('/', '_') + '.o')
+        extra = []
+        if authority and src.name in ('main.cpp', 'worldio.cpp', 'server.cpp', 'physics.cpp'):
+            obj = out / ('authority_' + obj.name)
+            extra.append('-DOUTBREAK_AUTHORITY')
         if obj.exists() and obj.stat().st_mtime_ns > max(stamp, src.stat().st_mtime_ns):
             return obj
         flags = CFG['common_cxx'] + PORTS if cpp else CFG['common_c']
         # Match the native Makefile for the renderer's shared model cache.
         if src == SRC / 'rendermodel.cpp':
             flags = [*flags, '-fno-strict-aliasing']
-        cmd = ['em++' if cpp else 'emcc', *flags, '-DOUTBREAK_BROWSER_SOLO',
+        cmd = ['em++' if cpp else 'emcc', *flags, '-DOUTBREAK_BROWSER_SOLO', *extra,
                '-I' + str(out), '-Isource/src', '-Isource/src/bot', '-Isource/enet/include',
                '-c', str(src), '-o', str(obj)]
         subprocess.run(cmd, cwd=ROOT, check=True)
@@ -81,6 +81,15 @@ def build(out, profile):
     objects = [compile_one(files[0])]  # warm Emscripten ports before parallel jobs
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(os.cpu_count() or 2, 4)) as pool:
         objects.extend(pool.map(compile_one, files[1:]))
+    return objects
+
+
+def build(out, profile):
+    engine = revision('source/src', 'source/enet', 'web/build/client-config.json',
+                      'web/solo/*.py', 'tools/content', 'assets', 'apps/player/controls.cfg')
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'profile').unlink(missing_ok=True)
+    objects = compile_objects(out)
     with tempfile.TemporaryDirectory(dir=out) as stage:
         pack = Path(stage) / 'pack'
         assets(pack, out / 'blackwood.svg', profile == 'local')

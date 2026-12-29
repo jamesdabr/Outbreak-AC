@@ -2,7 +2,7 @@
 
 Blackwood **VS CPU** runs the game client and embedded simulation in **one browser tab**. Python serves files and manages optional room rosters. Closing the tab ends that simulation. Opening the same URL in another tab creates an independent game.
 
-**Online co-op** uses the same browser renderer. The [production image](../deploy/combined/Dockerfile) runs Caddy and the match process inside one web service. A [dedicated match service](../services/match/server.cjs) owns the two-player Highway Gate round and sends both browsers the same world state. [Online setup and limits](player-menu-and-online.md) cover pairing and hosting.
+**Online Blackwood** uses the same browser renderer. The [production image](../deploy/combined/Dockerfile) runs Caddy and the match process inside one web service. A [dedicated match service](../services/match/server.cjs) loads an isolated [server build](../services/match/build.py) of the same Blackwood map, game rules and Director per room. The [input and snapshot code](../source/src/matchauthority.h) assigns two human slots and leaves the remaining slots to CPUs. Each browser receives its own filtered view. [Online setup and limits](player-menu-and-online.md) cover pairing and hosting.
 
 ## Where to make a change
 
@@ -15,14 +15,14 @@ Blackwood **VS CPU** runs the game client and embedded simulation in **one brows
 | CPU behavior | [solotactics.h](../source/src/solotactics.h), [solodecisions.h](../source/src/solodecisions.h) | Aggressive, cautious, opportunist and objective profiles influence movement and combat. See the [decision scenarios](../tests/outbreak/blackwood-decisions/README.md) for coordination checks. |
 | Encounter pacing | [director.js](../apps/player/director.js), [outbreakdirector.h](../source/src/outbreakdirector.h) | Evaluate observations and propose responses. The engine applies world constraints to orders. |
 | Feedback | [field.js](../apps/player/field.js), [telemetry.js](../apps/player/telemetry.js), [combat.js](../apps/player/combat.js) | Draw the map and combat feedback and summarize the round. |
-| Online co-op | [coop.js](../apps/player/coop.js), [onlineview.h](../source/src/onlineview.h), [game.cjs](../services/match/game.cjs) | Send controls, render snapshots and simulate the shared encounter. |
+| Online Blackwood | [coop.js](../apps/player/coop.js), [onlineview.h](../source/src/onlineview.h), [game.cjs](../services/match/game.cjs) | Send controls, render snapshots and simulate a full Blackwood round. |
 | Local rooms | [lobby.js](../tools/local/lobby.js), [serve.py](../tools/local/serve.py), [lobby.py](../tools/local/lobby.py) | Poll a process-local roster over HTTP. No simulation state passes through this API. |
 
 ## Which build is running?
 
 - **Local launcher** includes the map picker, diagnostics, walkthroughs and roster prototype.
 - **Static player export** uses the same compiled game. [export_site.py](../web/solo/export_site.py) strips local HTML sections and copies the shared file list without the lobby client. The menu offers Blackwood CPU games. The Blackwood asset profile omits Desert, developer walkthrough resources and unrelated stock map models. Recon and siren props remain available during the run.
-- **Connected player** adds Online co-op when the match service answers through Caddy.
+- **Connected player** adds **Play online** when the match service answers through Caddy.
 - **Network development profile** uses a WebSocket gateway and a separate native ENet server. Follow the [network development guide](../web/DEVELOPMENT.md) for that path. It does not connect the local lobby to a shared Blackwood round.
 
 The [MVP contracts](../MVP/README.md) describe milestones and approval status. Use the running profile and its source to verify what players can do today.

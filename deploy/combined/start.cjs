@@ -7,7 +7,6 @@ const {resolve} = require('node:path');
 const root=resolve(__dirname,'../..');
 const port=process.env.PORT || '10000';
 const internal=Number(port)===8081 ? '8082' : '8081';
-const arena=process.argv[2] || resolve(root,'arena.json');
 const children=new Set(), retries=new Set();
 let stopping=false;
 
@@ -48,7 +47,7 @@ function supervise(name,command,args,env,failures=0) {
   });
 }
 
-supervise('match',process.execPath,['services/match/server.cjs',arena],
+supervise('match',process.execPath,['services/match/server.cjs'],
   {MATCH_BIND:'127.0.0.1',PORT:internal});
 supervise('web','caddy',['run','--config','deploy/client/Caddyfile','--adapter','caddyfile'],
   {PORT:port,MATCH_UPSTREAM:'127.0.0.1:'+internal,OUTBREAK_COMBINED:'1'});

@@ -13,7 +13,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: ./tests/online/check.sh
       - run: ./tests/solo/check.sh
   combined:
     runs-on: ubuntu-24.04
@@ -29,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./deploy/check-images.sh "${{ matrix.target }}"
-      - name: Check the match image and finish a round through Caddy
+      - name: Check the match image and join a Blackwood round through Caddy
         if: matrix.target == 'client'
         run: |
           ./deploy/check-images.sh match

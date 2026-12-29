@@ -55,44 +55,62 @@ static void joinPact(int a,int b,int now)
 static void updatePacts(int now)
 {
     if(!ob_browser_map::rogues || now>=outbreak_round::DURATION_MS) return;
-    // The browser submits the displayed ID only. Recheck visibility, range
-    // and both parties before committing, never substitute a different CPU.
-    int requested=EM_ASM_INT({
-        const id=Module.pactRequest ?? -1;
-        Module.pactRequest=-1;
-        return id;
-    });
-    int offer=-1;
-    if(solopartner(0)<0 && available(clients[0]))
+    // Each human sees only the offer under their own crosshair. A pact
+    // between two human survivors needs an explicit request from both.
+    bool reserved[SLOTS] = {};
+    static int acceptedUntil[humanPlayers] = {};
+    loopj(humanPlayers)
     {
-        const float yaw=(player1->yaw-90)*RAD;
-        const vec forward(cosf(yaw),sinf(yaw),0);
-        float best=.82f;
-        loopv(clients) if(i && independentPlans[i].style!=AGGRESSIVE && canPact(0,i,now,solo_pacts::RANGE))
+        int requested=EM_ASM_INT({
+            if(Module.requests) return Module.requests[$0];
+            const id=Module.pactRequest ?? -1;
+            Module.pactRequest=-1;
+            return id;
+        },j);
+        int offer=-1;
+        if(solopartner(j)<0 && available(clients[j]))
         {
-            vec delta=vec(clients[i]->state.o).sub(clients[0]->state.o);
-            client *avoid=NULL;
-            if(hostile(*clients[i],*clients[0],delta.magnitude(),now,avoid)) continue;
-            float score=forward.dot(delta)/max(.01f,sqrtf(delta.sqrxy()));
-            if(score>best) { best=score; offer=i; }
+            const float yaw=(getclient(j)->yaw-90)*RAD;
+            const vec forward(cosf(yaw),sinf(yaw),0);
+            float best=.82f;
+            loopv(clients) if(i!=j && (i<humanPlayers || independentPlans[i].style!=AGGRESSIVE) &&
+                              canPact(j,i,now,solo_pacts::RANGE))
+            {
+                vec delta=vec(clients[i]->state.o).sub(clients[j]->state.o);
+                client *avoid=NULL;
+                if(i>=humanPlayers && hostile(*clients[i],*clients[j],delta.magnitude(),now,avoid)) continue;
+                float score=forward.dot(delta)/max(.01f,sqrtf(delta.sqrxy()));
+                if(score>best) { best=score; offer=i; }
+            }
+            if(requested>=0 && requested==offer)
+            {
+                acceptedUntil[j]=now+5000;
+                if(offer>=humanPlayers || acceptedUntil[offer]>now)
+                {
+                    joinPact(j,offer,now);
+                    acceptedUntil[j]=0;
+                    if(offer<humanPlayers) acceptedUntil[offer]=0;
+                    offer=-1;
+                }
+            }
         }
-        if(requested>=0 && requested==offer)
-        {
-            joinPact(0,offer,now);
-            offer=-1;
-        }
+        if(offer>=0) reserved[offer]=true;
+#ifdef OUTBREAK_AUTHORITY
+        EM_ASM({ Module.onPact($0,$1,$2); },offer,solopartner(j),j);
+#else
+        EM_ASM({ if(Module.onPact) Module.onPact($0,$1); },offer,solopartner(j));
+#endif
     }
-    EM_ASM({ if(Module.onPact) Module.onPact($0,$1); },offer,solopartner(0));
 
     // Some cautious and objective-driven survivors pair up after meeting.
     // They never recruit the human automatically or steal the current offer.
     if(now<nextPair || now<30000 || outbreak_round::exit_open(now)) return;
     nextPair=now+2000;
-    for(int i=1;i<clients.length();i++)
+    for(int i=humanPlayers;i<clients.length();i++)
     {
-        if(i==offer || !seeksPartner(i) || solopartner(i)>=0) continue;
+        if(reserved[i] || !seeksPartner(i) || solopartner(i)>=0) continue;
         for(int j=i+1;j<clients.length();j++)
-            if(j!=offer && seeksPartner(j) && canPact(i,j,now,18))
+            if(!reserved[j] && seeksPartner(j) && canPact(i,j,now,18))
             {
                 joinPact(i,j,now);
                 break;

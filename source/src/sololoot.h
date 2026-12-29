@@ -2,6 +2,12 @@
 #define OUTBREAK_SOLO_LOOT_H
 #include "browser_map_profile.h"
 
+#ifdef OUTBREAK_AUTHORITY
+static constexpr int humanPlayers = 2;
+#else
+static constexpr int humanPlayers = 1;
+#endif
+
 namespace sololoot
 {
     void clipShot(const vec &from, vec &end);
@@ -73,7 +79,7 @@ namespace sololoot
     };
     extern kit kits[MAXCLIENTS];
     float aimRadius();
-    bool teammate(int cn);
+    bool teammate(int cn, int mover=0);
     int now();
     void grenadeinput(bool held);
     void blast(const vec &origin);

@@ -4,15 +4,16 @@ FROM emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec
 WORKDIR /build
 COPY . .
 ARG SOURCE_REVISION
-RUN OUTBREAK_REVISION="$SOURCE_REVISION" bash deploy/build-client.sh /site \
-    && python3 -B -m services.match.arena /arena.json
+RUN OUTBREAK_REVISION="$SOURCE_REVISION" OUTBREAK_ENGINE_OUT=/engine bash deploy/build-client.sh /site
 
 FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS proxy
 FROM node:22-alpine
 WORKDIR /app
 COPY --from=proxy /usr/bin/caddy /usr/bin/caddy
 COPY --from=build /site/ /srv/
-COPY --from=build /arena.json /app/arena.json
+COPY --from=build /engine/engine.cjs /engine/engine.wasm ./services/match/
+COPY apps/player/director.js apps/player/telemetry.js ./apps/player/
+COPY assets/manifests/rosters.json ./assets/manifests/
 COPY deploy/client/Caddyfile ./deploy/client/
 COPY deploy/combined/start.cjs ./deploy/combined/
 COPY services/match/*.cjs ./services/match/

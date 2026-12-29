@@ -502,7 +502,11 @@ void sendpacket(int n, int chan, ENetPacket *packet, int exclude, bool demopacke
 
         case ST_LOCAL:
 #ifdef OUTBREAK_BROWSER_SOLO
+#ifdef OUTBREAK_AUTHORITY
+            break; // Remote views consume only authoritative snapshots.
+#else
             if(n != 0) break; // CPU slots have no client packet consumer.
+#endif
 #endif
             localservertoclient(chan, packet->data, (int)packet->dataLength, demopacket);
             break;
@@ -860,9 +864,13 @@ void sendspawn(client *c)
         sololoot::start(gs);
         sololoot::kits[c->clientnum] = sololoot::kit();
     }
+#ifdef OUTBREAK_AUTHORITY
+    if(m_fourteam)
+#else
     if(c->clientnum > 0 && m_fourteam)
+#endif
     {
-        playerent *d = newclient(c->clientnum);
+        playerent *d = c->clientnum ? newclient(c->clientnum) : player1;
         copystring(d->name, c->name, MAXNAMELEN+1);
         d->team = c->team;
         d->respawn();
@@ -5880,3 +5888,8 @@ int main(int argc, char **argv)
 }
 #endif
 
+
+
+#ifdef OUTBREAK_AUTHORITY
+#include "matchauthority.h"
+#endif

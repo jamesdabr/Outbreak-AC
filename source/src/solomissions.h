@@ -95,13 +95,13 @@ namespace solo_run
         return sololoot::reachable(c,position(t),reach);
     }
 
-    static bool take(bool held)
+    static bool take(bool held, int cn)
     {
-        interaction &use = state.use[0];
+        interaction &use = state.use[cn];
         if(!held) { use = interaction(); return false; }
         if(state.hub < 0 || !clients.length()) return false;
         int now = sg->gamemillis;
-        for(task t : stations) if(usable(t,*clients[0],now))
+        for(task t : stations) if(usable(t,*clients[cn],now))
         {
             use.begin(t,now);
             return true;
@@ -109,10 +109,10 @@ namespace solo_run
         return false;
     }
 
-    static const char *prompt()
+    static const char *prompt(int cn)
     {
         if(state.hub < 0 || !active(sg->gamemillis)) return NULL;
-        const interaction &use = state.use[0];
+        const interaction &use = state.use[cn];
         static string text;
         const int now = sg->gamemillis;
         if(use.action != NONE)
@@ -121,8 +121,8 @@ namespace solo_run
                                clamp((now-use.started)*100/duration(use.action),0,100));
             return text;
         }
-        if(usable(RECON,*clients[0],now)) return "[Hold E] Recon radio · early exit intel · 5s";
-        if(usable(SIREN,*clients[0],now)) return "[Hold E] Sound siren · draw Walkers here · 3s";
+        if(usable(RECON,*clients[cn],now)) return "[Hold E] Recon radio · early exit intel · 5s";
+        if(usable(SIREN,*clients[cn],now)) return "[Hold E] Sound siren · draw Walkers here · 3s";
         return NULL;
     }
 
@@ -195,7 +195,7 @@ namespace solo_run
             log("ops",-1,state.recon,state.hub);
         }
         supplies(now);
-        if(state.use[0].action != NONE) operate(*clients[0],state.use[0].action,now);
+        loopi(humanPlayers) if(state.use[i].action != NONE) operate(*clients[i],state.use[i].action,now);
         divert(now);
     }
 

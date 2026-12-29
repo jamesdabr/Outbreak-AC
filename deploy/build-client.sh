@@ -11,3 +11,9 @@ scratch="$(mktemp -d "${TMPDIR:-/tmp}/outbreak-client.XXXXXXXX")"
 trap 'rm -rf -- "$scratch"' EXIT
 bash web/solo/compile.sh "$scratch" player
 python3 -B -m web.solo.export_site "$scratch" "$output"
+# The combined image can reuse all common engine objects from the player build.
+if [[ -n "${OUTBREAK_ENGINE_OUT:-}" ]]; then
+    python3 -B -m services.match.build "$scratch"
+    mkdir -p "$OUTBREAK_ENGINE_OUT"
+    cp "$scratch"/engine.{cjs,wasm} "$OUTBREAK_ENGINE_OUT/"
+fi

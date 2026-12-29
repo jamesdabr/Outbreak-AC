@@ -6,6 +6,13 @@
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "sololoot.h"
+
+static int controlledSurvivor(physent *mover)
+{
+    if(mover==player1) return 0;
+    if(humanPlayers>1 && mover->type==ENT_PLAYER && mover==getclient(1)) return 1;
+    return -1;
+}
 #endif
 
 float raycube(const vec &o, const vec &ray, vec &surface)
@@ -312,11 +319,15 @@ bool collide(physent *d, bool spawn, float drop, float rise)
 #ifdef OUTBREAK_BROWSER_SOLO
             // A friendly CPU cannot pin the local survivor in a doorway.
             // Keep the body solid for opponents, grenades and other CPUs.
-            if(d == player1 && sololoot::teammate(o->clientnum)) continue;
+            if(sololoot::teammate(o->clientnum,controlledSurvivor(d))) continue;
 #endif
             if(plcollide(d, o, headspace, hi, lo)) return true;
         }
-        if(d!=player1) if(plcollide(d, player1, headspace, hi, lo)) return true;
+        if(d!=player1
+#ifdef OUTBREAK_BROWSER_SOLO
+           && !sololoot::teammate(0,controlledSurvivor(d))
+#endif
+           && plcollide(d,player1,headspace,hi,lo)) return true;
     }
 
     headspace -= 0.01f;
@@ -454,7 +465,12 @@ void moveplayer(physent *pl, int moveres, bool local, int curtime)
         float chspeed = (pl->onfloor || pl->onladder || !pl->crouchedinair) ? 0.4f : 1.0f;
 
         const bool crouching = pl->crouching || (pl->eyeheight < pl->maxeyeheight && pl->eyeheight > 1.1f);
-        const float speed = curtime/(water ? 2000.0f : 1000.0f)*pl->maxspeed*(m_fourteam && pl == player1 && player1->combat.downed ? 0.22f : crouching && pl->state != CS_EDITING ? chspeed : 1.0f)*(pl==player1 && isfly ? flyspeed : 1.0f);
+#ifdef OUTBREAK_BROWSER_SOLO
+        const bool crawling=m_fourteam && controlledSurvivor(pl)>=0 && static_cast<playerent *>(pl)->combat.downed;
+#else
+        const bool crawling=m_fourteam && pl==player1 && player1->combat.downed;
+#endif
+        const float speed = curtime/(water ? 2000.0f : 1000.0f)*pl->maxspeed*(crawling ? 0.22f : crouching && pl->state != CS_EDITING ? chspeed : 1.0f)*(pl==player1 && isfly ? flyspeed : 1.0f);
         const float friction = water ? 20.0f : (pl->onfloor || isfly ? 6.0f : (pl->onladder ? 1.5f : 30.0f));
         const float fpsfric = max(friction/curtime*20.0f, 1.0f);
 

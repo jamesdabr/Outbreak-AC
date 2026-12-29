@@ -339,7 +339,7 @@ static void hurtinfected(infected &w, int damage, const vec &noise, int shooter 
     solo_event("zombieHit", shooter, target, damage, w.kind);
     // Visual recoil never changes targeting, hitboxes, speed or strike timers.
     const float distance = camera1 ? camera1->o.dist(w.o) : 1e9f;
-    const bool showHit = shooter == 0 || distance < 60;
+    const bool showHit = humanPlayers == 1 && (shooter == 0 || distance < 60);
     if(showHit)
     {
         const vec point = impact ? *impact : w.o;
@@ -472,7 +472,7 @@ bool hitinfected(client &c, shotevent &shot)
     if(headshot) amount *= 2;
     else if(hit->kind == BRUTE && shot.gun != GUN_KNIFE &&
             ray.x*sinf(hit->yaw*RAD)-ray.y*cosf(hit->yaw*RAD) < 0) amount = amount*3/4;
-    if(c.clientnum == 0) solo_event("confirm",0,-1,int(headshot),shot.gun);
+    if(c.clientnum < humanPlayers) solo_event("confirm",c.clientnum,-1,int(headshot),shot.gun);
     const bool leg = hit->kind == WALKER && shot.gun != GUN_KNIFE &&
         impact.z < hit->o.z-hit->eyeheight+1.7f;
     hurtinfected(*hit, amount, c.state.o, c.clientnum,

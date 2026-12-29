@@ -3,10 +3,10 @@
 const http = require('node:http');
 const {randomBytes} = require('node:crypto');
 const {WebSocketServer, WebSocket} = require('../../web/transport/vendor/ws-8.21.0');
-const {Ground, Match, STEP} = require('./game.cjs');
+const {Match, STEP, DURATION} = require('./game.cjs');
 
 const PATH='/online/v1';
-function createServer(ground, limit=8) {
+function createServer(limit=3) {
   const rooms=new Map(), peers=new Set();
   let draining=false;
   const server=http.createServer((req,res)=>{
@@ -35,16 +35,17 @@ function createServer(ground, limit=8) {
   }
   function enter(p,msg) {
     const name=typeof msg.name==='string' ? msg.name.trim().slice(0,20).replace(/[\p{Cc}\p{Cf}]/gu,'') : '';
+    const mode=msg.mode==='rogues'?'rogues':'squads';
     let room;
     if(msg.type==='join') {
       room=rooms.get(msg.code);
       if(!room || !room.private || room.peers.length!==1 || room.game)
         return reject(p,'This invitation is no longer available.');
     } else if(msg.type==='quick' || msg.type==='create') {
-      if(msg.type==='quick') room=[...rooms.values()].find(r=>!r.private && r.peers.length===1);
+      if(msg.type==='quick') room=[...rooms.values()].find(r=>!r.private && r.mode===mode && r.peers.length===1);
       if(!room) {
         if(rooms.size>=limit) return reject(p,'All rooms are busy. Try again shortly.');
-        room={private:msg.type==='create',code:randomBytes(18).toString('base64url'),
+        room={mode,private:msg.type==='create',code:randomBytes(18).toString('base64url'),
               peers:[],deadline:Date.now()+300000};
         rooms.set(room.code,room);
       }
@@ -59,7 +60,7 @@ function createServer(ground, limit=8) {
     }
     room.deadline=Date.now()+300000;
     for(const peer of room.peers)
-      send(peer,{type:'load',slot:peer.slot,names:room.peers.map(m=>m.name)});
+      send(peer,{type:'load',mode:room.mode,slot:peer.slot,names:room.peers.map(m=>m.name)});
   }
   function message(p,data,binary) {
     if(p.socket.readyState!==WebSocket.OPEN) return;
@@ -74,12 +75,24 @@ function createServer(ground, limit=8) {
     if(room.peers.length===2 && msg.type==='ready' && !p.ready) {
       p.ready=true;
       if(room.peers.every(peer=>peer.ready)) {
-        room.game=new Match(ground);
-        room.last=performance.now();
-        room.deadline=now+210000;
-        for(const peer of room.peers) send(peer,room.game.snapshot());
+        Match.create(room.mode).then(game=>{
+          if(!rooms.has(room.code)) return;
+          room.game=game;
+          room.last=performance.now();
+          room.deadline=Date.now()+DURATION+60000;
+          broadcast(room);
+        }).catch(error=>failed(room,error));
       }
     } else if(!room.game || !room.game.input(p.slot,msg)) reject(p,'Invalid match input.');
+  }
+  function failed(room,error) {
+    console.error('Blackwood room stopped',error);
+    if(rooms.has(room.code)) end(room,'The match stopped unexpectedly. Return to the menu to reconnect.');
+  }
+  function broadcast(room) {
+    for(const p of room.peers) if(room.game.stats[p.slot].connected) send(p,room.game.snapshot(p.slot));
+    room.game.sent();
+    if(room.game.result) end(room);
   }
   server.on('upgrade',(req,socket,head)=>{
     // Caddy preserves Host. Local development can use plain HTTP on loopback.
@@ -103,7 +116,7 @@ function createServer(ground, limit=8) {
         if(!room) return;
         if(!room.game) return end(room,'The other player left before the match started.');
         room.game.leave(p.slot);
-        if(room.game.players.every(m=>!m.connected)) end(room);
+        if(room.game.stats.every(m=>!m.connected)) end(room);
       });
     });
   });
@@ -119,13 +132,14 @@ function createServer(ground, limit=8) {
       if(!room.game) continue;
       const now=performance.now();
       if(now-room.last<STEP) continue;
-      while(now-room.last>=STEP && !room.game.result) {
-        room.last+=STEP;
-        room.game.tick();
-      }
-      const state=room.game.snapshot();
-      for(const p of room.peers) send(p,state);
-      if(state.result) end(room);
+      try {
+        // Bound catch-up work so one slow room cannot starve sibling sockets.
+        for(let n=0;n<5 && now-room.last>=STEP && !room.game.result;n++) {
+          room.last+=STEP;
+          room.game.tick();
+        }
+        broadcast(room);
+      } catch(error) { failed(room,error); }
     }
   },STEP/2);
   function stop() {
@@ -142,8 +156,7 @@ function createServer(ground, limit=8) {
 }
 
 if(require.main===module) {
-  const arena=JSON.parse(require('node:fs').readFileSync(process.argv[2] || '/app/arena.json'));
-  const {server,stop}=createServer(new Ground(arena));
+  const {server,stop}=createServer();
   server.listen(Number(process.env.PORT || 8081),process.env.MATCH_BIND || '0.0.0.0',
     ()=>console.log('Blackwood match server listening on',server.address().port));
   process.once('SIGTERM',stop);

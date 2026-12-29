@@ -1,6 +1,6 @@
 # Outbreak
 
-Outbreak is a browser survival and extraction game built on AssaultCube. Play a 15-minute Blackwood round against CPUs. Scavenge supplies, avoid infected and compete for seats at the final exit. For a two-player run, [Highway Gate co-op](docs/player-menu-and-online.md) has private invite links and Quick Play on a dedicated match server.
+Outbreak is a browser survival and extraction game built on AssaultCube. Play a 15-minute Blackwood round against CPUs or with another player online. Scavenge supplies, avoid infected and compete for seats at the final exit. [Online Squads and Rogues](docs/player-menu-and-online.md) support private invites and Quick Play.
 
 ## Play Outbreak solo on macOS or Linux
 
@@ -18,9 +18,9 @@ Press **Esc** to release the mouse and **Ctrl+C** in Terminal to stop the launch
 
 In Squads you start with a knife alongside three CPU teammates in a field of 16. In Rogues you start alone against 31 CPUs and can form a two-person pact. Press **E** near a firearm to collect it, then use **1**, **2** or the mouse wheel to equip it. Walk over a matching gun for extra reserve ammo. **3** always selects the knife. Hold **E** to swap when full, press **G** to drop a firearm and **R** to reload. Hold **Caps Lock** for the map and **Tab** for squad and total alive counts. In Blackwood Solo, the Director sets the number of seats. Defend the exit for 60 seconds, then board before the seats fill or time runs out. Open **Settings → Director logs** to copy a previous round. See the [full controls and extraction rules](web/solo/README.md).
 
-## Play online co-op locally
+## Play online locally
 
-The website and multiplayer server run in one container. Run `docker compose up --build` and open [the player menu](http://127.0.0.1:10000/) in two browser windows. Choose **Online co-op** and share a private link or select **Quick Play** in both windows. Reach Highway Gate and defend it together for 15 seconds. Stop with `docker compose down`. The separate debug launcher keeps its local roster prototype.
+The website and multiplayer server run in one container. Run `docker compose up --build` and open [the player menu](http://127.0.0.1:10000/) in two browser windows. Choose **Squads** or **Rogues**, select **Play online** and share a private link or select **Quick Play** in both windows. In Squads you start together. In Rogues you start independently. Stop with `docker compose down`. The separate debug launcher keeps its local roster prototype.
 
 ## Developer guide
 

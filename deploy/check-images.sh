@@ -38,8 +38,8 @@ elif [[ $target == match ]]; then
     docker exec "$id" sh -ec '
         test "$(wget -qO- http://127.0.0.1:17945/healthz)" = ok
         test "$(wget -qO- http://127.0.0.1:17945/online/v1/status)" = ok
-        test -s arena.json && test -s web/transport/vendor/ws-8.21.0/LICENSE
-        test ! -e tools && test ! -e packages && test ! -e apps && test ! -e source'
+        test -s services/match/engine.wasm && test -s web/transport/vendor/ws-8.21.0/LICENSE
+        test ! -e tools && test ! -e packages && test ! -e apps/player/index.html && test ! -e source'
 else
     output=$(docker logs "$id" 2>&1)
     grep -q 'LAN-only' <<<"$output"

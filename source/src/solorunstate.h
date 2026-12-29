@@ -37,7 +37,7 @@ namespace solo_run
                sg->gamemillis,event,who,site,value);
     }
     static void picked(int id, int cn);
-    static bool take(bool held);
-    static const char *prompt();
+    static bool take(bool held, int cn = 0);
+    static const char *prompt(int cn = 0);
     static void publish(int now);
 }

@@ -57,8 +57,8 @@ void processevent(client *c, shotevent &e)
     if(e.gun != GUN_KNIFE && e.gun != GUN_GRENADE) solo_director::activity(*c, false);
     // Start only after accepting and charging the shot, including a miss.
     // CPUs can still choose a loaded sidearm on their next decision.
-    if(!c->clientnum && solo_director::enabled() && !gs.mag[e.gun] && gs.ammo[e.gun] > 0)
-        sololoot::reload(0);
+    if(c->clientnum < humanPlayers && solo_director::enabled() && !gs.mag[e.gun] && gs.ammo[e.gun] > 0)
+        sololoot::reload(c->clientnum);
 #endif
     if(e.gun==GUN_PISTOL && gs.akimbomillis>sg->gamemillis) gs.gunwait[e.gun] /= 2;
     sendf(-1, 1, "ri6x", SV_SHOTFX, c->clientnum, e.gun,
@@ -116,7 +116,7 @@ void processevent(client *c, shotevent &e)
 
                 if(totalrays>maxrays) continue;
 #ifdef OUTBREAK_BROWSER_SOLO
-                if(solo_director::enabled() && c->clientnum == 0)
+                if(solo_director::enabled() && c->clientnum < humanPlayers)
                 {
                     const bool head = h.info && (e.gun == GUN_PISTOL || e.gun == GUN_ASSAULT || e.gun == GUN_SNIPER);
                     if(head && e.gun != GUN_SNIPER) damage *= 2;
@@ -124,7 +124,7 @@ void processevent(client *c, shotevent &e)
                     const bool rival = target != c && !rescueteam(*target,*c);
                     serverdamage(target,c,damage,e.gun,gib,h.dir);
                     if(rival && target->state.health < before)
-                        solo_event("confirm",0,h.target,int(head),e.gun);
+                        solo_event("confirm",c->clientnum,h.target,int(head),e.gun);
                     continue;
                 }
 #endif

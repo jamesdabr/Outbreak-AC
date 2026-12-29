@@ -12,7 +12,7 @@ async function until(check,description,timeout=10000) {
   }
 }
 
-async function run() {
+async function run(rogues) {
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,
     args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',
           '--disable-background-timer-throttling','--disable-renderer-backgrounding']});
@@ -20,7 +20,7 @@ async function run() {
   async function client(name,url=base) {
     const page=await browser.newPage({viewport:{width:1152,height:720}});
     page.setDefaultTimeout(60000);
-    page.on('pageerror',e=>errors.push(e.message));
+    page.on('pageerror',e=>{ console.error(name,e); errors.push(e.message); });
     const frames=new Map();
     page.on('websocket',ws=>ws.on('framereceived',({payload})=>{
       const m=JSON.parse(payload);
@@ -29,7 +29,10 @@ async function run() {
     }));
     await page.goto(url);
     assert.equal(await page.locator('#map,#online,#tour').count(),0);
-    if(!url.includes('#')) await page.click('#duo');
+    if(!url.includes('#')) {
+      if(rogues) await page.click('#rogues');
+      await page.click('#duo');
+    }
     await page.fill('#duoName',name);
     return {page,frames};
   }
@@ -48,22 +51,36 @@ async function run() {
     await b.page.waitForFunction(()=>document.pointerLockElement?.id==='canvas');
     await b.page.mouse.down();
     await b.page.keyboard.down('w');
-    const hasKill=()=>Array.from(a.frames.values()).find(f=>
-      f.players[1].kills && f.players[1].y<565 && b.frames.has(f.time));
-    await until(hasKill,'shared movement and a kill');
+    const start=b.frames.values().next().value;
+    assert.equal(start.players.length,rogues?32:16);
+    assert.equal(start.mode,rogues?'rogues':'squads');
+    assert.equal(start.phase,'Gather');
+    assert.equal(start.me.name,'Knife');
+    assert.equal(start.left+start.time,900000);
+    const moved=()=>Array.from(b.frames.values()).find(f=>{
+      const p=f.players[1], before=start.players[1];
+      return p.shot && Math.hypot(p.x-before.x,p.y-before.y)>1 && a.frames.has(f.time);
+    });
+    await until(moved,'shared movement and a knife attack');
     await b.page.keyboard.up('w');
     await b.page.mouse.up();
-    const frame=hasKill();
-    assert.deepEqual(b.frames.get(frame.time),frame);
-    assert.ok(frame.players[1].ammo<30);
-    await b.page.waitForFunction(()=>window.OUTBREAK_DIAGNOSTICS?.player_position[1]<565);
-    assert.match(await b.page.innerText('#duoTeam'),/Creator/);
+    const frame=moved();
+    const creator=a.frames.get(frame.time);
+    if(!rogues) assert.deepEqual(creator.players[1],frame.players[1]);
+    else assert.notEqual(creator.players[0].team,frame.players[1].team);
+    assert.equal(await b.page.textContent('#weapon'),'Knife');
+    assert.match(await b.page.textContent('#clock'),/Gather/);
+    await b.page.keyboard.down('Tab');
+    await b.page.waitForSelector('#counts');
+    assert.match(await b.page.innerText('#counts'),rogues?/1 \| 32/:/4 \| 16/);
+    await b.page.keyboard.up('Tab');
+    assert.match(await b.page.textContent('#duoTeam'),/Creator/);
     await a.page.close();
     await until(()=>Array.from(b.frames.values()).some(f=>!f.players[0].connected &&
       f.players[1].connected && f.time>frame.time && !f.result),'survivor after creator leaves');
     await b.page.waitForFunction(()=>document.getElementById('duoTeam').textContent.includes('Disconnected'));
     assert.deepEqual(errors,[]);
-    console.log('PASS independent browsers, shared hits and movement, continued play after disconnect');
+    console.log(start.mode,'PASS independent browsers, full roster, shared attacks and movement, continued play after disconnect');
   } finally { await browser.close(); }
 }
-run().catch(error=>{console.error(error);process.exitCode=1;});
+run(false).then(()=>run(true)).catch(error=>{console.error(error);process.exitCode=1;});

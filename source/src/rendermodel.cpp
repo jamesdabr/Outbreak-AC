@@ -1031,8 +1031,8 @@ void renderclient(playerent *d, const char *mdlname, const char *vwepname, int t
         anim = ANIM_LYING_DEAD | ANIM_NOINTERP | ANIM_LOOP;
         vwepname = NULL;
     }
-    bool carrying = sololoot::enabled() && d->state == CS_ALIVE && d->clientnum >= 0 && d->clientnum < MAXCLIENTS;
-    if(carrying && sololoot::pose(d->clientnum, anim, basetime, speed))
+    bool carrying = (sololoot::enabled() || ob_browser_map::online) && d->state == CS_ALIVE && d->clientnum >= 0 && d->clientnum < MAXCLIENTS;
+    if(carrying && !ob_browser_map::online && sololoot::pose(d->clientnum, anim, basetime, speed))
         anim |= ANIM_NOINTERP;
 #endif
     modelattach a[5];

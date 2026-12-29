@@ -1964,6 +1964,36 @@ static void browserpreloadmodels()
 }
 #endif
 
+#ifdef OUTBREAK_AUTHORITY
+void match_start();
+extern "C" EMSCRIPTEN_KEEPALIVE int match_init(int rogues)
+{
+    if(chdir("/outbreak") != 0) return -1;
+    ob_browser_map::checkpoint=true;
+    ob_browser_map::rogues=rogues!=0;
+    pushscontext(IEXC_CFG);
+    persistidents=false;
+    initing=NOT_INITING;
+    entropy_init(uint(time(NULL)));
+    enet_initialize();
+    initclient();
+    extern int nextmode;
+    gamemode=nextmode=GMODE_OUTBREAKTEAMS;
+    setvar("autodownload",0);
+    initserver(false);
+    extern void *downloaddemomenu;
+    downloaddemomenu=addmenu("__outbreak_map_lifecycle",NULL,false);
+    empty_world(7,true);
+    extern string clientmap;
+    copystring(clientmap,ob_browser_map::name());
+    int res=load_world(clientmap);
+    if(res || !ob_browser_map::startup_loaded(res,getclientmap(),hdr.maprevision,maploaded)) return -2;
+    resetcamera();
+    match_start();
+    return 1;
+}
+#endif
+
 static int browsermain()
 {
     browserphase = "loading";

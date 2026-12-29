@@ -145,7 +145,7 @@ namespace solo
 #include "solomissions.h"
 
 // Resolve at the physics position, even if the thrower has switched weapons.
-void sololoot::blast(const vec &origin)
+static void grenadeBlast(const vec &origin, int owner)
 {
     if(!solo_director::enabled() || !clients.inrange(0) || intermission) return;
     const auto damage = [&](const vec &body)
@@ -161,7 +161,7 @@ void sololoot::blast(const vec &origin)
         if(!w.hp) continue;
         vec body(w.o); body.z -= w.eyeheight*.5f;
         int amount = damage(body);
-        if(amount) solo::hurtinfected(w,amount,origin);
+        if(amount) solo::hurtinfected(w,amount,origin,owner);
         else if(!w.strike && w.focus < 0 && origin.dist(body) <= 96) solo::investigate(w,origin,sg->gamemillis);
     }
     loopv(clients)
@@ -170,9 +170,11 @@ void sololoot::blast(const vec &origin)
         if(!solo::attackable(c)) continue;
         vec body(c->state.o); body.z += 2;
         int amount = damage(body);
-        if(amount) serverdamage(c,clients[0],amount,GUN_GRENADE,false);
+        if(amount) serverdamage(c,clients[owner],amount,GUN_GRENADE,false);
     }
 }
+
+void sololoot::blast(const vec &origin) { grenadeBlast(origin,0); }
 
 namespace solo
 {
@@ -1027,7 +1029,7 @@ namespace solo
             else if(!updateclientteam(cpu.clientnum, TEAM_ANYACTIVE, FTR_INFO)) fatal("CPU team allocation failed");
         }
         updatePacts(now);
-        for(int i = 1; i < roster; ++i)
+        for(int i = humanPlayers; i < roster; ++i)
         {
             client &c = *clients[i];
             brain &b = minds[i];

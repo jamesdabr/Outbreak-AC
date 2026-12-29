@@ -1106,11 +1106,12 @@ int effective_stencilshadow = 0;
 
 #ifdef OUTBREAK_BROWSER_SOLO
 // Draw in world space with depth testing so cover hides the attack cues.
+namespace onlineview { void zones(void (*)(const vec &,float,float)); }
 static void predatoreffects()
 {
     typedef predator_actor P;
     P &p = predator();
-    const bool live = !ob_browser_map::walkthrough;
+    const bool live = ob_browser_map::online || !ob_browser_map::walkthrough;
     if(!live && !p.pool && !p.wave && p.stage != P::WINDUP && p.stage != P::SPIT && p.stage != P::SCREAM && p.stage != P::SLAM) return;
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -1130,7 +1131,8 @@ static void predatoreffects()
     if(live)
     {
         extern void renderinfectionzones(void (*)(const vec &,float,float));
-        renderinfectionzones(ring);
+        if(ob_browser_map::online) onlineview::zones(ring);
+        else renderinfectionzones(ring);
     }
     vec base(p.o);
     base.z += .08f-p.eyeheight;
@@ -1329,7 +1331,7 @@ void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
     glDisable(GL_FOG);
     glDisable(GL_TEXTURE_2D);
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(ob_browser_map::predator_fight() || (ob_browser_map::checkpoint && !ob_browser_map::walkthrough)) predatoreffects();
+    if(ob_browser_map::online || ob_browser_map::predator_fight() || (ob_browser_map::checkpoint && !ob_browser_map::walkthrough)) predatoreffects();
 #endif
 
     if(editmode)

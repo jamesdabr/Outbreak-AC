@@ -95,7 +95,7 @@ static void updatecontrol(int now)
                         if(!advance(w,delta,min(.25f,left))) break;
                 }
             }
-            if(w.kind == STALKER)
+            if(w.kind == STALKER && (humanPlayers == 1 || i >= humanPlayers))
                 r.taps = i ? (now-r.started)/650 : EM_ASM_INT({ return Module.shakes|0; });
             if(!active || !available(clients[i]) || !w.hp || now >= r.until || r.taps >= 4 ||
                !inreach(w,*clients[i],5)) releasehold(i,now);
