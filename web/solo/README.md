@@ -79,11 +79,11 @@ The recordings in `radio/` were synthesized offline using Kokoro v1.0 with a ble
 
 **Settings → Gunfire volume** controls gunshots and grenade sounds independently of music. Your shots play in the center. Nearby CPU shots pan with your facing direction and fade with distance, reaching silence at 120 map units. The browser remembers both volume settings.
 
-[Listen to the 79-second sampler](../../apps/player/score/Blackwood-preview.mp3) or open **Settings → Preview soundtrack** and choose any of the eleven tracks. The menu theme begins on your first click or key press. Set **Music volume** to zero for silence. The browser saves that setting separately from Predator encounter sounds.
+In the local launcher, open **Settings → Preview soundtrack** and choose any of the eleven tracks. The menu theme begins on your first click or key press. Set **Music volume** to zero for silence. The browser saves that setting separately from Predator encounter sounds.
 
 The score follows your survivor in Blackwood Solo. Nearby active Walkers bring in a heartbeat. Six or more within 46 units trigger the horde rhythm. A Predator within 55 units takes priority, with a brief silence before the Apex. The extraction area has its own theme. Elimination plays a final heartbeat once, while successful extraction fades the score out.
 
-The tracks are original stereo recordings synthesized from the arrangements in [render.cjs](../../apps/player/score/render.cjs). The launcher serves the included Ogg files directly. Regeneration is optional and uses Node and FFmpeg with libvorbis via `node tests/solo/score/render.cjs`.
+The tracks are original stereo recordings synthesized from the arrangements in [render.cjs](../../apps/player/score/render.cjs). The launcher serves the included Ogg files directly. Regeneration is optional and uses Node and FFmpeg with libvorbis via `node apps/player/score/render.cjs`.
 
 ## Optional tasks during Make the Run
 
