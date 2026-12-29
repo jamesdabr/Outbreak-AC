@@ -1662,7 +1662,8 @@ EM_JS(void, browserfoundationmetrics, (int frames, int rendered, int actor, doub
 #endif
 
 #ifdef OUTBREAK_BROWSER_SOLO
-namespace ob_browser_map { bool checkpoint, walkthrough, rogues; int walksite; }
+namespace ob_browser_map { bool checkpoint, walkthrough, rogues, online; int walksite; }
+#include "onlineview.h"
 EM_JS(void, publishgraphics, (double start, double sim, double visibility, double terrain, double props,
     double actors, double items, double end, double x, double y, double z, double yaw, double pitch,
     int draws, int vertices, int models, int rejected, const char *nearModel, double ray, int full, int medium, int low, int distant), {
@@ -1696,7 +1697,8 @@ static void browserrendered()
 {
     ++browserrenderedframes; // called only after the actual game draw returns
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(player1 && m_fourteam)
+    if(ob_browser_map::online) onlineview::waypoint();
+    else if(player1 && m_fourteam)
     {
         extern void solowaypoint();
         solowaypoint();
@@ -1812,6 +1814,10 @@ static void mainloopframe()
     updateworld(curtime, lastmillis); // pre-ACTIVE control/parsers must run at lastmillis zero
     if(!browserrunning) return;
 #else
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::online) onlineview::frame();
+    else
+#endif
     if(lastmillis) updateworld(curtime, lastmillis);
 #endif
 
@@ -1820,6 +1826,9 @@ static void mainloopframe()
 #if defined(__EMSCRIPTEN__) && defined(OUTBREAK_NETWORK_CLIENT) && !defined(STANDALONE)
     // Remote client has no embedded-server simulation or fallback slice.
 #else
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(!ob_browser_map::online)
+#endif
     serverslice(0);
 #endif
 
@@ -1962,7 +1971,8 @@ static int browsermain()
     if(chdir("/outbreak") != 0) fatal("Cannot enter required browser virtual directory /outbreak");
 #ifdef OUTBREAK_BROWSER_SOLO
     ob_browser_map::checkpoint = EM_ASM_INT({ return Module.checkpoint ? 1 : 0; });
-    ob_browser_map::walkthrough = EM_ASM_INT({ return Module.walkthrough ? 1 : 0; });
+    ob_browser_map::online = ob_browser_map::checkpoint && EM_ASM_INT({ return Module.coop ? 1 : 0; });
+    ob_browser_map::walkthrough = ob_browser_map::online || EM_ASM_INT({ return Module.walkthrough ? 1 : 0; });
     ob_browser_map::rogues = ob_browser_map::checkpoint && !ob_browser_map::walkthrough &&
         EM_ASM_INT({ return Module.rogues ? 1 : 0; });
     ob_browser_map::walksite = clamp(EM_ASM_INT({ return Module.walksite | 0; }), 0, ob_browser_map::predator_lineup);
@@ -2101,7 +2111,11 @@ static int browsermain()
         loopi(4) preload(predators[i], i == 3 ? 1 : 3);
     }
 #endif
-    localconnect(); // real deferred local handshake; never standalone multiplayer proof
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::online) onlineview::start();
+    else
+#endif
+    localconnect(); // Solo only
 #endif
     resetcamera();
     inputgrab(false);

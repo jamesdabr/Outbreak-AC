@@ -1,32 +1,46 @@
-# Blackwood player menu and multiplayer plan
+# Blackwood online co-op
 
-## Try the first build
+## Play Highway Gate
 
-Run `./play-browser.sh` for the local menu. Select Blackwood, then Squads or Rogues. VS CPU launches the existing browser simulation. The map picker, walkthrough, soundtrack preview, FPS display and Director logs remain local tools.
+Run `docker compose up --build` from the repository root. Open [the player menu](http://127.0.0.1:10000/) in two browser windows. The local address works only on this machine. For two different machines, both players need the same HTTPS deployment.
 
-Choose **Online → Create private room** and open the invite in a second tab on the same computer. The second player can enter a name and join. The first player can lock the roster once someone joins. If the host leaves, the next participant becomes host. The link grants entry to an open room. Each tab receives a separate membership token.
+1. Select **Online co-op**. Enter a display name or leave it blank.
+2. Choose **Create private room** and send the link to one friend. They open the link and select **Join invited game**. Alternatively, both players choose **Quick Play** to pair automatically. The public queue never fills a private room.
+3. Wait for both browsers to load Blackwood. Click the game to capture the mouse. Use **WASD** to move, aim with the mouse, hold **left click** to fire and press **R** to reload. You start with a rifle and unlimited reserve ammunition.
+4. Follow the marker north. Stay on the highway and keep both survivors inside the gate for 15 continuous seconds. Leaving the gate resets progress. Hold **F** beside a downed partner for three seconds to revive them. The team loses if everyone goes down or the three-minute timer expires.
+5. Use **Esc** and **Back to menu** to leave. A departure during loading cancels the pair. Once the round starts, the remaining player can finish alone. Returning to the menu requires a new room.
 
-For **Quick Play**, open two tabs on the same launcher URL, select the same mode and join the queue in both. The local server puts players into the oldest open public room for their mode. The second arrival starts a 30-second countdown. More players can join during it. Losing the second player cancels it. A lone player who has waited 30 seconds can explicitly leave and start a CPU game.
+This encounter uses the Highway Gate stretch of Blackwood. Full-map Squads and Rogues, the 15-minute Director, scavenging, CPU squads and the multi-exit finale remain in **Play vs CPU**.
 
-The [roster manifest](../assets/manifests/rosters.json) sets 16 seats in Squads and 32 in Rogues, including the player. Two humans leave 30 CPU seats in Rogues. A locked room stops accepting players. No bots spawn or game starts there. Membership expires after 15 seconds without a poll. Rooms are in memory and disappear on restart. The launcher binds to loopback, so invites work only on the same machine.
+## How the two containers work
 
-## Player package
-
-Run `./deploy/build-client.sh` with a fresh output directory, then preview with `python3 -m http.server 8080 --bind 127.0.0.1 --directory deploy/out/site`. Open `http://127.0.0.1:8080/`. The default output directory must not already exist. Pass a new path as the first argument to build again and serve that path instead.
-
-The exporter removes local HTML regions and omits the lobby client. Both builds use the same engine and gameplay scripts. Only Blackwood Squads and Rogues against CPUs appear in the player menu. Verify both launch and settings work. Before public distribution, confirm asset permissions and review the bundled data separately from the visible menu.
-
-Run `python3 -B -m unittest tests/solo/site_files_test.py` and `python3 -B -m unittest tests/solo/lobby_test.py` for packaging and matchmaking checks.
-
-With Playwright and Chromium available, run the two-browser check against both running servers. Substitute the launcher URL printed by the local script if the default port is busy. Set `CHROMIUM_PATH` to use a custom browser executable.
-
-```sh
-node tests/solo/menu-smoke.cjs http://127.0.0.1:54614/ http://127.0.0.1:8080/
+```text
+Browser A ─┐                         ┌─ Blackwood files and CPU game
+           ├─ HTTPS / WSS ── Caddy ──┤
+Browser B ─┘                         └─ /online/* ── private match service
 ```
 
-## Next milestones
+[The player](../apps/player/coop.js) shows Online only after a successful same-origin `HEAD /online/v1/status` with `X-Outbreak-Match: 1`. A static export and a standalone player container remain playable against CPUs. [Caddy](../deploy/client/Caddyfile) forwards `/online/*` to `MATCH_UPSTREAM`. The match port stays internal. See [packaging and Render setup](../deploy/README.md).
 
-1. **Shared Blackwood match.** Trace the browser-embedded simulation and move match ownership to a headless process. Start with two clients on one map. Give each a distinct player slot and send inputs to the server. Verify movement, damage, loot, CPU decisions and the extraction clock agree on both clients. The existing native Desert test alone cannot demonstrate this.
-2. **Private playtest.** Connect a locked room to one supervised match. Issue short-lived per-player admission tickets, validate them at the WebSocket gateway and keep native game ports private. Implement disconnect, rejoin, match end and cleanup. Verify a host leaving cannot terminate the other player's round. Test a second machine before exposing Online.
-3. **Render staging.** Serve the player package as a static site. Run the lobby API, gateway and supervised match on one Docker web service initially. Configure allowed origins, capacity, health checks and shutdown handling. A room is an in-memory record, so creating one requires no Render deployment. Start with one active match and show a busy state when full. Measure CPU, memory, latency and bandwidth before raising capacity.
-4. **Quick Play release.** Reuse private match admission for public rooms. Confirm human limits, team allocation and CPU backfill against the shared simulation. Add abuse controls, connection limits and queue metrics. Test the last seat, canceled countdowns, concurrent starts, a full server and restart recovery. Enable public matchmaking only after these pass. Multiple instances will also need shared room discovery and routing to the instance hosting each match.
+[The match service](../services/match/server.cjs) accepts same-origin WebSockets at `/online/v1`. The first message selects `quick`, `create` or `join`. The private code travels in the invite URL fragment and the join message. Anyone with an unused link can take the second seat. Once paired, each player receives a slot, loads the engine and sends `ready`. The server starts the clock after both are ready.
+
+[The simulation](../services/match/game.cjs) advances at 20 Hz. Browsers send movement, aim and buttons. The service computes collisions against [ground generated from Blackwood](../services/match/arena.py), Walker movement, hits, health, reloading, revives, the clock and the outcome. Both clients receive the same snapshots. [The browser renderer](../source/src/onlineview.h) draws the local character, partner and Walkers without running a second simulation.
+
+Use **one match instance**. It holds eight two-player rooms in memory, including waiting and loading rooms. Finding a partner and loading each have a five-minute limit. A restart loses rooms. There is no reconnect, cross-instance routing, persistent identity, ranking or CPU backfill. A private room uses the same running service as Quick Play. Creating a room never starts a container.
+
+## Verify changes
+
+Run `./tests/online/check.sh` with Python 3.10+ and Node 22 to exercise the simulation and WebSockets on loopback. The server uses the repository's vendored WebSocket library. With Compose running, finish a real round and check two independent browser contexts.
+
+```sh
+node tests/online/round.cjs
+node tests/online/browser.cjs
+```
+
+The browser check needs Playwright and Chromium. Set `CHROMIUM_PATH` to override the browser executable. Either script accepts a player URL as its first argument. Run the Quick Play check in an isolated environment because it consumes two public queue entries. Stop local containers with `docker compose down`. Before widening access, test two different networks and measure latency, CPU and bandwidth under concurrent play.
+
+## Local development menu
+
+`./play-browser.sh` keeps the map picker, walkthroughs, diagnostics and the [local lobby prototype](../tools/local/lobby.py). That prototype tests larger Squads and Rogues rosters on one computer and ends at roster lock. It uses the [launcher API](API.md). It is separate from the two-player service.
+
+Run `node tests/solo/menu-smoke.cjs http://127.0.0.1:54614/ http://127.0.0.1:8080/` against the launcher and a [standalone player preview](WORKFLOWS.md). Substitute the launcher URL if the first port is busy.

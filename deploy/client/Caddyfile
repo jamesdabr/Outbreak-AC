@@ -6,13 +6,18 @@
 
 http://:{$PORT:10000} {
 	bind 0.0.0.0
-	root * /srv
+	root * {$SITE_ROOT:/srv}
 	header {
 		Cache-Control "no-cache"
 		X-Content-Type-Options "nosniff"
 	}
 	header *.wasm Content-Type application/wasm
 	respond /healthz "ok" 200
+	handle /online/* {
+		@offline expression `"{$MATCH_UPSTREAM:off}" == "off"`
+		respond @offline "Online unavailable" 503
+		reverse_proxy {$MATCH_UPSTREAM:127.0.0.1:8081}
+	}
 	encode zstd gzip
 	file_server
 }

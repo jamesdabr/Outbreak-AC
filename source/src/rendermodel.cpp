@@ -6,6 +6,7 @@
 #include "predator.h"
 #include <emscripten/emscripten.h>
 #include "outbreaklayout.h"
+namespace onlineview { void render(); }
 #endif
 
 VARP(animationinterpolationtime, 0, 150, 1000);
@@ -1025,6 +1026,11 @@ void renderclient(playerent *d, const char *mdlname, const char *vwepname, int t
     else                                            { anim = (d->crouching ? ANIM_CROUCH_WALK : ANIM_RUN)|ANIM_LOOP; speed = 1860/d->maxspeed; }
     if(d->move < 0)                                 { anim |= ANIM_REVERSE; }
 #ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::online && d->combat.downed)
+    {
+        anim = ANIM_LYING_DEAD | ANIM_NOINTERP | ANIM_LOOP;
+        vwepname = NULL;
+    }
     bool carrying = sololoot::enabled() && d->state == CS_ALIVE && d->clientnum >= 0 && d->clientnum < MAXCLIENTS;
     if(carrying && sololoot::pose(d->clientnum, anim, basetime, speed))
         anim |= ANIM_NOINTERP;
@@ -1176,6 +1182,7 @@ void renderclientp(playerent *d)
 void renderclients()
 {
 #ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::online) onlineview::render();
     extern void renderinfected();
     if(ob_browser_map::checkpoint && !ob_browser_map::walkthrough) renderinfected();
     if(ob_browser_map::predator_preview())

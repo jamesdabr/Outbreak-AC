@@ -55,6 +55,7 @@ async function run() {
     for (const [mode,counts] of [['squads','4 | 16'], ['rogues','1 | 32']]) {
       const page = await open(preview);
       assert.equal(await page.locator('#map,#online,#tour,#history').count(), 0);
+      assert.equal(await page.isVisible('#duo'),false);
       await page.click('#settings');
       await page.click('#options button');
       await page.click('#'+mode);

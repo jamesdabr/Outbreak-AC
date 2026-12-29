@@ -1,0 +1,8 @@
+**
+!tools/content/checkpoint.py
+!services/match/arena.py
+!services/match/*.cjs
+!web/transport/vendor/ws-8.21.0/index.js
+!web/transport/vendor/ws-8.21.0/package.json
+!web/transport/vendor/ws-8.21.0/LICENSE
+!web/transport/vendor/ws-8.21.0/lib/*.js

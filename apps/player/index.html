@@ -204,6 +204,16 @@ dialog button+button{margin-left:2em}
 #members{max-height:26vh;overflow:auto;overflow-wrap:anywhere}
 #roomStatus{margin:16px 0}
 #lobby #leave{border-top:1px solid var(--line);width:100%;color:white}
+#duo{width:min(100%,345px);margin-top:12px;padding:13px 20px;display:flex;justify-content:space-between;align-items:center;border:1px solid var(--lime);background:#0b1616cc;font-weight:700}
+#duo small,#duoRoom button{color:var(--lime)}
+#duoRoom{width:min(460px,92vw)}
+#duoRoom p{font-size:15px;margin-bottom:16px}
+#duoRoom input{display:block;width:100%;border:1px solid var(--line);background:var(--ink);padding:10px;margin:6px 0 12px}
+#duoRoom button{font-weight:bold;padding:10px 0}
+#duoRoom button:hover{color:white}
+#duoRoom #duoBack{border-top:1px solid var(--line);width:100%;color:white}
+#duoRoom #duoStatus{margin-top:12px;color:var(--lime)}
+#duoTeam{top:4%;left:2%;padding:6px 10px;background:#111b1bdd;border-left:3px solid var(--lime)}
 </style>
 <section id="menu">
 <header><div class="brand"><i></i>OUTBREAK</div><button id="settings">Settings &nbsp; ⚙</button></header>
@@ -213,6 +223,7 @@ dialog button+button{margin-left:2em}
 <h1 id="heading">Blackwood<br>extraction</h1>
 <p id="briefing">Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.</p>
 <button id="start">Play vs CPU <span>⟶</span></button>
+<button id="duo" hidden>Online co-op <small>2 players ↗</small></button>
 <!-- local:start -->
 <div id="tour"><label for="site">Walkthrough start</label>
 <select id="site"><option value="0">A · Highway gate</option><option value="1">B · Emergency helipad</option><option value="2">C · Railway yard</option>
@@ -288,6 +299,20 @@ dialog button+button{margin-left:2em}
 </dialog>
 <script defer src="lobby.js"></script>
 <!-- local:end -->
+<dialog id="duoRoom" aria-labelledby="duoTitle">
+  <div class="tag">Online co-op · Playtest</div>
+  <h2 id="duoTitle">Highway Gate</h2>
+  <p>Two survivors, three minutes. Follow the highway north. Hold the marked gate together for 15 seconds to extract.</p>
+  <p>Move with WASD, aim with the mouse and hold fire to shoot. R reloads your rifle. Hold F beside a downed partner to revive them.</p>
+  <div id="duoSetup">
+    <label>Display name <input id="duoName" maxlength="20" placeholder="Survivor"></label>
+    <button id="duoQuick">Quick Play</button><button id="duoCreate">Create private room</button>
+    <button id="duoJoin" hidden>Join invited game</button>
+  </div>
+  <div id="duoLink" hidden><label>Invite a friend <input id="duoUrl" readonly></label><button id="duoCopy">Copy link</button></div>
+  <p id="duoStatus" role="status"></p>
+  <button id="duoBack">Back to menu</button>
+</dialog>
 <dialog id="options">
 <form method="dialog"><div class="tag">VS CPU</div><h2>Settings</h2>
 <label>Mouse sensitivity <output id="value">3</output><input type="range" id="sense" min="0.5" max="10" value="3" step="0.5"></label>
@@ -316,6 +341,7 @@ dialog button+button{margin-left:2em}
 <div id="stage">
 <canvas id="canvas" width="960" height="540" tabindex="0" aria-label="Outbreak solo match"></canvas>
 <div id="hud" hidden>
+  <div id="duoTeam" hidden></div>
   <div id="pactOffer" hidden></div>
   <div id="squadPins" aria-hidden="true"></div><div id="squadColumn"><span id="rogueStatus" hidden>ROGUE</span><div id="squad"></div><div id="combatFeed"></div></div>
   <div id="field" hidden><div id="radar"><img id="terrain" src="blackwood.svg" alt=""><i id="heading"></i></div><span id="zone"></span></div>
@@ -672,7 +698,7 @@ var Module = {
   onSolo(round, action, cpus, ours, total, x, y, yaw, time, health, armour, weapon, magazine, reserve, alive, slots = 0, equipped = 0, first = 0, second = 1, grenades = 0, lives = -1, spread = 0) {
     if(failed) return;
     if(!world.hidden) showPosition();
-    if(!ready && (Module.walkthrough ? total > 0 : cpus + 1 === BlackwoodDirector.rosterSize(Module.rogues))) { ready = true; capture(); }
+    if(!ready && ((Module.coop || Module.walkthrough) ? total > 0 : cpus + 1 === BlackwoodDirector.rosterSize(Module.rogues))) { ready = true; capture(); }
     const counts = ours+' | '+total;
     if(byId('counts').textContent !== counts) byId('counts').textContent = counts;
     if(Module.director && ready) radio.clock(time);
@@ -764,10 +790,10 @@ function launch(walkthrough) {
   Gunfire.init(music.unlock());
   Module.checkpoint = map.value === 'checkpoint';
   Module.walkthrough = walkthrough;
-  Module.rogues=Module.checkpoint && !walkthrough && rogues;
+  Module.rogues=Module.checkpoint && !walkthrough && !Module.coop && rogues;
   if(Module.rogues) byId('aliveLabel').textContent='Your group alive | Total alive';
   byId('fpsMeter').hidden=!Module.checkpoint || !showFps?.checked;
-  if(Module.checkpoint && !walkthrough && window.BlackwoodDirector)
+  if(Module.checkpoint && !walkthrough && !Module.coop && window.BlackwoodDirector)
     Module.director = BlackwoodDirector.observe(result => {
       window.OUTBREAK_DIRECTOR = result;
       if(result) {
@@ -799,4 +825,5 @@ function launch(walkthrough) {
   document.body.appendChild(script);
 };
 </script>
+<script src="coop.js"></script>
 </html>

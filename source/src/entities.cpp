@@ -318,6 +318,7 @@ void renderentities()
 {
     if(editmode && !cleanedit) return;
 #ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::online) return; // This encounter uses server-owned supplies.
     if(sololoot::enabled()) sololoot::renderdrops();
 #endif
     loopv(ents)

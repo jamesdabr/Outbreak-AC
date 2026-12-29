@@ -2,8 +2,8 @@
 # No registry push, host networking, published ports or cloud deployment.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-target=${1:?specify client or server}
-case "$target" in client|server) ;; *) exit 2 ;; esac
+target=${1:?specify client, match or server}
+case "$target" in client|match|server) ;; *) exit 2 ;; esac
 image="outbreak-$target:check"
 docker build --platform linux/amd64 --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" \
     -f "deploy/$target/Dockerfile" -t "$image" .
@@ -14,7 +14,7 @@ cleanup() {
 }
 trap cleanup EXIT
 for i in {1..30}; do
-    if [[ $target == client ]]; then
+    if [[ $target != server ]]; then
         if docker exec "$id" wget -qO- http://127.0.0.1:17945/healthz | grep -qx ok; then break; fi
     else
         if docker logs "$id" 2>&1 | grep -q 'read 1 map rotation entries'; then break; fi
@@ -28,11 +28,18 @@ if [[ $target == client ]]; then
         base=http://127.0.0.1:17945
         test "$(wget -qO- "$base/healthz")" = ok
         wget -S -O /dev/null "$base/game.wasm" 2>&1 | grep -i "content-type: application/wasm"
-        test -s game.data && test -s notices/enet.txt
+        test -s game.data && test -s notices/enet.txt && test -s coop.js
+        if wget -qO- "$base/online/v1/status"; then exit 1; fi
         ! grep -E "id=\"(online|walk|map)\"|lobby.js" index.html
         for file in lobby.js checkpoint.svg desert.jpg game.cpp .git/config; do
             test ! -e "$file"
         done'
+elif [[ $target == match ]]; then
+    docker exec "$id" sh -ec '
+        test "$(wget -qO- http://127.0.0.1:17945/healthz)" = ok
+        test "$(wget -qO- http://127.0.0.1:17945/online/v1/status)" = ok
+        test -s arena.json && test -s web/transport/vendor/ws-8.21.0/LICENSE
+        test ! -e tools && test ! -e packages && test ! -e apps && test ! -e source'
 else
     output=$(docker logs "$id" 2>&1)
     grep -q 'LAN-only' <<<"$output"
