@@ -1,4 +1,4 @@
-// Run against the two-service deployment with Playwright and Chromium.
+// Run against the combined or split deployment with Playwright and Chromium.
 'use strict';
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');

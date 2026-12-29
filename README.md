@@ -20,7 +20,7 @@ In Squads you start with a knife alongside three CPU teammates in a field of 16.
 
 ## Play online co-op locally
 
-Run `docker compose up --build` and open [the player menu](http://127.0.0.1:10000/) in two browser windows. Choose **Online co-op** and share a private link or select **Quick Play** in both windows. Reach Highway Gate and defend it together for 15 seconds. Stop with `docker compose down`. The separate debug launcher keeps its local roster prototype.
+The website and multiplayer server run in one container. Run `docker compose up --build` and open [the player menu](http://127.0.0.1:10000/) in two browser windows. Choose **Online co-op** and share a private link or select **Quick Play** in both windows. Reach Highway Gate and defend it together for 15 seconds. Stop with `docker compose down`. The separate debug launcher keeps its local roster prototype.
 
 ## Developer guide
 
@@ -30,7 +30,7 @@ Run `docker compose up --build` and open [the player menu](http://127.0.0.1:1000
 - [Workflows](docs/WORKFLOWS.md) covers play, local rooms and the static player export.
 - [API](docs/API.md), [storage](docs/DATABASE.md) and [configuration](docs/CONFIGURATION.md) cover the launcher and its dependencies.
 
-For a local static export, the private Linux server image and the Render preparation checklist, see [Packaging Outbreak](deploy/README.md). The Solo launcher does not require Docker.
+For the single-service Render deployment, optional split containers and static exports, see [Packaging Outbreak](deploy/README.md). The Solo launcher does not require Docker.
 
 ## Upstream code and assets
 

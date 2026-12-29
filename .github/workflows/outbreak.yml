@@ -15,6 +15,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: ./tests/online/check.sh
       - run: ./tests/solo/check.sh
+  combined:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./deploy/check-combined.sh
   containers:
     runs-on: ubuntu-24.04
     strategy:
@@ -29,6 +34,7 @@ jobs:
         run: |
           ./deploy/check-images.sh match
           export SOURCE_REVISION="$(git rev-parse HEAD)"
+          export COMPOSE_FILE=compose.split.yaml
           trap 'docker compose down' EXIT
           docker compose up --build --wait
           node tests/online/round.cjs

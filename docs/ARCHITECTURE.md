@@ -2,7 +2,7 @@
 
 Blackwood **VS CPU** runs the game client and embedded simulation in **one browser tab**. Python serves files and manages optional room rosters. Closing the tab ends that simulation. Opening the same URL in another tab creates an independent game.
 
-**Online co-op** uses the same browser renderer. A [dedicated match service](../services/match/server.cjs) owns the two-player Highway Gate round and sends both browsers the same world state. [Online setup and limits](player-menu-and-online.md) cover pairing and hosting.
+**Online co-op** uses the same browser renderer. The [production image](../deploy/combined/Dockerfile) runs Caddy and the match process inside one web service. A [dedicated match service](../services/match/server.cjs) owns the two-player Highway Gate round and sends both browsers the same world state. [Online setup and limits](player-menu-and-online.md) cover pairing and hosting.
 
 ## Where to make a change
 

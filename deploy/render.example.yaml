@@ -1,27 +1,11 @@
-# Optional Blueprint for a new environment. For an existing player service,
-# follow deploy/README.md to avoid creating a second public site.
+# One service for a fresh environment. For the existing site, change its
+# Dockerfile path in place as described in deploy/README.md.
 services:
-  - type: pserv
-    name: outbreak-match
-    runtime: docker
-    plan: starter
-    numInstances: 1
-    autoDeployTrigger: 'off'
-    dockerfilePath: ./deploy/match/Dockerfile
-    dockerContext: .
-    envVars:
-      - key: PORT
-        value: "8081"
   - type: web
     name: outbreak-player
     runtime: docker
+    numInstances: 1
     autoDeployTrigger: 'off'
-    dockerfilePath: ./deploy/client/Dockerfile
+    dockerfilePath: ./deploy/combined/Dockerfile
     dockerContext: .
     healthCheckPath: /healthz
-    envVars:
-      - key: MATCH_UPSTREAM
-        fromService:
-          type: pserv
-          name: outbreak-match
-          property: hostport

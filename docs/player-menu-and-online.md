@@ -12,15 +12,15 @@ Run `docker compose up --build` from the repository root. Open [the player menu]
 
 This encounter uses the Highway Gate stretch of Blackwood. Full-map Squads and Rogues, the 15-minute Director, scavenging, CPU squads and the multi-exit finale remain in **Play vs CPU**.
 
-## How the two containers work
+## How the game connects
 
 ```text
 Browser A ─┐                         ┌─ Blackwood files and CPU game
            ├─ HTTPS / WSS ── Caddy ──┤
-Browser B ─┘                         └─ /online/* ── private match service
+Browser B ─┘                         └─ /online/* ── local match process
 ```
 
-[The player](../apps/player/coop.js) shows Online only after a successful same-origin `HEAD /online/v1/status` with `X-Outbreak-Match: 1`. A static export and a standalone player container remain playable against CPUs. [Caddy](../deploy/client/Caddyfile) forwards `/online/*` to `MATCH_UPSTREAM`. The match port stays internal. See [packaging and Render setup](../deploy/README.md).
+[The player](../apps/player/coop.js) shows Online only after a successful same-origin `HEAD /online/v1/status` with `X-Outbreak-Match: 1`. A static export and a standalone player container remain playable against CPUs. The [combined image](../deploy/combined/Dockerfile) runs [Caddy](../deploy/client/Caddyfile) and the match server together. The launcher routes `/online/*` to a loopback port inside the container. The optional split setup connects the same two processes over a private network. See [packaging and Render setup](../deploy/README.md).
 
 [The match service](../services/match/server.cjs) accepts same-origin WebSockets at `/online/v1`. The first message selects `quick`, `create` or `join`. The private code travels in the invite URL fragment and the join message. Anyone with an unused link can take the second seat. Once paired, each player receives a slot, loads the engine and sends `ready`. The server starts the clock after both are ready.
 
@@ -37,7 +37,7 @@ node tests/online/round.cjs
 node tests/online/browser.cjs
 ```
 
-The browser check needs Playwright and Chromium. Set `CHROMIUM_PATH` to override the browser executable. Either script accepts a player URL as its first argument. Run the Quick Play check in an isolated environment because it consumes two public queue entries. Stop local containers with `docker compose down`. Before widening access, test two different networks and measure latency, CPU and bandwidth under concurrent play.
+The browser check needs Playwright and Chromium. Set `CHROMIUM_PATH` to override the browser executable. Either script accepts a player URL as its first argument. Run the Quick Play check in an isolated environment because it consumes two public queue entries. Stop the local container with `docker compose down`. Before widening access, test two different networks and measure latency, CPU and bandwidth under concurrent play.
 
 ## Local development menu
 

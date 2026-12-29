@@ -12,7 +12,7 @@ Before extraction, Squads relies on a standing teammate for returns. Rogues can 
 
 ## Play with a second survivor
 
-Start both services with `docker compose up --build`. In two browsers open [the player](http://127.0.0.1:10000/) and choose **Online co-op**. Use a private link or Quick Play. See [Highway Gate](player-menu-and-online.md) for the rules, checks and server limits.
+Start the combined game container with `docker compose up --build`. In two browsers open [the player](http://127.0.0.1:10000/) and choose **Online co-op**. Use a private link or Quick Play. See [Highway Gate](player-menu-and-online.md) for the rules, checks and server limits.
 
 ## Test a roster on one computer
 

@@ -1,0 +1,28 @@
+services:
+  player:
+    build:
+      context: .
+      dockerfile: deploy/client/Dockerfile
+      args:
+        SOURCE_REVISION: ${SOURCE_REVISION:-local}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:10000/healthz"]
+      interval: 5s
+      timeout: 2s
+      retries: 5
+    environment:
+      MATCH_UPSTREAM: match:8081
+    ports:
+      - "127.0.0.1:10000:10000"
+    depends_on:
+      match:
+        condition: service_healthy
+  match:
+    build:
+      context: .
+      dockerfile: deploy/match/Dockerfile
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/healthz"]
+      interval: 5s
+      timeout: 2s
+      retries: 5
