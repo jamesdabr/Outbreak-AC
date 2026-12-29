@@ -18,11 +18,11 @@ Use the existing Outbreak Docker web service. The [combined Dockerfile](combined
 
 1. In the Render Dashboard, check the repository is `jamesdabr/Outbreak-AC` on `main`. Use one instance because rooms live in memory.
 2. Set **Dockerfile Path** to `./deploy/combined/Dockerfile`, **Docker Build Context** to `.` and **Health Check Path** to `/healthz`. Leave **Root Directory** and the Docker command override blank. Keep the existing public `PORT`.
-3. Remove any old `MATCH_UPSTREAM` from the web service. The [launcher](combined/start.cjs) sets it internally, overriding any stale value. Preserve unrelated environment variables and the existing auto-deploy preference.
-4. Build and deploy the commit containing the combined image. If the change skipped auto-deploy, use **Manual Deploy → Deploy latest commit** after confirming the desired revision is the latest on the linked branch. Wait for **Live** and confirm the match server is listening in the logs.
+3. Remove any old `MATCH_UPSTREAM` from the web service. The [launcher](combined/start.cjs) sets it internally, overriding any stale value. Preserve unrelated environment variables.
+4. Use **Auto-Deploy → On Commit** for `main`. Push a normal commit without a [skip phrase](https://render.com/docs/deploys#skipping-an-auto-deploy). In **Events**, check that the deployed revision matches the pushed commit and reaches **Live**.
 5. Check the public URL. `GET /healthz` and `HEAD /online/v1/status` should both return 200 with `X-Outbreak-Match: 1`. Open **Play online** and test a [private invitation](../docs/player-menu-and-online.md) in a second browser. Verify **Play vs CPU** too.
 
-[Render's Docker settings](https://render.com/docs/docker) apply to the entire web service. [render.example.yaml](render.example.yaml) describes a fresh single-service environment. Importing it alongside an existing site can create a duplicate.
+[Render's Docker settings](https://render.com/docs/docker) apply to the entire web service. [render.example.yaml](render.example.yaml) uses commit-based deploys for a fresh single-service environment. Editing this example does not change a manually configured service. Importing it alongside an existing site can create a duplicate.
 
 ### Process and room lifetime
 

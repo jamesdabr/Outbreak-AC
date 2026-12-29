@@ -5,7 +5,7 @@ services:
     name: outbreak-player
     runtime: docker
     numInstances: 1
-    autoDeployTrigger: 'off'
+    autoDeployTrigger: commit
     dockerfilePath: ./deploy/combined/Dockerfile
     dockerContext: .
     healthCheckPath: /healthz
