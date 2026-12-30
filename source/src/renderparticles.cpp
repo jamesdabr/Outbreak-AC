@@ -279,6 +279,50 @@ VARP(particlesize, 20, 100, 500);
 VARP(blood, 0, 1, 1);
 VARP(bloodttl, 0, 10000, 30000);
 
+static void drawdecal(const particle &p, const parttype &pt)
+{
+    const float fade = clamp((p.millis + p.fade - lastmillis)/1000.0f, 0.0f, 1.0f);
+    vec4 color;
+    if(pt.type == PT_DECAL)
+    {
+        const sqr *s = S(int(p.o.x), int(p.o.y));
+        color = vec4(s->r/127.5f, s->g/127.5f, s->b/127.5f, min(fade, 0.7f));
+    }
+    else if(pt.type == PT_BULLETHOLE)
+        color = vec4(pt.r*fade, pt.g*fade, pt.b*fade, fade);
+    else
+        color = vec4((1-pt.r)*fade, (1-pt.g)*fade, (1-pt.b)*fade, 1);
+
+    vec dx, dy;
+    int tx = 0, ty = 1;
+    loopk(3) if(p.d[k])
+    {
+        dx[(k+1)%3] = -1;
+        dy[(k+2)%3] = p.d[k];
+        if(k < 2) { tx = k^1; ty = 2; }
+        break;
+    }
+
+    static const int corners[4][2] = { {0, 1}, {1, 1}, {1, 0}, {0, 0} };
+    const int rotation = detrnd((size_t)&p, 11), tile = detrnd((size_t)&p, 4);
+    loopi(4)
+    {
+        const vec offset = vec(dx).mul(corners[i][0] ? 1 : -1).add(vec(dy).mul(corners[i][1] ? 1 : -1));
+        // Emscripten packs glBegin attributes in call order. Every corner
+        // needs its own color or the next position is read at the wrong offset.
+        glColor4f(color.x, color.y, color.z, color.w);
+        if(pt.type == PT_BULLETHOLE)
+            glTexCoord2f(0.5f + 0.5f*offset[tx], 0.5f + 0.5f*offset[ty]);
+        else
+        {
+            const int *uv = corners[(rotation+i)%4];
+            if(pt.type == PT_STAIN) glTexCoord2f(0.5f*((tile&1) + uv[0]), 0.5f*((tile>>1) + uv[1]));
+            else glTexCoord2i(uv[0], uv[1]);
+        }
+        glVertex3f(p.o.x + offset.x*pt.sz, p.o.y + offset.y*pt.sz, p.o.z + offset.z*pt.sz);
+    }
+}
+
 void render_particles(int time, int typemask)
 {
     bool rendered = false;
@@ -407,40 +451,11 @@ void render_particles(int time, int typemask)
                     break;
 
                 case PT_DECAL:
-                {
-                    sqr *s = S((int)p->o.x, (int)p->o.y);
-                    glColor4f(s->r/127.5f, s->g/127.5f, s->b/127.5, max(0.0f, min((p->millis+p->fade - lastmillis)/1000.0f, 0.7f)));
-                    vec dx(0, 0, 0), dy(0, 0, 0);
-                    loopk(3) if(p->d[k]) { dx[(k+1)%3] = -1; dy[(k+2)%3] = p->d[k]; break; }
-                    int o = detrnd((size_t)p, 11);
-                    static const int tc[4][2] = { {0, 1}, {1, 1}, {1, 0}, {0, 0} };
-                    glTexCoord2i(tc[o%4][0], tc[o%4][1]); glVertex3f(p->o.x+(-dx.x+dy.x)*pt.sz, p->o.y+(-dx.y+dy.y)*pt.sz, p->o.z+(-dx.z+dy.z)*pt.sz);
-                    glTexCoord2i(tc[(o+1)%4][0], tc[(o+1)%4][1]); glVertex3f(p->o.x+( dx.x+dy.x)*pt.sz, p->o.y+( dx.y+dy.y)*pt.sz, p->o.z+( dx.z+dy.z)*pt.sz);
-                    glTexCoord2i(tc[(o+2)%4][0], tc[(o+2)%4][1]); glVertex3f(p->o.x+( dx.x-dy.x)*pt.sz, p->o.y+( dx.y-dy.y)*pt.sz, p->o.z+( dx.z-dy.z)*pt.sz);
-                    glTexCoord2i(tc[(o+3)%4][0], tc[(o+3)%4][1]); glVertex3f(p->o.x+(-dx.x-dy.x)*pt.sz, p->o.y+(-dx.y-dy.y)*pt.sz, p->o.z+(-dx.z-dy.z)*pt.sz);
-                    xtraverts += 4;
-                    break;
-                }
-
                 case PT_BULLETHOLE:
-                {
-                    float blend = max(0.0f, min((p->millis+p->fade - lastmillis)/1000.0f, 1.0f));
-                    glColor4f(pt.r*blend, pt.g*blend, pt.b*blend, blend);
-                    vec dx(0, 0, 0), dy(0, 0, 0);
-                    int tx = 0, ty = 1;
-                    loopk(3) if(p->d[k])
-                    {
-                        dx[(k+1)%3] = -1; dy[(k+2)%3] = p->d[k];
-                        if(k<2) { tx = k^1; ty = 2; }
-                        break;
-                    }
-                    glTexCoord2f(0.5f+0.5f*(-dx[tx]+dy[tx]), 0.5f+0.5f*(-dx[ty]+dy[ty])); glVertex3f(p->o.x+(-dx.x+dy.x)*pt.sz, p->o.y+(-dx.y+dy.y)*pt.sz, p->o.z+(-dx.z+dy.z)*pt.sz);
-                    glTexCoord2f(0.5f+0.5f*( dx[tx]+dy[tx]), 0.5f+0.5f*( dx[ty]+dy[ty])); glVertex3f(p->o.x+( dx.x+dy.x)*pt.sz, p->o.y+( dx.y+dy.y)*pt.sz, p->o.z+( dx.z+dy.z)*pt.sz);
-                    glTexCoord2f(0.5f+0.5f*( dx[tx]-dy[tx]), 0.5f+0.5f*( dx[ty]-dy[ty])); glVertex3f(p->o.x+( dx.x-dy.x)*pt.sz, p->o.y+( dx.y-dy.y)*pt.sz, p->o.z+( dx.z-dy.z)*pt.sz);
-                    glTexCoord2f(0.5f+0.5f*(-dx[tx]-dy[tx]), 0.5f+0.5f*(-dx[ty]-dy[ty])); glVertex3f(p->o.x+(-dx.x-dy.x)*pt.sz, p->o.y+(-dx.y-dy.y)*pt.sz, p->o.z+(-dx.z-dy.z)*pt.sz);
+                case PT_STAIN:
+                    drawdecal(*p, pt);
                     xtraverts += 4;
                     break;
-                }
 
                 case PT_BLOOD:
                 {
@@ -451,23 +466,6 @@ void render_particles(int time, int typemask)
                     glTexCoord2f(tx+tsz*tc[(o+1)%4][0], ty+tsz*tc[(o+1)%4][1]); glVertex3f(p->o.x+( camright.x+camup.x)*sz, p->o.y+( camright.y+camup.y)*sz, p->o.z+( camright.z+camup.z)*sz);
                     glTexCoord2f(tx+tsz*tc[(o+2)%4][0], ty+tsz*tc[(o+2)%4][1]); glVertex3f(p->o.x+( camright.x-camup.x)*sz, p->o.y+( camright.y-camup.y)*sz, p->o.z+( camright.z-camup.z)*sz);
                     glTexCoord2f(tx+tsz*tc[(o+3)%4][0], ty+tsz*tc[(o+3)%4][1]); glVertex3f(p->o.x+(-camright.x-camup.x)*sz, p->o.y+(-camright.y-camup.y)*sz, p->o.z+(-camright.z-camup.z)*sz);
-                    xtraverts += 4;
-                    break;
-                }
-
-                case PT_STAIN:
-                {
-                    float blend = max(0.0f, min((p->millis+p->fade - lastmillis)/1000.0f, 1.0f));
-                    glColor3f(blend*(1-pt.r), blend*(1-pt.g), blend*(1-pt.b));
-                    int n = detrnd((size_t)p, 4), o = detrnd((size_t)p, 11);
-                    float tx = 0.5f*(n&1), ty = 0.5f*((n>>1)&1), tsz = 0.5f;
-                    static const int tc[4][2] = { {0, 1}, {1, 1}, {1, 0}, {0, 0} };
-                    vec dx(0, 0, 0), dy(0, 0, 0);
-                    loopk(3) if(p->d[k]) { dx[(k+1)%3] = -1; dy[(k+2)%3] = p->d[k]; break; }
-                    glTexCoord2f(tx+tsz*tc[o%4][0], ty+tsz*tc[o%4][1]); glVertex3f(p->o.x+(-dx.x+dy.x)*pt.sz, p->o.y+(-dx.y+dy.y)*pt.sz, p->o.z+(-dx.z+dy.z)*pt.sz);
-                    glTexCoord2f(tx+tsz*tc[(o+1)%4][0], ty+tsz*tc[(o+1)%4][1]); glVertex3f(p->o.x+( dx.x+dy.x)*pt.sz, p->o.y+( dx.y+dy.y)*pt.sz, p->o.z+( dx.z+dy.z)*pt.sz);
-                    glTexCoord2f(tx+tsz*tc[(o+2)%4][0], ty+tsz*tc[(o+2)%4][1]); glVertex3f(p->o.x+( dx.x-dy.x)*pt.sz, p->o.y+( dx.y-dy.y)*pt.sz, p->o.z+( dx.z-dy.z)*pt.sz);
-                    glTexCoord2f(tx+tsz*tc[(o+3)%4][0], ty+tsz*tc[(o+3)%4][1]); glVertex3f(p->o.x+(-dx.x-dy.x)*pt.sz, p->o.y+(-dx.y-dy.y)*pt.sz, p->o.z+(-dx.z-dy.z)*pt.sz);
                     xtraverts += 4;
                     break;
                 }
