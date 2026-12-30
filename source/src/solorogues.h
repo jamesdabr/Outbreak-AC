@@ -58,7 +58,7 @@ static void updatePacts(int now)
     // Each human sees only the offer under their own crosshair. A pact
     // between two human survivors needs an explicit request from both.
     bool reserved[SLOTS] = {};
-    static int acceptedUntil[humanPlayers] = {};
+    static int acceptedUntil[SLOTS] = {}, target[SLOTS] = {}, senderLife[SLOTS] = {}, targetLife[SLOTS] = {};
     loopj(humanPlayers)
     {
         int requested=EM_ASM_INT({
@@ -87,7 +87,11 @@ static void updatePacts(int now)
             if(requested>=0 && requested==offer)
             {
                 acceptedUntil[j]=now+5000;
-                if(offer>=humanPlayers || acceptedUntil[offer]>now)
+                target[j]=offer;
+                senderLife[j]=clients[j]->state.lifesequence;
+                targetLife[j]=clients[offer]->state.lifesequence;
+                if(offer>=humanPlayers || (acceptedUntil[offer]>now && target[offer]==j &&
+                   senderLife[offer]==targetLife[j] && targetLife[offer]==senderLife[j]))
                 {
                     joinPact(j,offer,now);
                     acceptedUntil[j]=0;

@@ -12,7 +12,7 @@ WORKDIR /app
 COPY --from=proxy /usr/bin/caddy /usr/bin/caddy
 COPY --from=build /site/ /srv/
 COPY --from=build /engine/engine.cjs /engine/engine.wasm ./services/match/
-COPY apps/player/director.js apps/player/telemetry.js ./apps/player/
+COPY apps/player/director.js apps/player/telemetry.js apps/player/netcode.js ./apps/player/
 COPY assets/manifests/rosters.json ./assets/manifests/
 COPY deploy/client/Caddyfile ./deploy/client/
 COPY deploy/combined/start.cjs ./deploy/combined/

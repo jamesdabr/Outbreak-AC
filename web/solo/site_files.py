@@ -26,7 +26,7 @@ def site_routes(bundle, *, local=False):
     if local:
         routes['/checkpoint.svg'] = (HERE / 'checkpoint.svg', 'image/svg+xml')
         routes['/desert.jpg'] = (PACKAGES / 'maps/official/preview/ac_desert.jpg', 'image/jpeg')
-    for module in ('gunfire', 'combat', 'radio', 'music', 'telemetry', 'graphics', 'field', 'director', 'coop'):
+    for module in ('gunfire', 'combat', 'radio', 'music', 'telemetry', 'graphics', 'field', 'director', 'netcode', 'presentation', 'coop'):
         routes[f'/{module}.js'] = (HERE / f'{module}.js', 'application/javascript')
 
     for sample in ('usp', 'auto', 'carbine', 'shotgun', 'sub', 'sniper', 'grenade_pull', 'grenade_throw', 'grenade_exp'):

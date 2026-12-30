@@ -54,7 +54,7 @@ static client *squadleader(client &c)
         client *other = clients[i];
         if(!rescueteam(*other,c) || !available(other) ||
            solo_director::conduct[i].level(sg->gamemillis)==solo_safety::DISTRUST) continue;
-        if(!other->clientnum) return other;
+        if(other->clientnum<humanPlayers) return other;
         if(other->state.spawn < leader->state.spawn ||
            (other->state.spawn == leader->state.spawn && other->clientnum < leader->clientnum)) leader = other;
     }
@@ -255,7 +255,7 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
             float radius = b.regroup ? 4.f : scout ? 18.f : b.role == SUPPORT ? 8.f : 12.f;
             // Give the human a wider formation on the move. Keep the
             // short supporting routes during combat and rescue recovery.
-            if(!leader->clientnum && !local.count && !fleeing && !solorecovery(0))
+            if(leader->clientnum<humanPlayers && !local.count && !fleeing && !solorecovery(leader->clientnum))
                 radius = max(radius,b.regroup ? 10.f : b.role == SUPPORT ? 12.f : 14.f);
             if(solo_director::conduct[leader->clientnum].level(now)==solo_safety::CAUTIOUS)
                 radius = max(radius,16.f);

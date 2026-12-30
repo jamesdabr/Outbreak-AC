@@ -3,7 +3,8 @@
 #include "browser_map_profile.h"
 
 #ifdef OUTBREAK_AUTHORITY
-static constexpr int humanPlayers = 2;
+static constexpr int MAX_HUMANS = 16;
+extern int humanPlayers;
 #else
 static constexpr int humanPlayers = 1;
 #endif

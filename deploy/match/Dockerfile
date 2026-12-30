@@ -8,7 +8,7 @@ RUN python3 -B -m services.match.build /engine
 FROM node:22-alpine
 WORKDIR /app
 COPY --from=build /engine/engine.cjs /engine/engine.wasm ./services/match/
-COPY apps/player/director.js apps/player/telemetry.js ./apps/player/
+COPY apps/player/director.js apps/player/telemetry.js apps/player/netcode.js ./apps/player/
 COPY assets/manifests/rosters.json ./assets/manifests/
 COPY services/match/*.cjs ./services/match/
 COPY web/transport/vendor/ws-8.21.0 ./web/transport/vendor/ws-8.21.0/

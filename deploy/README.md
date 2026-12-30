@@ -28,7 +28,7 @@ Use the existing Outbreak Docker web service. The [combined Dockerfile](combined
 
 Caddy accepts HTTP and WebSockets on `0.0.0.0:$PORT`. The match server listens only on `127.0.0.1:8081` inside the container, or `8082` when the public port is already `8081`. Caddy forwards the health check to the match process. CPU play can still load if the match process is briefly unavailable.
 
-Each room loads its own simulation. The process accepts up to three rooms, including players waiting for a match. Check the service’s CPU usage and clock speed under load before increasing capacity.
+The gateway holds up to 12 waiting lobbies. It reserves up to three active or loading matches, including at most one match with more than two human players. Each active match runs its own Node worker and WebAssembly simulation inside the existing match process. Keep one instance so invite links and matchmaking use the same memory. These limits are admission rules. Verify CPU, memory, network throughput and round timing on the actual host before raising them.
 
 The launcher restarts a crashed child with increasing delays. Four rapid retries are allowed before it stops the container with an error. On shutdown it gives both processes up to five seconds to exit. Losing the match process drops its in-memory rooms. A Caddy restart interrupts active connections too. Schedule updates between matches.
 

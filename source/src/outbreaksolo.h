@@ -85,9 +85,9 @@ namespace solo
     void hearshot(const client &shooter)
     {
         hearfire(shooter.state.o,sg->gamemillis);
-        if(shooter.clientnum > 0) solo_event("cpuShot",shooter.clientnum,-1,0,0);
+        if(shooter.clientnum >= humanPlayers) solo_event("cpuShot",shooter.clientnum,-1,0,0);
         // Store a point in time, never a reference to a moving opponent.
-        for(int i = 1; i < clients.length() && i < SLOTS; ++i)
+        for(int i = humanPlayers; i < clients.length() && i < SLOTS; ++i)
         {
             const client &listener = *clients[i];
             if(listener.life.locked()) continue;
@@ -361,9 +361,11 @@ namespace solo
             else if((item.type != I_ARMOUR && item.type != I_HELMET) || c.state.armour > 0) continue;
             // Spread squadmates over different caches. Leave the local player's
             // nearest approach clear during the opening scramble.
-            if(now < 12000 && rescueteam(*clients[0],c) &&
-               clients[0]->state.o.dist(foot) < 26) continue;
-            for(int j = 1; j < SLOTS && j < clients.length(); ++j)
+            bool reserved=false;
+            if(now < 12000) loopj(humanPlayers) if(rescueteam(*clients[j],c) &&
+               clients[j]->state.o.dist(foot) < 26) { reserved=true; break; }
+            if(reserved) continue;
+            for(int j = humanPlayers; j < SLOTS && j < clients.length(); ++j)
                 if(j != c.clientnum && minds[j].loot == i && rescueteam(*clients[j],c) && available(clients[j])) distance += 120;
             if(i == search.target) distance *= .75f;
             distance += local.exposure(foot);

@@ -67,10 +67,10 @@ static int rescuer(client &patient, int now)
     int current = patient.life.helper;
     if(clients.inrange(current) && clients[current]->life.intent == patient.clientnum &&
        canassist(*clients[current],patient)) return current;
-    if(clients[0]->life.intent == patient.clientnum && canassist(*clients[0],patient)) return 0;
+    loopi(humanPlayers) if(clients[i]->life.intent == patient.clientnum && canassist(*clients[i],patient)) return i;
     int owner = -1;
     float best = 1000;
-    for(int i = 1; i < SLOTS && i < clients.length(); ++i)
+    for(int i = humanPlayers; i < SLOTS && i < clients.length(); ++i)
     {
         client &h = *clients[i];
         brain &m = minds[i];

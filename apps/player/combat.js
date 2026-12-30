@@ -15,7 +15,7 @@ const BlackwoodCombat = (() => {
     7:['Grenade','M13 1h6l4 5-2 1-3-4v2a5.5 5.5 0 1 1-5 0z']
   };
   function create(feed,marker,board,radio) {
-    const roster=new Map();
+    const roster=new Map(), names=new Map();
     const rows=teams.map(team=>{
       const row=document.createElement('div');
       row.textContent=team+' · Unknown';
@@ -24,7 +24,10 @@ const BlackwoodCombat = (() => {
     });
     let markerTimer;
     function update(state) {
-      for(const p of state.players) roster.set(p.id,p.team);
+      for(const p of state.players) {
+        roster.set(p.id,p.team);
+        if(p.name)names.set(p.id,p.name);
+      }
       board.hidden=!!state.rogues;
     }
     function label(text,team) {
@@ -35,7 +38,7 @@ const BlackwoodCombat = (() => {
     }
     function name(id) {
       const team=roster.get(id);
-      return label(id===0?'You':(team>=4?'Rogue':teams[team]||'CPU')+' '+String(id).padStart(2,'0'),team);
+      return label(id===0?'You':names.get(id)||(team>=4?'Rogue':teams[team]||'CPU')+' '+String(id).padStart(2,'0'),team);
     }
     function cause(id,detail) {
       if(id<0) return [infected[-detail-1]||'Infected'];

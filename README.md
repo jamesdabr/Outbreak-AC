@@ -20,7 +20,7 @@ In Squads you start with a knife alongside three CPU teammates in a field of 16.
 
 ## Play online locally
 
-The website and multiplayer server run in one container. Run `docker compose up --build` and open [the player menu](http://127.0.0.1:10000/) in two browser windows. Choose **Squads** or **Rogues**, select **Play online** and share a private link or select **Quick Play** in both windows. In Squads you start together. In Rogues you start independently. Stop with `docker compose down`. The separate debug launcher keeps its local roster prototype.
+The website and multiplayer server run in one container. Run `docker compose up --build` and open [the player menu](http://127.0.0.1:10000/) in two browser windows. Choose **Squads** or **Rogues**, select **Play online** and share a private link for 2–16 people or select **Quick Play** in both windows. In a private room, guests ready up and the host starts the match. Squads fills teams of four in join order. In Rogues you start independently. Stop with `docker compose down`. The separate debug launcher keeps its local roster prototype.
 
 ## Developer guide
 

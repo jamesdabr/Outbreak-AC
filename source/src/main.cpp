@@ -1966,8 +1966,12 @@ static void browserpreloadmodels()
 
 #ifdef OUTBREAK_AUTHORITY
 void match_start();
-extern "C" EMSCRIPTEN_KEEPALIVE int match_init(int rogues)
+int humanPlayers=2;
+extern "C" EMSCRIPTEN_KEEPALIVE int match_init(int rogues, int humans)
 {
+    if(!humans) humans=2;
+    if(humans<2 || humans>MAX_HUMANS) return -1;
+    humanPlayers=humans;
     if(chdir("/outbreak") != 0) return -1;
     ob_browser_map::checkpoint=true;
     ob_browser_map::rogues=rogues!=0;
@@ -2007,7 +2011,7 @@ static int browsermain()
         EM_ASM_INT({ return Module.rogues ? 1 : 0; });
     // Both online modes use the walkthrough flag to bypass local simulation.
     solo_render::view.squads = ob_browser_map::checkpoint &&
-        (ob_browser_map::online || !ob_browser_map::walkthrough) && !EM_ASM_INT({ return +!!Module.rogues; });
+        (ob_browser_map::online || (!ob_browser_map::walkthrough && !EM_ASM_INT({ return +!!Module.rogues; })));
     ob_browser_map::walksite = clamp(EM_ASM_INT({ return Module.walksite | 0; }), 0, ob_browser_map::predator_lineup);
 #endif
     const char *required[] = {
@@ -2126,7 +2130,7 @@ static int browsermain()
     // No local handshake. Only T061's real remote parser can assign cn/life/join.
 #else
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(ob_browser_map::checkpoint && !ob_browser_map::walkthrough)
+    if(ob_browser_map::checkpoint && (!ob_browser_map::walkthrough || ob_browser_map::online))
     {
         // Decode infected meshes and skins before the round clock starts.
         // Otherwise the first visible wave stalls the character pass.
@@ -2142,6 +2146,7 @@ static int browsermain()
         for(const char *name : outbreak_layout::walker_models) preload(name, 4);
         const char *predators[] = { "outbreak/stalker", "outbreak/screamer", "outbreak/brute", "outbreak/apex" };
         loopi(4) preload(predators[i], i == 3 ? 1 : 3);
+        if(ob_browser_map::online) preload("outbreak/crawler", 3);
     }
 #endif
 #ifdef OUTBREAK_BROWSER_SOLO

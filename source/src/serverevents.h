@@ -53,6 +53,9 @@ void processevent(client *c, shotevent &e)
     loopi(NUMGUNS) if(gs.gunwait[i]) gs.gunwait[i] = max(gs.gunwait[i] - (e.millis-gs.lastshot), 0);
     gs.lastshot = e.millis;
     gs.gunwait[e.gun] = attackdelay(e.gun);
+#ifdef OUTBREAK_AUTHORITY
+    if(c->clientnum<humanPlayers) match::accepted(c->clientnum,e.gun,e.millis);
+#endif
 #ifdef OUTBREAK_BROWSER_SOLO
     if(e.gun != GUN_KNIFE && e.gun != GUN_GRENADE) solo_director::activity(*c, false);
     // Start only after accepting and charging the shot, including a miss.

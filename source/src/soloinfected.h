@@ -4,7 +4,7 @@ enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, CRAWLER, WALKER_HP = 54,
 struct infected : farmhand_actor
 {
     static constexpr float BASE_RADIUS = 1.f;
-    int retreatUntil = 0, lurkUntil = 0;
+    int retreatUntil = 0, lurkUntil = 0, generation = 0;
     int held = -1, recover = 0, nextLeap = 0, rampage = 0, lastFocus = -1;
     bool spit = false, leaping = false;
     float travel = 0;
@@ -158,10 +158,9 @@ static bool safesite(int node, int owner, float height, bool marching = false)
     vec point(nodes[node]);
     point.z = height;
     if(point.dist(clients[owner]->state.o) > (marching ? 170 : 95)) return false;
-    auto sees = [&](const vec &eye)
-    {
-        return ob_browser_map::rogues ? visible(eye,point) : spawn_sites::sees(node,eye,point);
-    };
+    // Deployment rechecks the actual height and every current observer,
+    // independent of the cached verdict for the earlier candidate scan.
+    auto sees = [&](const vec &eye) { return spawn_sites::sees(node,eye,point); };
     loopv(clients)
     {
         client *c = clients[i];
@@ -243,7 +242,7 @@ static int deploy(int kind, int id, int owner, int now, bool wave, bool marching
     // The owner cannot move during this synchronous batch. Reuse the
     // Director's reverse route only when it reaches that exact goal.
     if(goals[owner]<0) goals[owner] = nearest(clients[owner]->state.o);
-    const bool routed = !ob_browser_map::rogues && horde_routes::origins[owner]==goals[owner] &&
+    const bool routed = horde_routes::origins[owner]==goals[owner] &&
                         horde_routes::paths[owner].hops[id]!=255;
     if(!routed && pathstep(id,goals[owner])<0) return -1;
     static const int health[] = {WALKER_HP, 120, 160, 350, 1200, 35};
@@ -257,6 +256,7 @@ static int deploy(int kind, int id, int owner, int now, bool wave, bool marching
     w.spit = w.leaping = false;
     w.kind = kind;
     w.hp = health[kind];
+    ++w.generation;
     if(kind == WALKER) walker_grid::dirty = true;
     w.resetanim();
     w.nocorpse = false;
@@ -329,7 +329,7 @@ void directinfected()
     if(ready && now >= 6000 && now >= nextscan && now < outbreak_round::DURATION_MS && count < POOL)
     {
         nextscan = now + 3000;
-        if(!ob_browser_map::rogues) spawn_sites::begin();
+        spawn_sites::begin();
         // Leave spare candidates for rejected sites and the open escape lane.
         const int perArea = 40*solo_population::SCALE;
         int offered[10] = {}, anchors[10] = {};
@@ -447,7 +447,7 @@ static void alertwalkers(const infected &victim, int now)
 }
 
 static void hurtinfected(infected &w, int damage, const vec &noise, int shooter = 0,
-                         const vec *impact = NULL, bool headshot = false)
+                         const vec *impact = NULL, bool headshot = false, int shotTime = -1)
 {
     if(!w.hp || damage <= 0) return;
     int target = -int(&w - &zombie(0)) - 1;
@@ -455,6 +455,17 @@ static void hurtinfected(infected &w, int damage, const vec &noise, int shooter 
     w.hp -= damage;
     if(w.kind == WALKER) alertwalkers(w,sg->gamemillis);
     solo_event("zombieHit", shooter, target, damage, w.kind);
+#ifdef OUTBREAK_AUTHORITY
+    if(EM_ASM_INT({ return +!!Module.onImpact; }))
+    {
+        const vec point=impact ? *impact : w.o;
+        const float side=(noise.x-w.o.x)*cosf(w.yaw*RAD)+(noise.y-w.o.y)*sinf(w.yaw*RAD)<0 ? -1 : 1;
+        EM_ASM({
+            Module.onImpact($0,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12);
+        },sg->gamemillis,shooter,-target-1,w.generation,point.x-w.o.x,point.y-w.o.y,
+            point.z-w.o.z+w.eyeheight,side,int(headshot),int(!w.hp),w.o.x,w.o.y,shotTime);
+    }
+#endif
     // Visual recoil never changes targeting, hitboxes, speed or strike timers.
     const float distance = camera1 ? camera1->o.dist(w.o) : 1e9f;
     const bool showHit = humanPlayers == 1 && (shooter == 0 || distance < 60);
@@ -594,7 +605,7 @@ bool hitinfected(client &c, shotevent &shot)
     const bool leg = hit->kind == WALKER && shot.gun != GUN_KNIFE &&
         impact.z < hit->o.z-hit->eyeheight+1.7f;
     hurtinfected(*hit, amount, c.state.o, c.clientnum,
-                 shot.gun == GUN_KNIFE ? NULL : &impact, headshot);
+                 shot.gun == GUN_KNIFE ? NULL : &impact, headshot,shot.millis);
     if(leg && hit->hp && belowLimit(CRAWLER,sg->gamemillis) && rnd(100)<35)
     {
         hit->kind = CRAWLER;

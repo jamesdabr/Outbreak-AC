@@ -66,7 +66,7 @@ static void fireShotgun(client &shooter, shotevent &shot)
             const bool head = hit.head*2 > hit.weight;
             if(!head && w.kind == BRUTE && dir.x*sinf(w.yaw*RAD)-dir.y*cosf(w.yaw*RAD) < 0)
                 damage = damage*3/4;
-            hurtinfected(w,damage,shooter.state.o,shooter.clientnum,&hit.impact,head);
+            hurtinfected(w,damage,shooter.state.o,shooter.clientnum,&hit.impact,head,shot.millis);
             confirm = true;
             headshot |= head;
         }

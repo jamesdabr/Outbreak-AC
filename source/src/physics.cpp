@@ -6,11 +6,17 @@
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "sololoot.h"
+#include "onlinemotion.h"
+online_motion::prediction *online_motion::replay=NULL;
 
 static int controlledSurvivor(physent *mover)
 {
     if(mover==player1) return 0;
-    if(humanPlayers>1 && mover->type==ENT_PLAYER && mover==getclient(1)) return 1;
+    if(humanPlayers>1 && mover->type==ENT_PLAYER)
+    {
+        int id=static_cast<playerent *>(mover)->clientnum;
+        if(id>0 && id<humanPlayers && mover==getclient(id)) return id;
+    }
     return -1;
 }
 
@@ -24,6 +30,15 @@ static int survivorSlot(physent *body)
     return -1;
 }
 #endif
+
+static inline bool replayingMotion()
+{
+#ifdef OUTBREAK_BROWSER_SOLO
+    return online_motion::replay!=NULL;
+#else
+    return false;
+#endif
+}
 
 float raycube(const vec &o, const vec &ray, vec &surface)
 {
@@ -162,7 +177,7 @@ static bool useCollisionList = false;
 solo_collision_batch::solo_collision_batch()
 {
     if(collisionDepth++) return;
-    useCollisionList = m_fourteam && sololoot::enabled() && !ob_browser_map::rogues && !editmode;
+    useCollisionList = m_fourteam && (sololoot::enabled() || online_motion::replay) && !editmode;
     if(!useCollisionList) return;
 
     // Preserve map order and leave body-specific rules (including PLCLIP)
@@ -361,6 +376,26 @@ bool collide(physent *d, bool spawn, float drop, float rise)
 
     float headspace = 10.0f;
 
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(online_motion::replay && d==player1)
+    {
+        // Use the most recent blocking bodies, never the delayed draw poses.
+        // plcollide retains hitplayer for the following slide calculation.
+        static playerent obstacle;
+        obstacle.state=CS_ALIVE;
+        obstacle.clientnum=-1; // already filtered by the authority
+        loopi(online_motion::replay->count)
+        {
+            const online_motion::body &b=online_motion::replay->bodies[i];
+            obstacle.o=vec(b.x,b.y,b.z+b.eye);
+            obstacle.radius=b.walker ? 1.f : 1.1f;
+            obstacle.aboveeye=b.walker ? 1.45f : .7f;
+            obstacle.eyeheight=b.eye;
+            if(plcollide(d,&obstacle,headspace,hi,lo)) return true;
+        }
+    }
+    else
+#endif
     if(d->type!=ENT_CAMERA)
     {
         loopv(players)       // collide with other players
@@ -547,7 +582,8 @@ void moveplayer(physent *pl, int moveres, bool local, int curtime)
         if(m_fourteam && !editfly && pl->type == ENT_PLAYER)
         {
             extern float solomovement(playerent *);
-            const float factor = solomovement(static_cast<playerent *>(pl));
+            const float factor = online_motion::replay ? online_motion::replay->state.speed :
+                solomovement(static_cast<playerent *>(pl));
             d.x *= factor;
             d.y *= factor;
             if(factor == 0) pl->jumpnext = false;
@@ -611,7 +647,7 @@ void moveplayer(physent *pl, int moveres, bool local, int curtime)
                                 pl->vel.x /= 8.0f;
                                 pl->vel.y /= 8.0f;
                             }
-                            else if(pl==player1 || pl->type!=ENT_PLAYER) audiomgr.playsoundc(S_JUMP, pl);
+                            else if(!replayingMotion() && (pl==player1 || pl->type!=ENT_PLAYER)) audiomgr.playsoundc(S_JUMP, pl);
                             pl->lastjump = lastmillis;
                         }
                         pl->timeinair = 0;
@@ -632,7 +668,7 @@ void moveplayer(physent *pl, int moveres, bool local, int curtime)
                     int sound = timeinair > 800 ? S_HARDLAND : S_SOFTLAND;
                     if(pl->state!=CS_DEAD)
                     {
-                        if(pl==player1 || pl->type!=ENT_PLAYER) audiomgr.playsoundc(sound, pl);
+                        if(!replayingMotion() && (pl==player1 || pl->type!=ENT_PLAYER)) audiomgr.playsoundc(sound, pl);
                     }
                 }
             }
@@ -666,7 +702,7 @@ void moveplayer(physent *pl, int moveres, bool local, int curtime)
         bool spect3rd = player1->spectatemode > SM_FOLLOW1ST && player1->spectatemode <= SM_FOLLOW3RD_TRANSPARENT;
         if((pl->type == ENT_CAMERA && pl == camera1 && spect3rd) || !collide(pl, false, drop, rise)) continue;
 #ifdef OUTBREAK_BROWSER_SOLO
-        if(hitplayer && survivorSlot(pl) >= 0)
+        if(hitplayer && (online_motion::replay || survivorSlot(pl) >= 0))
         {
             // Remove only the inward component against a body. Keeping
             // tangential velocity lets either side strafe or back out without
@@ -807,8 +843,11 @@ void moveplayer(physent *pl, int moveres, bool local, int curtime)
     }
 
     pl->stuck = (oldorigin==pl->o);
-    if(collided) pl->oncollision();
-    else pl->onmoved(oldorigin.sub(pl->o));
+    if(!replayingMotion())
+    {
+        if(collided) pl->oncollision();
+        else pl->onmoved(oldorigin.sub(pl->o));
+    }
 
     if(pl->type==ENT_CAMERA) return;
 
@@ -845,16 +884,20 @@ void moveplayer(physent *pl, int moveres, bool local, int curtime)
     {
         if(!pl->inwater && water)
         {
-            if(!pl->lastsplash || lastmillis-pl->lastsplash>500)
+            if(!replayingMotion() && (!pl->lastsplash || lastmillis-pl->lastsplash>500))
             {
                 audiomgr.playsound(S_SPLASH2, &pl->o);
                 pl->lastsplash = lastmillis;
             }
+#ifdef OUTBREAK_AUTHORITY
+            if(controlledSurvivor(pl)>=0) pl->vel.z = 0;
+#else
             if(pl==player1) pl->vel.z = 0;
+#endif
         }
         else if(pl->inwater && !water)
         {
-            audiomgr.playsound(S_SPLASH1, &pl->o);
+            if(!replayingMotion()) audiomgr.playsound(S_SPLASH1, &pl->o);
             if(pl->type == ENT_BOUNCE) pl->maxspeed /= 8; // prevent nades from jumping out of water
         }
         pl->inwater = water;
@@ -863,7 +906,7 @@ void moveplayer(physent *pl, int moveres, bool local, int curtime)
     // store previous locations of all players/bots
     if(pl->type==ENT_PLAYER || pl->type==ENT_BOT)
     {
-        ((playerent *)pl)->history.update(pl->o, lastmillis);
+        if(!replayingMotion()) ((playerent *)pl)->history.update(pl->o, lastmillis);
     }
 
     // apply volume-resize when crouching
@@ -983,7 +1026,7 @@ void updatecrouch(playerent *p, bool on)
     const float crouchspeed = 0.6f;
     p->crouching = on;
     p->eyeheightvel = on ? -crouchspeed : crouchspeed;
-    if(p==player1) audiomgr.playsoundc(on ? S_CROUCH : S_UNCROUCH);
+    if(!replayingMotion() && p==player1) audiomgr.playsoundc(on ? S_CROUCH : S_UNCROUCH);
 }
 
 void crouch(bool on)

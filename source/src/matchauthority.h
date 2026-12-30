@@ -1,14 +1,30 @@
 // Included only by the Node build of server.cpp. Each room gets a fresh
 // engine instance. Only controls enter the engine, never positions or hits.
+#include "onlinemotion.h"
 namespace match
 {
     enum { FIRE=1, RELOAD=2, AID=4, JUMP=8, CROUCH=16, USE=32, DROP=64, SCOPE=128, TAP=256 };
     struct input
     {
         int forward=0, right=0, buttons=0, slot=-1, cycle=0;
-        bool left=false;
-    } controls[humanPlayers];
+        bool left=false, sliced=false, firing=false;
+        float recoil=0;
+        int life=-1, lastGun=-1, lastShot=-10000, burst=0;
+        online_motion::command steps[online_motion::SLICES];
+    } controls[MAX_HUMANS];
     static vector<grenadeent *> grenades;
+
+    static void accepted(int cn,int gun,int time)
+    {
+        input &in=controls[cn];
+        if(!in.sliced) return;
+        const int interval=((attackdelay(gun)+49)/50)*50;
+        in.burst=in.lastGun==gun && time-in.lastShot<=interval ? in.burst+1 : 1;
+        in.lastGun=gun;
+        in.lastShot=time;
+        online_motion::kick(*getclient(cn),gun,in.burst);
+        EM_ASM({ Module.onAccepted($0,$1,$2,$3); },cn,gun,time,in.burst);
+    }
 
     static vec direction(const playerent &d)
     {
@@ -133,17 +149,40 @@ namespace match
     {
         client &c=*clients[cn];
         input &in=controls[cn];
+        in.firing=false;
         if(in.left || c.life.eliminated || c.life.redeployAt || c.outbreakextracted || c.state.state!=CS_ALIVE) return;
         playerent &d=*getclient(cn);
         const int b=in.buttons;
         d.lastupdate=totalmillis;
         d.combat.downed=c.life.bleedend!=0;
-        d.trycrouch=d.combat.downed || (b&CROUCH);
-        updatecrouch(&d,d.trycrouch);
-        d.jumpnext=(b&JUMP) && !d.trycrouch;
-        d.move=in.forward;
-        d.strafe=-in.right;
-        moveplayer(&d,4,true);
+        if(in.sliced)
+        {
+            if(in.life!=c.state.lifesequence)
+            {
+                in.life=c.state.lifesequence;
+                in.lastGun=-1;
+                in.recoil=d.pitchvel=0;
+            }
+            const float yaw=d.yaw,pitch=d.pitch;
+            d.o=d.newpos;
+            d.o.z+=d.eyeheight;
+            loopi(online_motion::SLICES)
+                online_motion::advance(d,in.steps[i],lastmillis-(online_motion::SLICES-1-i)*online_motion::STEP,in.recoil);
+            d.resetinterp();
+            // The shot uses trigger-time aim even when the last slice includes
+            // a newer mouse sample. Movement always uses its own slice's aim.
+            d.yaw=yaw;
+            d.pitch=clamp(pitch+in.recoil,-90.f,90.f);
+        }
+        else
+        {
+            d.trycrouch=d.combat.downed || (b&CROUCH);
+            updatecrouch(&d,d.trycrouch);
+            d.jumpnext=(b&JUMP) && !d.trycrouch;
+            d.move=in.forward;
+            d.strafe=-in.right;
+            moveplayer(&d,4,true);
+        }
         c.state.o=d.o;
         c.state.o.z-=d.eyeheight;
         c.outbreakpositionmillis=sg->gamemillis;
@@ -175,7 +214,11 @@ namespace match
         }
         d.scoping=(b&SCOPE) && k.type(k.active)==GUN_SNIPER && k.doing==sololoot::READY;
         if(k.active==sololoot::GRENADE_SLOT) grenade(c,d,b&FIRE);
-        else if(b&FIRE) shoot(c,d);
+        else if(b&FIRE)
+        {
+            if(in.sliced) in.firing=true;
+            else shoot(c,d);
+        }
     }
 }
 
@@ -188,7 +231,7 @@ void match_start()
         client &c=addclient();
         c.type=ST_LOCAL;
         c.isauthed=c.haswelcome=c.isonrightmap=true;
-        c.team=team_frombase(ob_browser_map::rogues ? i : 0);
+        c.team=team_frombase(ob_browser_map::rogues ? i%OUTBREAK_TEAM_COUNT : i/4);
         formatstring(c.name)("Survivor %d",i+1);
         sendspawn(&c);
     }
@@ -200,6 +243,13 @@ extern "C" EMSCRIPTEN_KEEPALIVE void match_input(int cn, int forward, int right,
     in.forward=forward; in.right=right; in.buttons=buttons; in.slot=slot; in.cycle=cycle;
     getclient(cn)->yaw=yaw;
     getclient(cn)->pitch=pitch;
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE void match_controls(int cn)
+{
+    match::input &in=match::controls[cn];
+    in.sliced=true;
+    EM_ASM({ HEAPF32.set(Module.slices[$0],$1>>>2); },cn,in.steps);
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE void match_leave(int cn)
@@ -220,7 +270,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE int match_tick()
     lastmillis+=curtime;
     totalmillis+=curtime;
     physicsframe();
+    solo_collision_batch collisions;
     loopi(humanPlayers) match::move(i);
+    // Resolve every human's ray against the same post-movement frame.
+    loopi(humanPlayers) if(match::controls[i].firing) match::shoot(*clients[i],*getclient(i));
     loopvrev(match::grenades)
     {
         grenadeent *g=match::grenades[i];
@@ -237,7 +290,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int match_tick()
 
 // Private details stay in the room process. The gateway constructs a separate
 // view for each survivor before anything is written to a socket.
-extern "C" EMSCRIPTEN_KEEPALIVE void match_snapshot()
+extern "C" EMSCRIPTEN_KEEPALIVE void match_snapshot(int minimal)
 {
     const int now=sg->gamemillis;
     EM_ASM({
@@ -259,7 +312,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void match_snapshot()
         },i,c.state.o.x,c.state.o.y,c.state.o.z,d.yaw,int(d.move || d.strafe),life,soloFaction(c),gun,
           c.state.health,c.state.lastshot,c.state.lifesequence,d.eyeheight,k.type(0),k.type(1),k.active);
         EM_ASM({ Module.world.players[$0].returning=$1; },i,max(0,c.life.redeployAt-now));
-        if(i>=humanPlayers) continue;
+        if(i>=humanPlayers || minimal) continue;
         const solo::restraint &r=solo::control[i];
         const char *cue=sololoot::promptFor(i);
         int patient=match::patient(c);
@@ -276,15 +329,53 @@ extern "C" EMSCRIPTEN_KEEPALIVE void match_snapshot()
         EM_ASM({
             Object.assign(Module.world.personal[$0],{scope:!!$1,partner:$2,helper:$3});
         },i,int(d.scoping),solopartner(i),c.life.helper);
+        if(match::controls[i].sliced)
+        {
+            online_motion::checkpoint state;
+            state.capture(d,r.speed);
+            // Send only bodies close enough to affect the next 240 ms.
+            // Respect pacts, downed pass-through and the Walker grid order.
+            EM_ASM({ Module.world.personal[$0].bodies=[]; },i);
+            if(sololoot::live(i))
+            {
+                auto addBody=[&](const playerent &body, bool walker) {
+                    if(fabsf(body.o.x-d.o.x)>12 || fabsf(body.o.y-d.o.y)>12) return;
+                    EM_ASM({ Module.world.personal[$0].bodies.push($1,$2,$3,$4,$5); },
+                        i,body.o.x,body.o.y,body.o.z-body.eyeheight,body.eyeheight,int(walker));
+                };
+                loopj(clients.length()) if(j!=i && !sololoot::passThrough(i,j)) addBody(*getclient(j),false);
+                using namespace solo::walker_grid;
+                if(dirty) rebuild();
+                for(int x=cell(d.o.x-12);x<=cell(d.o.x+12);++x)
+                    for(int y=cell(d.o.y-12);y<=cell(d.o.y+12);++y)
+                        for(int at=head[x][y];at;at=solo::walker_grid::next[at-1])
+                        {
+                            const solo::infected &w=solo::zombie(at-1);
+                            if(w.hp && w.kind==solo::WALKER) addBody(w,true);
+                        }
+            }
+            EM_ASM({
+                const start=$0>>>2;
+                Object.assign(Module.world.personal[$1],{
+                    motion:Array.from(HEAPF32.subarray(start,start+21)),
+                    ready:!!$2,delay:$3,wait:$4,revision:$5,recoil:$6,burst:$7
+                });
+            },&state,i,int(sololoot::available(i) && k.doing==sololoot::READY),
+                attackdelay(gun),max(0,c.state.lastshot+c.state.gunwait[gun]-now),online_motion::REVISION,
+                match::controls[i].recoil,match::controls[i].burst);
+        }
     }
+    if(minimal) return;
     loopi(solo::POOL)
     {
         solo::infected &w=solo::zombie(i);
         if(!w.hp && (!w.falling() || w.nocorpse)) continue;
         const bool once=w.strike || w.recover>now || !w.hp || w.bruteState==solo::infected::BRACE || w.bruteState==solo::infected::RECOVER;
         EM_ASM({
-            Module.world.infected.push([$0,$1,$2,$3,$4,$5,$6,$7,$8,$9]);
-        }, i,w.o.x,w.o.y,w.o.z-w.eyeheight,w.yaw,w.kind,w.variant,w.clip,int(once),w.hp);
+            const row=([$0,$1,$2,$3,$4,$5,$6,$7,$8,$9]);
+            if(Module.slices)row.push($10);
+            Module.world.infected.push(row);
+        }, i,w.o.x,w.o.y,w.o.z-w.eyeheight,w.yaw,w.kind,w.variant,w.clip,int(once),w.hp,w.generation);
     }
     loopv(sg->sents) if(sg->sents[i].spawned && isitem(sg->sents[i].type))
         EM_ASM({ Module.world.items.push($0); },i);

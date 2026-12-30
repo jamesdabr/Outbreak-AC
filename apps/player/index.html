@@ -206,13 +206,32 @@ dialog button+button{margin-left:2em}
 #lobby #leave{border-top:1px solid var(--line);width:100%;color:white}
 #duo{width:min(100%,345px);margin-top:12px;padding:13px 20px;display:flex;justify-content:space-between;align-items:center;border:1px solid var(--lime);background:#0b1616cc;font-weight:700}
 #duo small,#duoRoom button{color:var(--lime)}
-#duoRoom{width:min(460px,92vw)}
+#duoRoom{width:min(490px,92vw);padding:clamp(16px,4vh,28px);max-height:92vh;overflow:auto}
+#duoRoom h2{font-size:28px;margin:16px 0 8px}
+#duoRoom label{margin:12px 0 0}
+#duoRoom:has(#duoRoster:not([hidden])) #duoControls{display:none}
+#duoLink{display:flex;align-items:end;gap:12px}
+#duoLink label{flex:1;min-width:0}
+#duoRoom #duoUrl{margin-bottom:0;text-overflow:ellipsis;font-size:14px}
+#duoRoom #duoCopy{font-size:14px;white-space:nowrap}
+#duoRoster button{margin:0;width:100%;background:var(--lime);color:var(--ink);text-transform:uppercase;letter-spacing:.04em}
+#duoRoster button:enabled:hover{color:var(--ink);background:white}
+#duoRoom #duoBack{font-size:14px;padding:12px 0 0}
 #duoRoom p{font-size:15px;margin-bottom:16px}
 #duoRoom input{display:block;width:100%;border:1px solid var(--line);background:var(--ink);padding:10px;margin:6px 0 12px}
 #duoRoom button{font-weight:bold;padding:10px 0}
 #duoRoom button:hover{color:white}
 #duoRoom #duoBack{border-top:1px solid var(--line);width:100%;color:white}
 #duoRoom #duoStatus{margin-top:12px;color:var(--lime)}
+#duoPlayers{max-height:26vh;overflow:auto;margin:16px 0;padding:0;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+#duoPlayers li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+#duoPlayers strong{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:#abb6b4}
+#duoPlayers .marked{color:var(--lime)}
+#duoRoom button:disabled{opacity:.45;cursor:default}
+#duoLoading{position:fixed;inset:0;z-index:12;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at center,#213132ed,#080e10);color:white}
+#duoLoading strong{display:block;font-size:clamp(32px,6vw,76px);letter-spacing:-.035em;margin:12px 0 20px}
+#duoStage{color:var(--lime);font-size:17px}
+#duoWarning{position:absolute;top:12%;left:50%;transform:translateX(-50%);background:#121717e8;padding:10px 16px;color:var(--lime);pointer-events:none}
 #duoTeam{top:4%;left:2%;padding:6px 10px;background:#111b1bdd;border-left:3px solid var(--lime)}
 </style>
 <section id="menu">
@@ -223,7 +242,7 @@ dialog button+button{margin-left:2em}
 <h1 id="heading">Blackwood<br>extraction</h1>
 <p id="briefing">Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.</p>
 <button id="start">Play vs CPU <span>⟶</span></button>
-<button id="duo" hidden>Play online <small>2 players ↗</small></button>
+<button id="duo" hidden>Play online <small>2–16 players ↗</small></button>
 <!-- local:start -->
 <div id="tour"><label for="site">Walkthrough start</label>
 <select id="site"><option value="0">A · Highway gate</option><option value="1">B · Emergency helipad</option><option value="2">C · Railway yard</option>
@@ -303,13 +322,18 @@ dialog button+button{margin-left:2em}
   <div class="tag">Blackwood extraction · 15 min</div>
   <h2 id="duoTitle">Play online</h2>
   <p id="duoBrief"></p>
-  <p>Start with a knife. Search buildings for weapons. Press E to take one and 1 or 2 to equip it. Hold Caps Lock for the map and objectives.</p>
+  <p id="duoControls">Start with a knife. Search buildings for weapons. Press E to take one and 1 or 2 to equip it. Hold Caps Lock for the map and objectives.</p>
   <div id="duoSetup">
     <label>Display name <input id="duoName" maxlength="20" placeholder="Survivor"></label>
     <button id="duoQuick">Quick Play</button><button id="duoCreate">Create private room</button>
     <button id="duoJoin" hidden>Join invited game</button>
   </div>
-  <div id="duoLink" hidden><label>Invite a friend <input id="duoUrl" readonly></label><button id="duoCopy">Copy link</button></div>
+  <div id="duoLink" hidden><label>Invite friends <input id="duoUrl" readonly></label><button id="duoCopy">Copy link</button></div>
+  <div id="duoRoster" hidden>
+    <ol id="duoPlayers"></ol>
+    <button id="duoReady">Ready up</button>
+    <button id="duoStart">Start match</button>
+  </div>
   <p id="duoStatus" role="status"></p>
   <button id="duoBack">Back to menu</button>
 </dialog>
@@ -368,6 +392,12 @@ dialog button+button{margin-left:2em}
   <div class="cache"><b>+ · Supplies</b><span></span></div>
 </div>
 <div id="roster" hidden><b id="counts"></b><span id="aliveLabel">Squad alive | Total alive</span><span id="personalScore"></span><div id="standings" hidden></div></div>
+<div id="duoLoading" role="status" hidden>
+  <div class="tag">OUTBREAK &nbsp; / &nbsp; ONLINE</div>
+  <strong>Blackwood extraction</strong>
+  <div id="duoStage"></div>
+</div>
+<div id="duoWarning" role="status" hidden>Connection delayed · Waiting for the match</div>
 <div id="hint" role="status">Loading map…</div>
 <a id="crashReport" hidden download="blackwood-crash.txt">Save crash report</a>
 </div>
@@ -518,6 +548,7 @@ document.addEventListener('pointerlockchange', capture);
 function fail(message) {
   if(failed) return;
   failed = true;
+  byId("duoLoading").hidden=true;
   radio.stop();
   music.play(null);
   const state = window.OUTBREAK_DIRECTOR?.state;
@@ -627,15 +658,20 @@ var Module = {
     predatorCue('Brute',[0,1,5][cue],volume);
   },
   onShotSound: Gunfire.play,
-  onGraphics(...args) { if(ready && !failed) Field.renderFrame(...args); },
+  onGraphics(...args) {
+    if(ready && !failed) {
+      Field.renderFrame(...args);
+      Module.coop?.rendered();
+    }
+  },
   onGunfire: Field.shot,
-  onPact(offer,mate) {
+  onPact(offer,mate,name) {
     if(this.pactOffer===offer && this.partner===mate) return;
     this.pactOffer=offer;
     this.partner=mate;
     const notice=byId('pactOffer');
     notice.hidden=offer<0;
-    if(offer>=0) notice.textContent='[T] Form pact · Rogue '+String(offer).padStart(2,'0');
+    if(offer>=0) notice.textContent='[T] Form pact · '+(name || 'Rogue '+String(offer).padStart(2,'0'));
     const label=byId('rogueStatus');
     label.hidden=false;
     label.textContent=mate<0?'ROGUE':'PACT';
@@ -825,5 +861,7 @@ function launch(walkthrough) {
   document.body.appendChild(script);
 };
 </script>
+<script src="netcode.js"></script>
+<script src="presentation.js"></script>
 <script src="coop.js"></script>
 </html>

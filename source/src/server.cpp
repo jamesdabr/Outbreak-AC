@@ -8,6 +8,9 @@
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "sololoot.h"
 #include <emscripten/emscripten.h>
+#ifdef OUTBREAK_AUTHORITY
+namespace match { static void accepted(int cn,int gun,int time); }
+#endif
 #endif
 #include "outbreaklayout.h"
 

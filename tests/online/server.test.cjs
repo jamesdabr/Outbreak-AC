@@ -123,3 +123,84 @@ test('Quick Play separates modes, a private invite follows the creator',async t=
   assert.equal((await b.next('load')).mode,'rogues');
   for(const p of [squad,rogue,guest,host,b]) p.socket.close();
 });
+
+test('versioned rooms keep waiting capacity separate and lock a reusable 16-seat invite',async t=>{
+  const {connect}=await service(t,1);
+  const host=await connect('create',{version:2,mode:'rogues'});
+  const {invite,max}=await host.next('waiting');
+  assert.equal(max,16);
+  const incompatible=await connect('join',{code:invite});
+  assert.match((await incompatible.next('error')).reason,/versions/);
+  const party=[host];
+  for(let i=1;i<16;i++) {
+    const guest=await connect('join',{version:2,code:invite});
+    party.push(guest);
+    const rosters=await Promise.all(party.map(p=>p.next('waiting')));
+    assert.equal(rosters.at(-1).slot,i);
+    assert.equal(rosters[0].names.length,i+1);
+    assert.equal(rosters[0].ready[i],false);
+    guest.send({type:'mark',ready:true});
+    await Promise.all(party.map(p=>p.next('waiting')));
+  }
+  const extra=await connect('join',{version:2,code:invite});
+  assert.match((await extra.next('error')).reason,/full/);
+  host.send({type:'start'});
+  host.send({type:'start'});
+  const locked=await Promise.all(party.map(p=>p.next('load')));
+  assert.equal(locked[15].names.length,16);
+  const other=await connect('create',{version:2});
+  const friend=await connect('join',{version:2,code:(await other.next('waiting')).invite});
+  await other.next('waiting');
+  await friend.next('waiting');
+  friend.send({type:'mark',ready:true});
+  await other.next('waiting');
+  other.send({type:'start'});
+  assert.match((await other.next('waiting')).reason,/busy/);
+  for(const p of [...party,friend,other])p.socket.close();
+});
+
+test('the first frame barrier holds the clock and a slow peer can recover a full v2 view',async t=>{
+  const {connect}=await service(t);
+  const a=await connect('quick',{version:2});
+  await a.next('waiting');
+  const b=await connect('quick',{version:2});
+  await Promise.all([a,b].map(p=>p.next('load')));
+  const pair=[a,b];
+  for(const p of pair) {
+    p.send({type:'ready'});
+    await Promise.all(pair.map(q=>q.next('stage')));
+  }
+  const start=await Promise.all(pair.map(q=>q.next('state')));
+  assert.equal(start[1].time,50);
+  a.send({type:'painted'});
+  await Promise.all(pair.map(q=>q.next('stage')));
+  await new Promise(resolve=>setTimeout(resolve,175));
+  assert.equal(a.queue.length+b.queue.length,0);
+  b.send({type:'painted'});
+  await Promise.all(pair.map(q=>q.next('stage')));
+  await Promise.all(pair.map(q=>q.next('countdown')));
+  await new Promise(resolve=>setTimeout(resolve,3100));
+  await Promise.all(pair.map(q=>q.next('go')));
+  let id=0,frame;
+  do {
+    frame=await a.next('state');
+    const row=[++id,1000+frame.time/5,1,0,400,0,+(frame.time>=400),-1,0,-1];
+    a.send({type:'controls',life:frame.players[0].sequence,seen:frame.time,
+      frames:[row],stamp:row[1],echo:frame.echo});
+  } while(frame.time<900);
+  assert.ok(frame.me.ack>0 && frame.players[0].shot);
+  let slow;
+  do {slow=await b.next('state');}while(!slow.net.skipped);
+  assert.ok(slow.me.motion.length===21);
+  assert.ok(slow.items.length>0);
+  assert.ok(slow.shots.some(s=>s[1]===0));
+  assert.equal(slow.personal,undefined);
+  const current=await b.next('state');
+  b.send({type:'controls',life:current.players[1].sequence,seen:current.time,echo:current.echo,
+    stamp:5000,frames:[[1,5000,0,0,0,0,0,-1,0,-1]],reset:true});
+  let resumed;
+  do {resumed=await b.next('state');}while(!resumed.me.ack && resumed.time<2500);
+  assert.equal(resumed.me.ack,1);
+  a.socket.close();
+  b.socket.close();
+});

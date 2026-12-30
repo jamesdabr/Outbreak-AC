@@ -10,6 +10,7 @@ using std::max;
 using uchar = unsigned char;
 using uint = unsigned int;
 constexpr float RAD = 3.14159265f/180;
+constexpr float NEARZERO = 0.000245f;
 #define loop(v,n) for(int v=0; v<(n); ++v)
 #define loopi(n) loop(i,n)
 #define loopj(n) loop(j,n)
@@ -17,23 +18,25 @@ constexpr float RAD = 3.14159265f/180;
 #include "../src/geom.h"
 #include "../src/outbreakteams.h"
 
-namespace ob_browser_map { static bool rogues; }
 namespace horde_routes { enum { STEP=6, SIDE=48 }; static short grid[SIDE][SIDE]; }
-enum { SPACE, SOLID, CORNER, SIZE=256, MAX_NODES=400, POOL=1 };
+enum { SPACE, SOLID, CORNER, SIZE=256, MAX_NODES=400, POOL=1, SLOTS=32 };
 struct sqr { int type, floor, ceil; } cells[SIZE][SIZE];
 #define OUTBORD(x,y) ((x)<1 || (y)<1 || (x)>=SIZE-1 || (y)>=SIZE-1)
 #define OUTBORDRAD(x,y,r) (OUTBORD((x)-(r),(y)-(r)) || OUTBORD((x)+(r),(y)+(r)))
 #define S(x,y) (&cells[x][y])
 #define SOLID(q) ((q)->type==SOLID)
 struct body { vec o; int hp; } actor, camera, *camera1;
-struct client { body state; bool outbreakextracted; } survivors[2];
+struct client { body state; bool outbreakextracted; } survivors[SLOTS+1];
 struct roster {
-    int length() const { return 2; }
+    int count=2;
+    int length() const { return count; }
+    bool inrange(int i) const { return i>=0 && i<count; }
     client *operator[](int i) const { return &survivors[i]; }
 } clients;
 static body &zombie(int) { return actor; }
 static bool outbreakfreshposition(const client *c) { return c->state.hp>0; }
-static bool safesite(int,int,float,bool) { assert(ob_browser_map::rogues); return false; }
+static bool available(client *c) { return outbreakfreshposition(c) && !c->outbreakextracted; }
+static bool safesite(int,int,float,bool) { assert(clients.length()>SLOTS); return false; }
 static bool visible(const vec &,const vec &) { return true; }
 static vec nodes[MAX_NODES];
 static int nodecount=MAX_NODES;
@@ -83,8 +86,24 @@ int main()
     begin();
     assert(!offer(0,1,true)); // A stale hint must defer to the trace.
     reset();
-    ob_browser_map::rogues = true;
+    clients.count=SLOTS;
+    cells[138][120].type=SOLID;
+    loopi(SLOTS) survivors[i]={{vec(90,120,0),100},false};
     prepare(9000);
-    assert(!prepared && !offer(0,0));
+    begin();
+    assert(prepared==BATCH && offer(0,31));
+    assert(!offer(0,32) && !offer(-1,0));
+    survivors[31].state.o=vec(150,180,0);
+    begin();
+    assert(!offer(0,0)); // The last Rogue sees this site.
+    survivors[31].state.o=vec(90,120,0);
+    camera1=&camera;
+    begin();
+    assert(present.count==33 && !offer(0,0));
+    camera1=nullptr;
+    begin();
+    assert(offer(0,0));
+    clients.count++;
+    assert(!offer(0,0)); // A larger roster must fall back to a full trace.
     puts("PASS bounded cover preparation, live sight lines, occupancy and ring separation");
 }

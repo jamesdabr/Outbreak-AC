@@ -1,8 +1,8 @@
-// Included inside solo, after solopressure.h. The Squads Director samples
+// Included inside solo, after solopressure.h. The Director samples
 // thousands of candidate sites, often the same node for several survivors.
 namespace spawn_sites
 {
-    enum { SURVIVORS = OUTBREAK_TEAM_COUNT*OUTBREAK_TEAM_CAPACITY, CAMERA = SURVIVORS };
+    enum { SURVIVORS = SLOTS, CAMERA = SURVIVORS };
     struct views
     {
         vec eye[SURVIVORS+1];
@@ -40,7 +40,7 @@ namespace spawn_sites
     // up in a single frame or hold a wave while a slow client finishes.
     static void prepare(int now)
     {
-        if(ob_browser_map::rogues || prepared==nodecount) return;
+        if(prepared==nodecount) return;
         const int end = min(prepared+BATCH, min(now,5000)*nodecount/5000);
         for(; prepared<end; ++prepared)
         {
@@ -60,10 +60,47 @@ namespace spawn_sites
         }
     }
 
+    // Once cover hints run out, an unobstructed street needs no full hit
+    // reconstruction. Check precisely the same two cells per integer plane
+    // as intersectgeometry. Delegate corners, slopes and endpoint tolerance.
+    static bool street(const vec &from, const vec &to)
+    {
+        const vec delta=vec(to).sub(from);
+        loop(axis,2)
+        {
+            const float start=axis ? from.y : from.x, span=axis ? delta.y : delta.x;
+            if(fabsf(span)<NEARZERO) return visible(from,to);
+            const int direction=span<0 ? -1 : 1;
+            int plane=int(start);
+            loopi(int(fabsf(span))+1)
+            {
+                const float t=(plane-start)/span;
+                if(t>1) break;
+                if(t>0)
+                {
+                    const int x=axis ? int(from.x+delta.x*t) : plane;
+                    const int y=axis ? plane : int(from.y+delta.y*t);
+                    if(OUTBORD(x,y)) return visible(from,to);
+                    const float z=from.z+delta.z*t;
+                    loop(k,2)
+                    {
+                        const sqr *q=S(x-(axis ? 0 : k),y-(axis ? k : 0));
+                        if(q->type==SPACE && q->floor<=z && q->ceil>=z) continue;
+                        if(!SOLID(q) && q->type!=SPACE) return visible(from,to);
+                        if(fabsf(span)*(1-t)<1) return visible(from,to);
+                        return false;
+                    }
+                }
+                plane+=direction;
+            }
+        }
+        return true;
+    }
+
     // Probe the actual integer planes used by intersectgeometry. Leave
     // room at both ends for rounding and the 0.15 visibility tolerance.
     // A stale hint can only cause a miss and a normal trace.
-    static bool sees(int node, const vec &from, const vec &to)
+    static bool probe(int node, const vec &from, const vec &to)
     {
         const vec delta = vec(to).sub(from);
         const bool y = fabsf(delta.y) > fabsf(delta.x);
@@ -75,7 +112,7 @@ namespace spawn_sites
             {
                 const vec pos = vec(delta).mul((plane-start)/span).add(from);
                 const int cx = y ? int(pos.x) : plane, cy = y ? plane : int(pos.y);
-                return !OUTBORD(cx,cy) && wall(cx,cy,pos.z);
+                return !OUTBORD(cx,cy) && (wall(cx,cy,pos.z) || wall(cx-(y ? 0 : 1),cy-(y ? 1 : 0),pos.z));
             };
             if(node<prepared)
             {
@@ -86,8 +123,18 @@ namespace spawn_sites
             }
             for(int step=4; step<length-1; step+=4)
                 if(intersects(int(start)+step*dir)) return false;
+            return street(from,to);
         }
         return visible(from,to);
+    }
+
+    static bool sees(int node, const vec &from, const vec &to)
+    {
+        const bool result=probe(node,from,to);
+#ifdef OUTBREAK_CHECK_SPAWNS
+        if(result!=visible(from,to)) fatal("Spawn sight mismatch at node %d",node);
+#endif
+        return result;
     }
 
     // Only the synchronous offer pass can share occupancy and visibility.
@@ -118,9 +165,10 @@ namespace spawn_sites
         }
     }
 
-    static bool offer(int node, int owner, bool marching = false)
+    static bool cached(int node, int owner, bool marching)
     {
-        if(ob_browser_map::rogues || clients.length()>SURVIVORS) return safesite(node,owner,6,marching);
+        if(clients.length()>SURVIVORS) return safesite(node,owner,6,marching);
+        if(node<0 || node>=nodecount || !clients.inrange(owner) || !available(clients[owner])) return false;
         vec point(nodes[node]);
         point.z = 6;
         if(point.dist(clients[owner]->state.o) > (marching ? 170 : 95)) return false;
@@ -142,5 +190,14 @@ namespace spawn_sites
             safety[node] = result;
         }
         return safety[node] >= (marching ? 2 : 1);
+    }
+
+    static bool offer(int node, int owner, bool marching = false)
+    {
+        const bool result=cached(node,owner,marching);
+#ifdef OUTBREAK_CHECK_SPAWNS
+        if(result!=safesite(node,owner,6,marching)) fatal("Spawn visibility mismatch at node %d for survivor %d",node,owner);
+#endif
+        return result;
     }
 }
