@@ -4,6 +4,7 @@ enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, CRAWLER, WALKER_HP = 54,
 struct infected : farmhand_actor
 {
     static constexpr float BASE_RADIUS = 1.f;
+    static constexpr float APEX_RADIUS = 1.65f, APEX_EYE = 8.f, HEAD = 1.45f;
     int retreatUntil = 0, lurkUntil = 0, generation = 0;
     int held = -1, recover = 0, nextLeap = 0, rampage = 0, lastFocus = -1;
     bool spit = false, leaping = false;
@@ -346,9 +347,9 @@ static int deploy(int kind, int id, int owner, int now, bool wave, bool marching
     while(slot < end && (zombie(slot).hp || zombie(slot).falling() || (slot >= WALKER_CAP && pools[slot-WALKER_CAP].until > now))) ++slot;
     if(slot == end) return -1;
     infected &w = zombie(slot);
-    w.aboveeye = kind == CRAWLER ? .65f : 1.45f;
-    w.eyeheight = w.maxeyeheight = kind == CRAWLER ? 1.1f : kind == APEX ? 8 : kind == BRUTE ? 6.1f : 4.5f;
-    w.radius = kind == APEX ? 1.65f : kind == BRUTE ? 1.4f : kind == CRAWLER ? 1.3f : infected::BASE_RADIUS;
+    w.aboveeye = kind == CRAWLER ? .65f : infected::HEAD;
+    w.eyeheight = w.maxeyeheight = kind == CRAWLER ? 1.1f : kind == APEX ? infected::APEX_EYE : kind == BRUTE ? 6.1f : 4.5f;
+    w.radius = kind == APEX ? infected::APEX_RADIUS : kind == BRUTE ? 1.4f : kind == CRAWLER ? 1.3f : infected::BASE_RADIUS;
     if(!safesite(id, owner, w.eyeheight + w.aboveeye, marching)) return -1;
     w.o = nodes[id]; w.o.z = w.eyeheight;
     w.vel = vec(0,0,0);
@@ -490,6 +491,8 @@ void directinfected()
                 }
             }
             if(offered[sector] >= limit) continue;
+            constexpr int radius = solo_director::defenseClock::RADIUS;
+            const bool defending = sector==9 && !apexused && vec(foot).sub(sg->outbreakexit).sqrxy()<=radius*radius;
             int start = (now/1000*137 + i*739) % nodecount;
             int tested = 0;
             for(int j = 0; j < nodecount && tested < 96*solo_population::SCALE && offered[sector] < limit; ++j)
@@ -500,8 +503,13 @@ void directinfected()
                 ++tested;
                 if(!spawn_sites::offer(node,owner)) continue;
                 proposed[node] = true;
-                EM_ASM({ Module.director.site($0,$1,$2,$3,$4,$5); },
-                    node, p.x, p.y, owner, int(path.hops[node])*horde_routes::STEP, int(path.lane[node]));
+                // A normal six-unit sight check can hide a Walker behind
+                // cover that would leave the Apex's head in plain view.
+                constexpr float height = infected::APEX_EYE + infected::HEAD;
+                const bool apex = defending && safesite(node,owner,height) &&
+                    spawn_sites::headroom(node,horde_routes::origins[owner],path.hops[node],infected::APEX_RADIUS,height);
+                EM_ASM({ Module.director.site($0,$1,$2,$3,$4,$5,!!$6); },
+                    node, p.x, p.y, owner, int(path.hops[node])*horde_routes::STEP, int(path.lane[node]), int(apex));
                 ++offered[sector];
             }
         }

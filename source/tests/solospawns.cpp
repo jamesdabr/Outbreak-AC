@@ -40,6 +40,7 @@ static bool safesite(int,int,float,bool) { assert(clients.length()>SLOTS); retur
 static bool visible(const vec &,const vec &) { return true; }
 static vec nodes[MAX_NODES];
 static int nodecount=MAX_NODES;
+static int pathstep(int node, int goal) { return node<goal ? node+1 : -1; }
 #include "../src/solospawns.h"
 
 int main()
@@ -105,5 +106,18 @@ int main()
     assert(offer(0,0));
     clients.count++;
     assert(!offer(0,0)); // A larger roster must fall back to a full trace.
-    puts("PASS bounded cover preparation, live sight lines, occupancy and ring separation");
+    // A ten-unit cabin is tall enough, but its eight-unit lintel is
+    // between nodes. Check the shoulder clearance on the second leg too.
+    nodes[0]=vec(100,100,2);
+    nodes[1]=vec(106,100,2);
+    nodes[2]=vec(106,94,2);
+    cells[100][100].ceil=10;
+    cells[107][97].ceil=8;
+    assert(headroom(0,2,2,1.f,6.f));
+    assert(!headroom(0,2,2,1.65f,9.45f));
+    cells[107][97].ceil=10;
+    assert(headroom(0,2,2,1.65f,9.45f));
+    assert(!headroom(0,2,1,1.65f,9.45f));
+    assert(!headroom(2,0,2,1.65f,9.45f));
+    puts("PASS cover, sight lines, occupancy, ring separation and Apex route clearance");
 }

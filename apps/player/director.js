@@ -21,14 +21,10 @@
   const region = ([x,y]) => sectors[cell(y)*3 + cell(x)];
   const distance = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
 
-  // Separate reproducible rolls. Evaluation frequency cannot change eligibility.
+  // Overrun eligibility is fixed for the round, independent of scan frequency.
   function rolls(seed) {
-    let state = seed >>> 0;
-    function next() {
-      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-      return Math.floor(100 * state / 4294967296) + 1;
-    }
-    return {overrun: next(), apex: next()};
+    const state = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return {overrun: Math.floor(100 * state / 4294967296) + 1};
   }
 
   // The server fixes this offer at the start of the last phase. Count
@@ -306,7 +302,9 @@
     let spawnBudget = 16*commonScale, redirectBudget = 16*commonScale;
     const reserveExit = world.live && now >= roundClock.exit-30000;
     let reserved = reserveExit ? Math.max(0,exitWaveLimit-(world.local.Exit || 0)) : 0;
-    let specialReserve = reserveExit && !world.localPredators?.Exit ? 1 : 0;
+    // Predators can survive the phase change. Keep the last slot available
+    // from round start until the engine actually accepts the Apex.
+    let apexReserved = !apexUsed && !used.Apex;
     let hordeDue = world.live && now >= world.nextHorde;
     let surge = !overrunUsed && state.rolls.overrun <= 10 && state.phase !== 'Gather';
     const active = Object.entries(state.regions).filter(([,r]) => r.active.length)
@@ -334,13 +332,16 @@
       const inbound=world.inbound?.[key] || 0;
       let nearby=pressing+inbound;
       const prior = world.responses?.[key];
+      const apex = atExit && apexReserved && special>0;
+      let waveHold;
       // Let the defenders clear a push. A shot, a new arrival, or losing
       // progress and crossing the same milestone again cannot refill it.
       if(atExit) {
         if(!r.nearExit || state.extraction?.paused) return decision('HOLD','No standing defender on site');
-        if(prior?.step >= match.step) return decision('HOLD','Defense wave already sent');
         const progress=60000-(state.extraction?.remainingMs ?? 60000);
-        if(progress-match.step*20000>=6000) return decision('HOLD','Between defense waves');
+        if(prior?.step >= match.step) waveHold='Defense wave already sent';
+        else if(progress-match.step*20000>=6000) waveHold='Between defense waves';
+        if(waveHold && !apex) return decision('HOLD',waveHold);
         // Include stragglers, idle crowds and attackers chasing someone
         // else. The route counters alone can miss a packed courtyard.
         let present=0;
@@ -355,7 +356,10 @@
       const called = world.calls?.includes(key);
       if(called && noise.level<3) Object.assign(noise,{level:3,event:'HORDE',goal:Math.min(25,19+r.active.length)});
       const rising = prior && noise.level > prior.level;
-      if(recoveryUntil[key] > now && !rising && !called) return decision('HOLD','Regional recovery');
+      if(recoveryUntil[key] > now && !rising && !called) {
+        if(!apex) return decision('HOLD','Regional recovery');
+        waveHold ||= 'Regional recovery';
+      }
       const defenders=atExit ? r.active.filter(id=>distance(positions.get(id),state.exit)<=defenseRadius) : r.active;
       const anchorId=defenders.includes(r.fire?.anchor) ? r.fire.anchor : defenders[0], center=positions.get(anchorId);
       const nearFight=id=>defenders.includes(id) && distance(center,positions.get(id))<=48;
@@ -382,7 +386,8 @@
         // Real headcounts, independent of the map-wide population scale.
         goal=Math.min(exitWaveLimit,4+2*defenders.length+3*match.step);
         if(pace) pace.reason=match.mode+' · '+['Approach','Pressure','Last push'][match.step];
-        if(nearby>=goal) return {...decision('HOLD','Existing crowd at exit'),goal,pressing,inbound};
+        if(nearby>=goal) waveHold ||= 'Existing crowd at exit';
+        if(waveHold && !apex) return {...decision('HOLD',waveHold),goal,pressing,inbound};
       } else if(continuing) {
         ({level,event} = prior);
       } else if(periodic) {
@@ -432,6 +437,8 @@
         for(const site of sites || []) if(site.region===key && !usedSites.has(site.id) &&
           site.hidden && site.safeDistance && site.reachable && site.route<=84) offers.push(site);
         const valid=offers.filter(o=>o.lane>=0 && o.lane<4 && nearFight(o.owner)).map(o=>{
+          // Approach the defended site even if the first survivor is running away.
+          if(apex && !o.redirect) return {...o,score:o.route+distance([o.x,o.y],state.exit)};
           const heading=anchor.heading;
           const ahead=heading ? [heading[0],heading[1],-heading[0],-heading[1]][o.lane]/Math.max(1,Math.hypot(...heading)) : 0;
           return {...o,score:o.route+distance(center,positions.get(o.owner))*0.5-ahead*(finale?.mode==='Solo'?28:10)};
@@ -439,14 +446,21 @@
         // Escalating a fight can add a flank without closing the route
         // left by the preceding wave. Start fresh lane counts for a new wave.
         const previous=sameFight && prior.until>now && prior.approach;
-        approach=formation(anchor,valid,continuing ? previous :
+        const canPlace=o=>!o.redirect && o.apexSafe!==false;
+        const placements=apex ? valid.filter(canPlace) : [];
+        approach=formation(anchor,placements.length ? placements : valid,continuing ? previous :
           {escape:pack?.region===key ? pack.march.escape : previous?.escape});
         ranked=valid.filter(o=>o.lane!==approach.escape).sort((a,b)=>a.score-b.score);
         if(atExit && ranked.length) {
           // A single navigable approach per push gives defenders a front
           // to cover. Prefer another angle next time if the layout allows.
           const last=prior?.approach?.primary;
-          const front=ranked.find(o=>o.lane!==last) || ranked[0];
+          // Require a route with Apex headroom. After a rejection, prefer
+          // a fresh site on the committed front when possible.
+          const preferred=o=>waveHold ? o.lane===last : o.lane!==last;
+          if(apex) ranked.sort((a,b)=>Number(canPlace(b))-Number(canPlace(a)) ||
+            (a.apexFailures||0)-(b.apexFailures||0) || Number(preferred(b))-Number(preferred(a)));
+          const front=apex ? ranked[0] : ranked.find(preferred) || ranked[0];
           approach.primary=front.lane;
           // Lanes are relative to a survivor's own route graph.
           ranked=ranked.filter(o=>o.owner===front.owner && o.lane===front.lane);
@@ -456,8 +470,8 @@
         if(!count) return;
         if(limits[kind] && (used[kind]||0)>=limits[kind][phase]) { blocked.push(kind+' phase limit'); return; }
         const slots = kind === 'Walker' ? free : special;
-        const reserve = kind === 'Walker' ? reserved : specialReserve;
-        const budget = atExit ? slots : Math.max(0,slots-reserve);
+        const reserve = kind === 'Walker' ? (atExit ? 0 : reserved) : Number(kind!=='Apex' && apexReserved);
+        const budget = Math.max(0,slots-reserve);
         const allowed = Math.min(budget, count, spawnBudget);
         if(allowed < count) {
           if(spawnBudget < Math.min(budget,count)) blocked.push('Scan budget');
@@ -468,6 +482,7 @@
         if(!sites) { blocked.push('Spawn checks unavailable'); return; }
         const selected = [];
         for(const site of ranked || sites) {
+          if(kind==='Apex' && site.apexSafe===false) continue;
           if(site.redirect || site.region !== key || site.id == null || usedSites.has(site.id) ||
              site.hidden !== true || site.safeDistance !== true || site.reachable !== true) continue;
           usedSites.add(site.id);
@@ -502,11 +517,16 @@
         if(kind === 'Walker') free -= selected.length;
         else {
           special -= selected.length;
-          if(atExit) specialReserve = 0;
+          if(kind==='Apex') apexReserved=false;
         }
       }
       const predatorsHere = world.localPredators?.[key] || 0;
-      const apex = atExit && !apexUsed && state.rolls.apex <= 20;
+      // A crowded exit or a rejected placement must never require another
+      // common wave to get the Apex onto the map.
+      if(waveHold) {
+        spawn('Apex',1);
+        return {...decision(commands.length ? 'APEX' : 'HOLD',waveHold),approach,goal,pressing,inbound};
+      }
       const group = state.players.filter(p=>defenders.includes(p.id));
       const clustered = !!r.resources && group.some(p=>group.filter(q=>p.team===q.team &&
         distance(p.position,q.position)<16).length>=3);
@@ -627,7 +647,7 @@
 
   function observe(publish, newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0], rogues=false) {
     let events, frame, seed, extraction, nextHorde, world, recoveryUntil, responses, apexUsed, overrunUsed, orders, report;
-    let fights, movement, reliefUntil, calls, anchors, returns;
+    let fights, movement, reliefUntil, calls, anchors, returns, apexFailures;
     let plan, recent=loadRotation(), nextRoam, visits, roll, lastCue, traveling;
     const nextRoll=()=>roll=(Math.imul(roll,1664525)+1013904223)>>>0;
     const kinds = ['Walker','Stalker','Screamer','Brute','Apex','Crawler'];
@@ -645,6 +665,7 @@
         extraction = null;
         nextHorde = 45000;
         apexUsed = overrunUsed = false;
+        apexFailures = new Map();
         events = [];
         frame = null;
         seed = newSeed();
@@ -732,8 +753,10 @@
         if(!common(kinds[kind])) world.predators++;
         else world.walkers++;
       },
-      site(id,x,y,owner,route,lane) {
-        world.sites.push({id,x,y,owner,route,lane,hidden:true,safeDistance:true,reachable:true});
+      site(id,x,y,owner,route,lane,apexSafe=true) {
+        const site={id,x,y,owner,route,lane,apexSafe,hidden:true,safeDistance:true,reachable:true};
+        if(apexFailures.has(id)) site.apexFailures=apexFailures.get(id);
+        world.sites.push(site);
       },
       crossingDue() {
         return !rogues && frame.time>=nextRoam && frame.phase<3 && extraction?.remainingMs!==0;
@@ -803,6 +826,10 @@
         const {d,kind,id,owner,lane} = orders[i];
         traveling.delete(slot);
         report.accepted.push({region:d.region,event:d.event,kind:kinds[kind] || 'Redirect',id,owner,slot,lane});
+        if(kind === 4) {
+          apexUsed = true;
+          if(d.event==='APEX') return; // Preserve wave progress and recovery on a solo arrival.
+        }
         if(d.march) {
           if(!d.acceptedWalkers) {
             visits[d.region]=frame.time;
@@ -820,7 +847,6 @@
         const wave = {...d.response,remaining:d.region==='Exit' ? 0 : d.response.remaining-d.acceptedWalkers};
         responses[d.region] = wave;
         recoveryUntil[d.region] = frame.time + (wave.remaining ? 3000 : d.recoveryMs);
-        if(kind === 4) apexUsed = true;
         if((kind <= 0 || kind===5) && d.event === 'OVERRUN') overrunUsed = true;
         if((kind <= 0 || kind===5) && d.startsHorde) {
           nextHorde = frame.time + 75000;
@@ -828,6 +854,10 @@
         }
       },
       finish() {
+        // The engine rechecks visibility and clearance at full Apex height.
+        // Try other nodes first, but allow reuse if cover or occupancy changes.
+        if(!apexUsed) for(const o of orders) if(o.kind===4)
+          apexFailures.set(o.id,(apexFailures.get(o.id)||0)+1);
         if(!rogues && report.state.phase!=='Results') {
           const listeners=report.state.players.filter(p=>p.position && (p.life==='active' || p.life==='downed'));
           function warn(pos,heard) {

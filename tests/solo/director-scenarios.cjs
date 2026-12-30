@@ -75,12 +75,12 @@ const hunt=check('Isolated survivor',{alone:true,shots:0},{},['HUNT',4,20,1]);
 assert.equal(hunt.commands[1].initialTarget,7);
 assert.deepEqual(hunt.commands[1].lastKnownPosition,[480,480,0]);
 check('Two hotspots',{second:true},{},['REINFORCE',4,64,0]);
-const late={crowd:true,time:660000,seed:8,shots:0};
+const late={crowd:true,time:660000,seed:1,shots:0};
 assert.equal(check('Exit approach',late,{},['EXIT HORDE',4,8,1]).commands[0].kind,'Apex');
 assert.equal(check('Apex previously killed',late,{apexUsed:true},['EXIT HORDE',4,8,1]).commands[0].kind,'Brute');
 check('Predator already active',late,{predators:1},['EXIT HORDE',4,8,1]);
 check('Predators pending',late,{pendingPredators:3},['EXIT HORDE',4,8,0]);
-check('Both rolls eligible',{...late,seed:1972,shots:31},{},['EXIT HORDE',4,8,1]);
+check('Overrun roll at exit',{...late,seed:1972,shots:31},{},['EXIT HORDE',4,8,1]);
 check('Results',{time:720000},{},hold);
 
 assert.deepEqual(caps,{walkers:1536,predators:3,apexPerRound:1});
@@ -137,7 +137,7 @@ assert.equal(run(rescue,{...scheduled,recoveryUntil:{NW:50000}}).decisions[0].re
 assert.equal(run(recent,live).decisions[0].event,'PATROL');
 assert.equal(run(generate({time:44000,shots:6}),scheduled).decisions[0].event,'INVESTIGATE');
 let report;
-const director = observe(r=>report=r,()=>8); // Seed 8 rolls an eligible Apex.
+const director = observe(r=>report=r,()=>8);
 function tick(time,{accept=false,shots=0,walkers=0,predators=0,sites=96}={}) {
   for(let i=0;i<shots;i++) director.activity(time,144+i%2*4,144,false);
   director.begin(time,0,null);
@@ -204,7 +204,9 @@ const reserve = {...live,walkers:caps.walkers-24,available:[],local:{}};
 assert.ok(run(generate({time:449999,shots:0}),reserve).walkers>0);
 assert.equal(run(generate({time:450000,shots:0}),reserve).walkers,0);
 assert.equal(run(generate({time:450000,shots:61}),{...reserve,predators:2}).specials,0);
-assert.equal(run(generate({time:449999,shots:61}),{...reserve,predators:2}).specials,1);
+assert.equal(run(generate({time:449999,shots:61}),{...reserve,predators:2}).specials,0);
+assert.equal(run(generate({time:120000,shots:61}),{...reserve,predators:1,pendingPredators:1}).specials,0);
+assert.equal(run(generate({time:500000,shots:61}),{...reserve,predators:2,apexUsed:true}).specials,1);
 assert.deepEqual([capacity(16,4),capacity(9,3),capacity(6,2),capacity(4,1),capacity(1,1)], [8,6,4,4,1]);
 for(let alive=1;alive<=16;alive++) for(let teams=1;teams<=Math.min(alive,4);teams++) {
   assert.ok(capacity(alive,teams)>=1 && capacity(alive,teams)<=alive);

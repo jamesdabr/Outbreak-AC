@@ -147,6 +147,8 @@ The Director groups survivors on the approach within 80 units across district bo
 
 Each additional defender adds two to the common infected target, up to 24. Walkers and Crawlers already within 60 units, including idle or stalled groups, and infected closing on the approach count toward it. A full crowd can skip a push. The target limits new orders. Infected already in play can still arrive from elsewhere, hear shots, pursue survivors and attack during boarding. Special infected retain their separate limits. The Director can send a Stalker ahead of a lone runner, or pair a Brute and Screamer against a squad.
 
+**Expect one Apex during the defense in both Squads and Rogues.** Once a standing survivor starts defending, the Director looks for a hidden approach with enough headroom for the Apex along the entire route. A crowded courtyard can cancel the common wave and still draw the Apex. If the engine rejects a placement, the Director tries again while the defense is active, including between pushes. It stops trying once boarding opens. Killing the Apex keeps it out for the rest of the round.
+
 ## Blackwood map and match review
 
 Hold **Caps Lock** for the full map. Both maps keep north at the top. The white arrow and pale cone show which way you face. The minimap lists your compass direction and district below the roads. The full map labels districts and shows the exit candidates you know about. Once Command confirms the exit, a green letter and arrow point toward it whenever it lies outside the minimap.
@@ -209,7 +211,7 @@ The Director counts everyone still in contention, including downed players and t
 
 ### Infected tactics in Blackwood
 
-The Director favors Stalkers against isolated runners, Screamers against stationary survivors and Brutes against clustered squads after Gather. It can direct the first approach. Each infected then tracks survivors independently. The Apex has a 20% chance to be eligible at extraction and needs a free Predator slot and a safe spawn site.
+The Director favors Stalkers against isolated runners, Screamers against stationary survivors and Brutes against clustered squads after Gather. It can direct the first approach. Each infected then tracks survivors independently. From the start of the round, the Director reserves one of the three Predator slots for the Apex.
 
 Crawlers share the 1,536 common slots with Walkers. The Director aims for about 5%, 10% and 15% Crawlers across the three phases, favoring hidden sites ahead of moving survivors. The engine caps them at 20, 40 and 56 respectively. Only three Predators can be active in total. Check **Settings → Director logs** for movement restrictions, conversions, interrupts and how many infected responded to calls.
 
@@ -271,7 +273,7 @@ When infected lose a target, they investigate its last known position and then w
 - A Walker that hears **two different Walkers** take damage within four seconds runs at **8.32** for six seconds. Each hit must be within 48 units of the listener. Lethal hits count. More hits on different Walkers can extend the run. Walkers with no visible target investigate the disturbance. Those already attacking keep their target and swing timing. Wound speed persists after the alarm ends.
 - Living Walkers block a head-on run. They steer around each other in open ground and wait for space at bottlenecks. The front ranks can block a rear Walker's view of a distant survivor. It can investigate a last sighting or gunfire and reacquire a target through a gap. At close range it can still sense you. A falling Walker stops blocking immediately.
 - A Walker starts a swipe within **2.85 units**. After **0.4 seconds**, it needs a clear line to you within **3.2 units** to deal **14 damage before armour**. Hit or miss, it waits **1.05 seconds** before starting another swipe. A swipe does not restrain you. Eight hits down an unarmoured survivor at 100 HP and four more can finish them.
-- Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes charge and slam and the rare Apex can strike multiple survivors nearby. The separate showcase encounters below use their own tuning.
+- Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes charge and slam and the Apex can strike multiple survivors nearby. The separate showcase encounters below use their own tuning.
 
 ### Lives, revives and wipes in Squads
 

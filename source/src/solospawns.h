@@ -2,6 +2,29 @@
 // thousands of candidate sites, often the same node for several survivors.
 namespace spawn_sites
 {
+    // The shared grid checks floors and width. A tall actor can fit inside
+    // a cabin but never pass through its doors. Sweep the whole body along
+    // each axis-aligned edge of the same route used for pursuit.
+    static bool headroom(int node, int goal, int hops, float radius, float height)
+    {
+        while(node!=goal && hops-- > 0)
+        {
+            const int next = pathstep(node,goal);
+            if(next<0) return false;
+            const vec &a = nodes[node], &b = nodes[next];
+            const int x0 = int(min(a.x,b.x)-radius), x1 = int(max(a.x,b.x)+radius);
+            const int y0 = int(min(a.y,b.y)-radius), y1 = int(max(a.y,b.y)+radius);
+            if(OUTBORD(x0,y0) || OUTBORD(x1,y1)) return false;
+            for(int y=y0; y<=y1; ++y) for(int x=x0; x<=x1; ++x)
+            {
+                const sqr *q = S(x,y);
+                if(SOLID(q) || q->ceil-q->floor < height) return false;
+            }
+            node = next;
+        }
+        return node==goal;
+    }
+
     enum { SURVIVORS = SLOTS, CAMERA = SURVIVORS };
     struct views
     {
