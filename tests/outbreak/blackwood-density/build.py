@@ -1,6 +1,5 @@
 """Build isolated Highway Gate variants and a local headless encounter runner."""
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -9,7 +8,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.content import checkpoint as city
 from tools.content.pack import write_routes
-from web.solo.build import CFG, PORTS, compile_objects
+from web.solo.build import build_fixture
 
 WIDTHS = {'open': 12, 'blocks': 30, 'dense': 48}
 PLAYERS = (4, 8, 12)
@@ -69,14 +68,4 @@ def maps(folder):
 
 
 def engine(folder, cache):
-    cache.mkdir(parents=True, exist_ok=True)
-    objects = compile_objects(cache, authority=True)
-    # Compile the real server once with fixture entry points in scope.
-    server = objects.index(cache / 'authority_source_src_server.cpp.o')
-    objects[server] = folder / 'fixture.o'
-    subprocess.run(['em++', *CFG['common_cxx'], *PORTS, '-DOUTBREAK_BROWSER_SOLO', '-DOUTBREAK_AUTHORITY',
-                    '-I'+str(cache), '-Isource/src', '-Isource/src/bot', '-Isource/enet/include',
-                    '-c', str(HERE / 'fixture.cpp'), '-o', str(objects[server])], cwd=ROOT, check=True)
-    subprocess.run(['em++', *map(str, objects), *PORTS, *CFG['link'], '-sMODULARIZE=1',
-                    '-sENVIRONMENT=node', '-sINVOKE_RUN=0', '-sEXPORTED_RUNTIME_METHODS=FS',
-                    '-o', 'density-engine.cjs'], cwd=folder, check=True)
+    build_fixture(HERE / 'fixture.cpp', folder / 'density-engine.cjs', cache)

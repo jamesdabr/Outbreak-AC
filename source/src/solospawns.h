@@ -153,6 +153,7 @@ namespace spawn_sites
 
     static bool sees(int node, const vec &from, const vec &to)
     {
+        if(layered) return visible(from,to);
         const bool result=probe(node,from,to);
 #ifdef OUTBREAK_CHECK_SPAWNS
         if(result!=visible(from,to)) fatal("Spawn sight mismatch at node %d",node);
@@ -169,7 +170,7 @@ namespace spawn_sites
     {
         present.collect();
         memset(safety,0,nodecount);
-        // Each six-unit navigation cell has at most one node. A five-unit
+        // Each six-unit navigation cell can contain multiple floors. A five-unit
         // exclusion radius can only touch this cell or its eight neighbors.
         using namespace horde_routes;
         loopi(POOL) if(zombie(i).hp)
@@ -178,13 +179,13 @@ namespace spawn_sites
             const int x = int(o.x)/STEP, y = int(o.y)/STEP;
             for(int a=max(0,x-1); a<=min(int(SIDE)-1,x+1); ++a)
                 for(int b=max(0,y-1); b<=min(int(SIDE)-1,y+1); ++b)
-                {
-                    const int n = grid[a][b]-1;
-                    if(n<0) continue;
-                    vec point(nodes[n]);
-                    point.z = 6;
-                    if(o.squareddist(point)<5*5) safety[n] = -1;
-                }
+                    for(int n=grid[a][b]-1; n>=0; n=below[n]-1)
+                    {
+                        if(layered && nodes[n].z!=2) continue;
+                        vec point(nodes[n]);
+                        point.z = 6;
+                        if(o.squareddist(point)<5*5) safety[n] = -1;
+                    }
         }
     }
 
@@ -192,6 +193,7 @@ namespace spawn_sites
     {
         if(clients.length()>SURVIVORS) return safesite(node,owner,6,marching);
         if(node<0 || node>=nodecount || !clients.inrange(owner) || !available(clients[owner])) return false;
+        if(layered && nodes[node].z!=2) return false;
         vec point(nodes[node]);
         point.z = 6;
         if(point.dist(clients[owner]->state.o) > (marching ? 170 : 95)) return false;

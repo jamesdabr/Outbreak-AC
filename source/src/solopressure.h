@@ -4,6 +4,8 @@ namespace horde_routes
 {
     enum { STEP = 6, SIDE = 172, LIMIT = 16 };
     static short grid[SIDE][SIDE];
+    // Index every level at a crossing. Entries use node id + 1, zero ends a chain.
+    static short below[MAX_NODES];
     struct routes
     {
         uchar hops[MAX_NODES], lane[MAX_NODES];
@@ -45,10 +47,11 @@ namespace horde_routes
         for(int i = max(0,x-2); i <= min(int(SIDE)-1,x+2); i++)
             for(int j = max(0,y-2); j <= min(int(SIDE)-1,y+2); j++)
             {
-                int n = grid[i][j]-1;
-                if(n < 0) continue;
-                float d = vec(nodes[n]).sub(o).sqrxy();
-                if(d < cost && visible(o,nodes[n])) { best = n; cost = d; }
+                for(int n = grid[i][j]-1; n>=0; n = below[n]-1)
+                {
+                    float d = layered ? nodes[n].squareddist(o) : vec(nodes[n]).sub(o).sqrxy();
+                    if(d < cost && visible(o,nodes[n])) { best = n; cost = d; }
+                }
             }
         return best;
     }
@@ -61,7 +64,11 @@ namespace horde_routes
             loopi(nodecount)
             {
                 int x=int(nodes[i].x)/STEP, y=int(nodes[i].y)/STEP;
-                if(x>=0 && x<SIDE && y>=0 && y<SIDE) grid[x][y] = i+1;
+                if(x>=0 && x<SIDE && y>=0 && y<SIDE)
+                {
+                    if(layered) below[i] = grid[x][y];
+                    grid[x][y] = i+1;
+                }
             }
             indexed = true;
         }

@@ -18,8 +18,9 @@ constexpr float NEARZERO = 0.000245f;
 #include "../src/geom.h"
 #include "../src/outbreakteams.h"
 
-namespace horde_routes { enum { STEP=6, SIDE=48 }; static short grid[SIDE][SIDE]; }
 enum { SPACE, SOLID, CORNER, SIZE=256, MAX_NODES=400, POOL=1, SLOTS=32 };
+namespace horde_routes { enum { STEP=6, SIDE=48 }; static short grid[SIDE][SIDE], below[MAX_NODES]; }
+static bool layered=false, lineOfSight=true;
 struct sqr { int type, floor, ceil; } cells[SIZE][SIZE];
 #define OUTBORD(x,y) ((x)<1 || (y)<1 || (x)>=SIZE-1 || (y)>=SIZE-1)
 #define OUTBORDRAD(x,y,r) (OUTBORD((x)-(r),(y)-(r)) || OUTBORD((x)+(r),(y)+(r)))
@@ -37,7 +38,7 @@ static body &zombie(int) { return actor; }
 static bool outbreakfreshposition(const client *c) { return c->state.hp>0; }
 static bool available(client *c) { return outbreakfreshposition(c) && !c->outbreakextracted; }
 static bool safesite(int,int,float,bool) { assert(clients.length()>SLOTS); return false; }
-static bool visible(const vec &,const vec &) { return true; }
+static bool visible(const vec &,const vec &) { return lineOfSight; }
 static vec nodes[MAX_NODES];
 static int nodecount=MAX_NODES;
 static int pathstep(int node, int goal) { return node<goal ? node+1 : -1; }
@@ -106,6 +107,24 @@ int main()
     assert(offer(0,0));
     clients.count++;
     assert(!offer(0,0)); // A larger roster must fall back to a full trace.
+    // The bridge is indexed above an otherwise legal street spawn. Check
+    // both levels even when the occupied node isn't the head of the chain.
+    clients.count=2;
+    layered=true;
+    nodes[1]=vec(150,120,14);
+    horde_routes::grid[25][20]=2;
+    horde_routes::below[1]=1;
+    begin();
+    assert(!offer(0,0)); // An exact ray overrides the old terrain hint.
+    lineOfSight=false;
+    begin();
+    assert(offer(0,0) && !offer(1,0));
+    actor.o=vec(149,120,6);
+    begin();
+    assert(!offer(0,0));
+    actor.o.z=18;
+    begin();
+    assert(offer(0,0));
     // A ten-unit cabin is tall enough, but its eight-unit lintel is
     // between nodes. Check the shoulder clearance on the second leg too.
     nodes[0]=vec(100,100,2);

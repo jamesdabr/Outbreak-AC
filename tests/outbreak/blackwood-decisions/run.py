@@ -70,7 +70,7 @@ def build(tmp):
     emit('pursuit','soloinfected.h',('static bool apexused, interceptExit;','static bool available(client *);'),
          ('static void investigate(infected &w,','// A shot is a sound'),
          ('static void alertwalkers(', 'static void hurtinfected('),
-         ('static void track(infected &w,','// Wound speed persists'),
+         ('static int walkerNode(','// Wound speed persists'),
          ('static bool inreach(const infected &w,','static void bruteSound('))
     emit('movement','outbreaksolo.h',('static bool advance(farmhand_actor &actor,', 'static void driveescorts('))
     emit('control','solocontrol.h',('struct restraint\n','static void releasehold('))

@@ -15,6 +15,9 @@ namespace solo
     enum { MAX_NODES = 32767, SLOTS = solo_pacts::PLAYERS };
     static int nodecount;
     static vec nodes[MAX_NODES];
+    // Blackwood waypoints are two units above their supporting floor.
+    // Flat packs retain the original fast paths, including the Desert profile.
+    static bool layered = false;
     static vector<int> offsets;
     static vector<short> incoming;
     static short queue[MAX_NODES];
@@ -22,14 +25,16 @@ namespace solo
     struct route
     {
         int target, avoided = -1;
+        bool reversed = false;
         vector<short> next;
         route() : target(-1) {}
 
-        int step(int here, int goal, int avoid = -1)
+        int step(int here, int goal, int avoid = -1, bool reverse = false)
         {
-            if(target == goal && avoided == avoid) return next[here];
+            if(target == goal && avoided == avoid && reversed == reverse) return next[here];
             target = goal;
             avoided = avoid;
+            reversed = reverse;
             if(next.empty()) next.pad(nodecount);
             loopi(nodecount) next[i] = -1;
             next[goal] = goal;
@@ -39,7 +44,9 @@ namespace solo
                 int at = queue[head];
                 for(int j = offsets[at]; j < offsets[at+1]; ++j)
                 {
-                    int from = incoming[j];
+                    // Reverse the tie-break only. Both searches still take
+                    // the fewest edges, including on a directed graph.
+                    int from = incoming[reverse ? offsets[at]+offsets[at+1]-1-j : j];
                     if(next[from] >= 0 || from == avoid) continue;
                     next[from] = at;
                     queue[tail++] = from;
@@ -119,6 +126,12 @@ namespace solo
         loopi(nodecount) if(offsets[i] > offsets[i+1]) fatal("Unordered solo index");
         loopi(edges) if(incoming[i] < 0 || incoming[i] >= nodecount) fatal("Invalid solo edge");
         delete file;
+        layered = false;
+        if(ob_browser_map::checkpoint) loopi(nodecount) if(nodes[i].z != 2)
+        {
+            layered = true;
+            break;
+        }
         ready = true;
     }
 
@@ -140,6 +153,8 @@ namespace solo
     {
         vec end(to);
         intersectgeometry(from, end);
+        // Raised decks use native CLIP volumes, outside the terrain ray.
+        if(layered) sololoot::clipShot(from,end);
         return end.dist(to) < .15f;
     }
 

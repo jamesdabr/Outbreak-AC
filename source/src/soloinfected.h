@@ -22,6 +22,9 @@ struct infected : farmhand_actor
     solo_render::Wounds stains;
     bool falling() const { return !hp && lastmillis < removeAt; }
     vec aim = vec(0,0,0);
+    // Remember the support height at the last sighting or sound, including
+    // after a downed survivor disappears from view.
+    float targetFloor = 0;
     enum { DETOUR_LIMIT = 14 };
     vec detour[DETOUR_LIMIT];
     int turns = 0, retry = 0;
@@ -196,15 +199,15 @@ static bool apexused, interceptExit;
 static int laststep, nextscan, firstMover;
 static int downSince[SLOTS];
 
-// A reverse route table depends only on the goal. Share it across a wave
-// instead of flooding the full grid once per infected pursuing the same goal.
+// Share route tables by destination and tie-break across a whole wave.
 static route paths[SLOTS];
 static int nextpath;
-static int pathstep(int here, int goal)
+static int pathstep(int here, int goal, bool reverse = false)
 {
-    loopi(SLOTS) if(paths[i].target == goal) return paths[i].step(here,goal);
+    loopi(SLOTS) if(paths[i].target == goal && paths[i].reversed == reverse)
+        return paths[i].step(here,goal,-1,reverse);
     nextpath = (nextpath + 1) % SLOTS;
-    return paths[nextpath].step(here,goal);
+    return paths[nextpath].step(here,goal,-1,reverse);
 }
 
 static bool available(client *);
@@ -270,6 +273,9 @@ static vec bodypoint(const client &c)
 static bool safesite(int node, int owner, float height, bool marching = false)
 {
     if(node < 0 || node >= nodecount || !clients.inrange(owner) || !available(clients[owner])) return false;
+    // Upper decks and stairs are traversal only. The Director places bodies
+    // on the street and must never project an elevated offer to ground level.
+    if(layered && nodes[node].z != 2) return false;
     vec point(nodes[node]);
     point.z = height;
     if(point.dist(clients[owner]->state.o) > (marching ? 170 : 95)) return false;
@@ -300,6 +306,7 @@ static void investigate(infected &w, const vec &foot, int now)
     w.turns = w.retry = w.movingSince = 0;
     w.target = foot;
     w.target.z += 3;
+    w.targetFloor = foot.z;
     w.focus = w.waypoint = -1;
     w.forget = now + 30000;
     w.distantSince = 0;
@@ -319,7 +326,8 @@ static void hearfire(const vec &foot, int now)
         const int range = w.waveUntil>now ? 90 : 42;
         if(w.o.squareddist(foot)>range*range) continue;
         w.heardAt = now;
-        if(w.forget<=now || vec(w.target).sub(foot).sqrxy()>6*6)
+        if(w.forget<=now || vec(w.target).sub(foot).sqrxy()>6*6 ||
+           (layered && fabsf(w.targetFloor-foot.z)>6))
             investigate(w,foot,now);
         w.forget = now + (w.waveUntil>now ? 14000 : 7000);
     }
@@ -547,6 +555,7 @@ void directinfected()
         {
             infected &w = zombie(slot);
             investigate(w,nodes[crossing],now);
+            w.targetFloor = nodes[crossing].z-2;
             w.marchGoal = destination;
             w.waveUntil = w.forget = now+90000;
         }
@@ -745,6 +754,17 @@ bool hitinfected(client &c, shotevent &shot)
     return true;
 }
 
+static int walkerNode(const infected &w)
+{
+    return nearest(vec(w.o.x,w.o.y,layered ? w.o.z-w.eyeheight : 0));
+}
+
+// Seeing someone over the edge of a deck does not give a Walker a straight path.
+static bool differentFloor(const infected &w)
+{
+    return layered && fabsf(w.o.z-w.eyeheight-w.targetFloor) > 1.25f;
+}
+
 static void track(infected &w, int now)
 {
     const int previousFocus = w.focus;
@@ -777,6 +797,7 @@ static void track(infected &w, int now)
         w.focus = i;
         best = priority;
         w.target = eye;
+        w.targetFloor = clients[i]->state.o.z;
         w.forget = now + (wave ? 14000 : 7000);
     }
     if(w.marchGoal >= 0)
@@ -788,10 +809,11 @@ static void track(infected &w, int now)
             w.marchGoal = -1;
             w.waveUntil = min(w.waveUntil, now+30000);
         }
-        else if(vec(w.o).sub(w.target).sqrxy() <= 3*3)
+        else if(!differentFloor(w) && vec(w.o).sub(w.target).sqrxy() <= 3*3)
         {
             const vec &end = nodes[w.marchGoal];
-            if(vec(w.o).sub(end).sqrxy() <= 3*3)
+            if(vec(w.o).sub(end).sqrxy() <= 3*3 &&
+               (!layered || fabsf(w.o.z-w.eyeheight-(end.z-2)) <= 1.25f))
             {
                 w.marchGoal = -1;
                 w.forget = w.waveUntil = now;
@@ -800,6 +822,7 @@ static void track(infected &w, int now)
             {
                 w.target = end;
                 w.target.z += 3;
+                w.targetFloor = end.z-2;
                 w.waypoint = -1;
                 w.turns = w.retry = 0;
             }
@@ -838,16 +861,25 @@ static void track(infected &w, int now)
     }
     // Follow the graph all the way to each corner. Cutting diagonally to
     // the next nearest node can trap a body against a building or crate.
-    if(now < w.forget && (w.waypoint >= 0 || !visible(w.o,w.target)))
+    const bool changeLevel = differentFloor(w);
+    if(now < w.forget && (w.waypoint >= 0 || changeLevel || !visible(w.o,w.target)))
     {
-        if(w.waypoint < 0) w.waypoint = nearest(vec(w.o.x,w.o.y,0));
+        if(w.waypoint < 0) w.waypoint = walkerNode(w);
         // A neighbor can occupy the exact corner. Once alongside it, take
         // the next leg, still subject to normal wall and step collision.
         const float arrival = w.kind == WALKER && now < w.passUntil ? 2.5f : .5f;
-        if(vec(nodes[w.waypoint]).sub(w.o).sqrxy() < arrival*arrival)
+        if(vec(nodes[w.waypoint]).sub(w.o).sqrxy() < arrival*arrival &&
+           (!layered || fabsf(nodes[w.waypoint].z-2-(w.o.z-w.eyeheight)) <= 1.25f))
         {
-            int goal = nearest(vec(w.target.x,w.target.y,0));
-            w.waypoint = w.waypoint == goal || w.focus >= 0 ? -1 : pathstep(w.waypoint,goal);
+            const int goal = nearest(vec(w.target.x,w.target.y,layered ? w.targetFloor : 0));
+            // On a landing the target can reappear across open air. Finish
+            // the turn on the graph before steering directly for the last step.
+            const bool direct = w.focus >= 0 && (!layered ||
+                (!changeLevel && vec(w.target).sub(w.o).sqrxy() <= horde_routes::STEP*horde_routes::STEP));
+            // Let both sides of a pack use parallel paths to the same point
+            // without changing the destination or falling back to a longer route.
+            const bool reverse = layered && w.kind==WALKER && ((&w-&zombie(0))&1);
+            w.waypoint = w.waypoint == goal || direct ? -1 : pathstep(w.waypoint,goal,reverse);
         }
         if(w.waypoint >= 0) w.aim = nodes[w.waypoint];
     }
@@ -1130,7 +1162,7 @@ static void moveinfected(int now)
         if(now >= w.think) track(w,now);
         // Reaching an old sighting or sound can precede its timeout.
         if(w.focus < 0 && w.marchGoal < 0 && w.lureUntil <= now && w.lurkUntil <= now &&
-           w.forget > now && vec(w.o).sub(w.target).sqrxy() < .16f) w.forget = now;
+           w.forget > now && !differentFloor(w) && vec(w.o).sub(w.target).sqrxy() < .16f) w.forget = now;
         if(now >= w.forget)
         {
             if(now < w.lurkUntil || now < w.lureUntil) w.animate(ANIM_IDLE);
@@ -1152,6 +1184,7 @@ static void moveinfected(int now)
             {
                 w.turns = w.movingSince = 0;
                 w.target = bodypoint(*clients[cn]);
+                w.targetFloor = clients[cn]->state.o.z;
                 vec facing = vec(w.target).sub(w.o);
                 facing.z = 0;
                 w.yaw = atan2f(facing.y,facing.x)/RAD + 90;
@@ -1234,7 +1267,7 @@ static void moveinfected(int now)
                     if(!--searches) firstMover = (i+1) % POOL;
                     w.retry = now + 240;
                     if(detour(w)) continue;
-                    if(w.waypoint < 0) w.waypoint = nearest(vec(w.o.x,w.o.y,0));
+                    if(w.waypoint < 0) w.waypoint = walkerNode(w);
                     w.think = 0;
                 }
                 w.animate(ANIM_IDLE);

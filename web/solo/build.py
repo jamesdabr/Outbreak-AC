@@ -84,6 +84,20 @@ def compile_objects(out, authority=False):
     return objects
 
 
+def build_fixture(source, dest, cache):
+    """Link a headless test room with a fixture that includes server.cpp."""
+    cache.mkdir(parents=True, exist_ok=True)
+    objects = compile_objects(cache, authority=True)
+    server = objects.index(cache / 'authority_source_src_server.cpp.o')
+    objects[server] = dest.with_suffix('.o')
+    subprocess.run(['em++', *CFG['common_cxx'], *PORTS, '-DOUTBREAK_BROWSER_SOLO', '-DOUTBREAK_AUTHORITY',
+                    '-I'+str(cache), '-Isource/src', '-Isource/src/bot', '-Isource/enet/include',
+                    '-c', str(source), '-o', str(objects[server])], cwd=ROOT, check=True)
+    subprocess.run(['em++', *map(str, objects), *PORTS, *CFG['link'], '-sMODULARIZE=1',
+                    '-sENVIRONMENT=node', '-sINVOKE_RUN=0', '-sEXPORTED_RUNTIME_METHODS=FS',
+                    '-o', dest.name], cwd=dest.parent, check=True)
+
+
 def build(out, profile):
     engine = revision('source/src', 'source/enet', 'web/build/client-config.json',
                       'web/solo/*.py', 'tools/content', 'assets', 'apps/player/controls.cfg')

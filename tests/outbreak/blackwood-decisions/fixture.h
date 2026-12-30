@@ -170,9 +170,9 @@ namespace solo {
     #include "movement.inc"
     #include "actors.inc"
     #include "control.inc"
-    #include "pursuit.inc"
     namespace horde_routes {
         #include "grid.inc"
     }
+    #include "pursuit.inc"
     #include "tree.inc"
 }
