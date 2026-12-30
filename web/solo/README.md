@@ -33,12 +33,14 @@ A pale X confirms a hit. A larger orange-red X confirms a headshot. Your firearm
 
 | Infected | HP | Combat behavior |
 | --- | ---: | --- |
-| Walker | 54 | Speeds up when injured |
+| Walker | 54 | Speeds up when injured and climbs low cover during a chase |
 | Crawler | 35 | Grabs an ankle for 10 damage and halves speed for up to two seconds |
 | Stalker | 120 | Flanks isolated survivors, crouches for 0.9 seconds and pounces in a committed direction |
 | Screamer | 160 | Alternates between rallying nearby infected and spitting acid. A throat hit, headshot or hit for at least 30 damage interrupts the windup |
 | Brute | 350 | Takes 25% less frontal firearm body damage, rounded down |
 | Apex | 1,200 | Calls in nearby infected, knocks survivors back for 40 damage within nine units and speeds up after a slam |
+
+**High ground buys time.** A Walker takes 0.9 seconds to pull itself up each ledge on a crate stack or truck. Stand too close to the edge and it can swipe your feet from below. Back away from the lip and keep a way down open.
 
 **Breaking free.** Dodge sideways when the Stalker crouches. If pinned, tap **E four times** to escape early. The pin lasts up to four seconds. CPUs struggle automatically. Killing either attacker frees the victim. After release, you have 3.5 seconds of protection from another pin or ankle grab. You can still take damage.
 

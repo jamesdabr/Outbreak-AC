@@ -25,6 +25,14 @@ struct infected : farmhand_actor
     // Remember the support height at the last sighting or sound, including
     // after a downed survivor disappears from view.
     float targetFloor = 0;
+    int climbEnd = 0;
+    vec climbFrom = vec(0,0,0), climbTo = vec(0,0,0);
+    void cancelClimb()
+    {
+        if(!climbEnd) return;
+        o = climbFrom.z < climbTo.z ? climbFrom : climbTo;
+        climbEnd = 0;
+    }
     enum { DETOUR_LIMIT = 14 };
     vec detour[DETOUR_LIMIT];
     int turns = 0, retry = 0;
@@ -244,7 +252,7 @@ void resetinfected()
     loopi(SLOTS) { minds[i].hearduntil = 0; downSince[i] = 0; }
     loopi(SLOTS) paths[i].target = -1;
     nextpath = 0;
-    loopi(POOL) zombie(i).hp = zombie(i).removeAt = 0;
+    loopi(POOL) zombie(i).hp = zombie(i).removeAt = zombie(i).climbEnd = 0;
     walker_grid::dirty = true;
     loopi(SLOTS) control[i] = restraint();
     loopi(PREDATOR_CAP) pools[i] = acidpool();
@@ -370,6 +378,7 @@ static int deploy(int kind, int id, int owner, int now, bool wave, bool marching
     if(!routed && pathstep(id,goals[owner])<0) return -1;
     static const int health[] = {WALKER_HP, 120, 160, 350, 1200, 35};
     w.retreatUntil = 0;
+    w.climbEnd = 0;
     w.waveUntil = wave && common(kind) ? now+30000 : 0;
     w.stalledUntil = w.heardAt = w.lureUntil = 0;
     w.passUntil = 0;
@@ -638,6 +647,7 @@ static void hurtinfected(infected &w, int damage, const vec &noise, int shooter 
     }
     if(!w.hp)
     {
+        w.cancelClimb();
         if(w.held >= 0) releasehold(w.held,sg->gamemillis);
         if(headshot)
         {
@@ -740,6 +750,7 @@ bool hitinfected(client &c, shotevent &shot)
                  shot.gun == GUN_KNIFE ? NULL : &impact, headshot,shot.millis);
     if(leg && hit->hp && belowLimit(CRAWLER,sg->gamemillis) && rnd(100)<35)
     {
+        hit->cancelClimb();
         hit->kind = CRAWLER;
         hit->hp = min(hit->hp,35);
         hit->o.z += 1.1f-hit->eyeheight;
@@ -963,7 +974,17 @@ static bool inreach(const infected &w, const client &victim, float reach)
     vec origin(w.o);
     origin.z += 3.f - w.eyeheight;
     vec body = bodypoint(victim);
-    return origin.squareddist(body) <= reach*reach && visible(origin,body);
+    if(origin.squareddist(body) <= reach*reach && visible(origin,body)) return true;
+    // A survivor standing on the very lip can physically block the landing.
+    // A Walker can swipe exposed ankles, with the normal range and windup.
+    if(w.kind!=WALKER || !ob_browser_map::checkpoint || victim.life.bleedend ||
+       victim.state.o.z <= w.o.z-w.eyeheight+1.25f || victim.state.o.z > w.o.z+w.aboveeye) return false;
+    vec ankle(victim.state.o);
+    ankle.z += .6f;
+    if(w.o.squareddist(ankle)>reach*reach || !visible(w.o,ankle)) return false;
+    vec end(ankle);
+    if(!layered) sololoot::clipShot(w.o,end);
+    return end.dist(ankle)<.15f;
 }
 
 static void bruteSound(const infected &w, int cue)
@@ -1049,6 +1070,8 @@ static bool bruteAction(infected &w, int slot, int now, int elapsed)
     return true;
 }
 
+#include "soloclimb.h"
+
 // Idle movement never claims a target, prolongs an alert, or spends one
 // of the detour searches needed by infected chasing a survivor.
 static void wander(infected &w, int now, int elapsed)
@@ -1099,6 +1122,7 @@ static void moveinfected(int now)
         const int i = (first + offset) % POOL;
         infected &w = zombie(i);
         if(!w.hp) continue;
+        if(w.climbEnd) { walker_climb::update(w,now); continue; }
         if(w.held >= 0 || w.recover > now || pounce(w,i,now,elapsed)) continue;
         if(w.kind == BRUTE)
         {
@@ -1160,6 +1184,13 @@ static void moveinfected(int now)
             if(w.held >= 0) continue;
         }
         if(now >= w.think) track(w,now);
+        if(w.waypoint>=0 && now<w.forget && walker_climb::approaching(w))
+        {
+            // The flat road graph ends beside the prop. Finish the approach
+            // to the last known position even if the lip masks the target.
+            w.waypoint = -1;
+            w.aim = w.target;
+        }
         // Reaching an old sighting or sound can precede its timeout.
         if(w.focus < 0 && w.marchGoal < 0 && w.lureUntil <= now && w.lurkUntil <= now &&
            w.forget > now && !differentFloor(w) && vec(w.o).sub(w.target).sqrxy() < .16f) w.forget = now;
@@ -1262,6 +1293,7 @@ static void moveinfected(int now)
             if(motion == walker_grid::OBSTACLE)
             {
                 w.turns = 0;
+                if(walker_climb::begin(w,delta,step,now)) break;
                 if(now >= w.retry && searches > 0)
                 {
                     if(!--searches) firstMover = (i+1) % POOL;

@@ -2,7 +2,15 @@
 
 Can an occupied street run below a usable bridge, and can infected reach a survivor upstairs? This fixture builds one clinic and garage block in the embedded game engine. It fits two staircases, a street at height 0, a deck and bridge at 12, and a clinic roof at 24. These are game units.
 
-## Results
+## Highway Gate cover
+
+The harness also runs 18 encounters on the normal Blackwood map and saves their traces under `highway/`. A Walker starts on clear ground north of each of the ten crate stacks and must damage a stationary survivor on top. At the stack near the east cabin, the first hit took 2.75 seconds from the tall side and 3.90 seconds via the lower crate. These times include approach, climbing and attack windup. An exposed survivor at the edge could be hit from below in 1.60 seconds.
+
+The other cases cover the truck, climbing down, eight Walkers competing for space, a concealed survivor behind the stack and an 11-unit perimeter wall. The crowd must reach the survivor without overlapping or snapping off the ledge. The wall must stop a pursuing Walker even with a sound cue on top.
+
+When adding standable cover, test a stationary survivor in the center and on the lip from several approaches. Walkers can pull up onto solid terrain with a top up to eight units above street level and six units of headroom. The body must clear the face and landing. Each pull takes 900 ms and a drop takes 450 ms. For higher floors, suspended decks or models without terrain support, give infected a route via stairs or ramps and verify they can land a hit. Otherwise keep the surface inaccessible to survivors.
+
+## Bridge and building results
 
 All 130 encounters completed without a movement stall. Each of the three bridge spans was tested in four rotations. An additional control kept the 48-unit geometry and starting positions identical and aligned the navigation grid to the center of the bridge. Times below are seconds from staging to the first hit on the stationary survivor in the clinic. All four rotations gave the same times.
 
@@ -32,8 +40,8 @@ Omit `--matrix` for the default 48-unit, two-path block. Use `--object-cache PAT
 - [fixture.cpp](fixture.cpp) loads the actual server code with test-only staging hooks. It checks that both route lookups recover every node, including stacked nodes. It sweeps every edge both ways with Walker and Apex bodies at quarter-unit intervals. The full matrix covers 44,404 directed body traversals. It also checks sight and shot rays in both directions through the bridge and roof, with an unobstructed control.
 - [check.cjs](check.cjs) creates a fresh engine per encounter. A survivor walks above a Walker passing below without detection or damage. A separate survivor travels from the street to the roof and back via movement inputs, checking each landing. A Walker acquires a visible survivor upstairs without a cue. The other pursuit cases start with a single investigation point and exercise the garage, bridge, roof, both descents, an Apex and a pack of eight Walkers. Each chase must end in damage. The pack must get all eight across the midpoint by the first hit and use both lanes when available.
 
-The production movement code detects layered Blackwood route files by their elevated nodes. It retains multiple nodes per grid cell, checks deck occlusion, remembers the target floor and breaks ties between equally short paths in opposite orders for alternating Walkers. The Director can still place new infected only at street level. Existing flat maps keep their original movement and sight rules.
+The production movement code detects layered Blackwood route files by their elevated nodes. It retains multiple nodes per grid cell, checks deck occlusion, remembers the target floor and breaks ties between equally short paths in opposite orders for alternating Walkers. The Director can still place new infected only at street level. The low-cover climb works on Blackwood's street graph without adding elevated nodes.
 
 ## Limits
 
-This is an isolated collision and routing prototype. The game does not draw these collision volumes as architecture. The test graph covers only this block, with a raised ceiling to accommodate the Apex. It has no finished building meshes, walls, windows, railings or surrounding town network. The fixture stages the Apex directly and suppresses Director orders. It does not test natural spawn rates, human play, survivor bot tactics, camera clipping or full-town performance. The shipped map, population settings and extraction rules are unchanged.
+The clinic and garage are an isolated collision and routing prototype. The game does not draw these collision volumes as architecture. The test graph covers only this block, with a raised ceiling to accommodate the Apex. It has no finished building meshes, walls, windows, railings or surrounding town network. The fixture stages the Apex directly and suppresses Director orders. It does not test natural spawn rates, human play, survivor bot tactics, camera clipping or full-town performance. The shipped map, population settings and extraction rules are unchanged.

@@ -16,15 +16,23 @@ CLIPS = [('idle', 'idle', 8, 0), ('shamble', 'crouch walk', 15, 3.6), ('pursue',
          ('pivot', 'mapmodel', 24, 0), ('swipe', 'attack', 30, 0),
          ('collapse', 'death', 24, 0),
          # Same planted stride, 1.6x and 2x cadence. See solo::gait.
-         ('wounded', 'pain', 38.4, 5.2), ('critical', 'jump', 48, 5.2)]
+         ('wounded', 'pain', 38.4, 5.2), ('critical', 'jump', 48, 5.2),
+         # 24 frames over the Walker's 900 ms pull onto cover.
+         ('climb', 'land', 26.667, 0)]
 FRAMES = 24
 
 
-def leg_pose(side, phase, stride, hip, pivot):
+def leg_pose(side, phase, stride, hip, pivot, climb=False):
     """Plant each sole for half a cycle, then solve the bent knee in the sagittal plane."""
     t = (phase + (.5 if side < 0 else 0)) % 1
     ankle, lift = .25*side, 0
-    if pivot:
+    if climb:
+        # Brace one boot against the face and bring the leading knee up first.
+        t = max(0, min(1, (phase-(.16 if side>0 else .39))/.6))
+        tuck = sin(pi*t)**2
+        ankle += (.48 if side>0 else .6)*tuck
+        lift = (1.2 if side>0 else .66)*tuck
+    elif pivot:
         lift = .16*max(0, -sin(2*pi*t))**2
     elif stride:
         ankle = stride*(.25-t)
@@ -39,7 +47,7 @@ def leg_pose(side, phase, stride, hip, pivot):
     return ankle, lift, ankle*.5+height*bend, hip-height*.5+ankle*bend
 
 
-def pose(vertices, phase, stride, pivot=False, swipe=False, injury=0):
+def pose(vertices, phase, stride, pivot=False, swipe=False, injury=0, climb=False):
     a = phase*2*pi
     strike = sin(pi*phase)**2 if swipe else 0
     walking = stride > 0 or pivot
@@ -49,7 +57,11 @@ def pose(vertices, phase, stride, pivot=False, swipe=False, injury=0):
     breath = .04*sin(a) + .014*sin(2*a)
     lean = (.22 if fast else .09 if walking else 0) + breath + .28*strike
     twist = (.12 if walking else .025)*cos(a)
-    legs = {side: leg_pose(side, phase, stride, hip, pivot) for side in (-1, 1)}
+    if climb:
+        pull = sin(pi*phase)**2
+        hip -= .29*pull
+        lean += .33*pull
+    legs = {side: leg_pose(side, phase, stride, hip, pivot, climb) for side in (-1, 1)}
 
     for f, x, z, part, side in vertices:
         if part in ('leg', 'boot'):
@@ -69,6 +81,13 @@ def pose(vertices, phase, stride, pivot=False, swipe=False, injury=0):
                 reach = .26 + .06*injury if fast else .08
                 swing = side*cos(a-.2)*(.37 + .09*injury if fast else .24 if walking else .045)
                 elbow = max(0, min(1, (4.1-z)/.26))*(reach+.05*sin(a-.45))
+                if climb:
+                    # Reach for the lip, flex at the elbow and pull the
+                    # shoulders over the lip as the simulation lifts the body.
+                    t = max(0, min(1, (phase-(.04 if side<0 else 0))/.95))
+                    grip = sin(pi*min(1, t/.16)/2)**2 * min(1, max(0, (.55-t)/.39))
+                    reach += 1.27*grip - .49*pull
+                    elbow += max(0, min(1, (4.1-z)/.26))*.57*pull
                 f, z = rotate(f, z, .14, 4.01, elbow)
                 f, z = rotate(f, z, .17, 4.72, reach-swing + strike*(1.1 if side > 0 else .55))
             if part == 'head':
@@ -324,7 +343,7 @@ def mesh(variant='farmhand', level=0):
         for i in range(FRAMES):
             posed = (custom.pose(xyz, i/FRAMES, stride, name) if custom
                      else collapse(xyz, i/(FRAMES-1)) if name == "collapse"
-                     else pose(xyz, i/FRAMES, stride, name == "pivot", name == "swipe", injury))
+                     else pose(xyz, i/FRAMES, stride, name == "pivot", name == "swipe", injury, name == "climb"))
             points = [(f, x, z*height) for f, x, z in posed]
             axes = list(zip(*points))
             frames.extend(pack('<10f16s', *map(min, axes), *map(max, axes), 0, 0, 48, 64,

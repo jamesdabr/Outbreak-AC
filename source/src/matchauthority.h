@@ -370,7 +370,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void match_snapshot(int minimal)
     {
         solo::infected &w=solo::zombie(i);
         if(!w.hp && (!w.falling() || w.nocorpse)) continue;
-        const bool once=w.strike || w.recover>now || !w.hp || w.bruteState==solo::infected::BRACE || w.bruteState==solo::infected::RECOVER;
+        const bool once=w.strike || w.climbEnd || w.recover>now || !w.hp || w.bruteState==solo::infected::BRACE || w.bruteState==solo::infected::RECOVER;
         EM_ASM({
             const row=([$0,$1,$2,$3,$4,$5,$6,$7,$8,$9]);
             if(Module.slices)row.push($10);

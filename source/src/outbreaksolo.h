@@ -1253,7 +1253,7 @@ void renderinfected()
         if(!w.hp && (!w.falling() || w.nocorpse)) continue;
         vec foot(w.o); foot.z -= w.eyeheight;
         const char *name = w.kind ? models[w.kind] : outbreak_layout::walker_models[w.variant];
-        const bool oneshot = w.strike || w.recover>sg->gamemillis || !w.hp || w.bruteState == infected::BRACE || w.bruteState == infected::RECOVER;
+        const bool oneshot = w.strike || w.climbEnd || w.recover>sg->gamemillis || !w.hp || w.bruteState == infected::BRACE || w.bruteState == infected::RECOVER;
         solo_render::View &view = solo_render::view;
         const bool priority = w.kind==APEX || oneshot || player1->scoping || (view.squads && lastmillis<w.flinchUntil);
         const auto quality = view.infectedQuality(foot,camera1->o.dist(w.o),!common(w.kind),w.kind==CRAWLER,priority,w.clip);

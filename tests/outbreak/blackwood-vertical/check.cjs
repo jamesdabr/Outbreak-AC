@@ -37,7 +37,7 @@ async function encounter(name,player,spawns,noise,drive) {
   assert.equal(game._match_init(0),1);
   ms=game._match_tick();
   const start=ms;
-  assert.equal(game._block_prepare(),block.nodes);
+  assert.equal(game._block_prepare(block.highway?0:1),block.nodes);
   if(name==='crossing') {
     for(const apex of [0,1])
       assert.equal(game._block_validate(apex),2*block.edges,'sweep every directed edge');
@@ -48,7 +48,7 @@ async function encounter(name,player,spawns,noise,drive) {
   }
   assert.equal(game._block_player(...world(player)),1);
   const slots=spawns.map((point,i)=>game._block_infected(...world(point),name==='apex'?-1:i));
-  assert(slots.every(slot=>slot>0),'failed to stage infected');
+  assert(slots.every(slot=>slot>0),name+' failed to stage infected');
   const slot=slots[0]||0;
   if(noise) game._block_noise(...world(noise));
   function sample(){
@@ -57,6 +57,11 @@ async function encounter(name,player,spawns,noise,drive) {
     assert.equal(game.world.infected.length,spawns.length);
     const frame={ms:ms-start,player:local(p.x,p.y,p.z),walker:w?local(w[1],w[2],w[3]):null,
                  focus:game._block_focus(slot),hp:p.hp};
+    if(block.highway) {
+      frame.animation=w[7];
+      frame.yaw=w[4];
+      frame.once=w[8];
+    }
     if(spawns.length>1) frame.pack=game.world.infected.map(z=>local(z[1],z[2],z[3]));
     if(process.env.TRACE && frame.ms%1000===0) console.log(name,frame.ms,frame.player,frame.walker,frame.focus);
     frames.push(frame);
@@ -77,7 +82,60 @@ async function encounter(name,player,spawns,noise,drive) {
   return {frames,events,last:f,slot};
 }
 
+async function highway(){
+  // The five-unit crate sits beside a three-unit step. The same arrangement
+  // occurs ten times around Highway Gate. No sound or scripted target lock.
+  const top=[551,523,5];
+  assert(block.stacks.length>=10,'missing Highway crate stacks');
+  for(const [name,player,walker] of [
+    ...block.stacks.map(([x,y,z])=>['pile-'+x+'-'+y,[x,y,z],[x,y-9,0]]),
+    ['crate',top,[540,523,0]],
+    ['stack',top,[564,523,0]],
+    ['edge',[548.5,523,5],[540,523,0]],
+    ['drop',[540,523,0],top],
+    ['truck',[532,512,7],[545,512,0]]
+  ]){
+    const {frames,last,events}=await encounter(name,player,[walker]);
+    assert(last.hp<100 && events.some(e=>e.kind==='damage'&&e.actor===-1&&e.target===0),
+           name+' must end with a Walker hit');
+    assert(frames.every(f=>Math.abs(f.player[2]-player[2])<.05),'survivor fell off cover');
+    if(name==='edge'){
+      assert(frames.every(f=>f.walker[2]===0),'exposed ankles are reachable from below');
+      continue;
+    }
+    assert.equal(last.walker[2],player[2]);
+    assert(frames.slice(1).every((f,i)=>Math.abs(frames[i].walker[2]-f.walker[2])<=1.25),
+           name+' must move continuously');
+    if(name!=='drop'){
+      const pulling=frames.filter(f=>f.animation===5); // ANIM_LAND
+      assert(pulling.length>=18 && pulling.every(f=>f.once && f.hp===100),'finish the pull before the strike');
+    }
+    if(name==='stack') assert(frames.some(f=>f.walker[2]===3),'use the lower crate');
+  }
+  // With both feet on the ground the crate must still block sight and damage.
+  const hidden=await encounter('hidden',[560,521,0],[[546,521,0]],null,
+                               f=>f.ms>=1500?'finish':null);
+  assert(hidden.frames.every(f=>f.hp===100 && f.walker[2]===0 && f.focus===-1));
+  // An investigation cue on the high perimeter wall must not grant wall climbing.
+  const high=[432.5,446,11];
+  const wall=await encounter('wall',high,[[425,446,0]],high,f=>f.ms>=2000?'finish':null);
+  assert(wall.frames.every(f=>f.hp===100 && f.walker[2]===0 && f.animation!==5));
+  const group=[[540,523,0],[551,512,0],[551,534,0],[564,523,0],
+               [542,518,0],[542,528,0],[561,516,0],[561,530,0]];
+  const crowd=await encounter('surrounded',top,group);
+  assert(crowd.last.hp<100 && crowd.last.pack.filter(p=>p[2]===5).length>=2,
+         'Walkers must reach an occupied crate from multiple sides');
+  for(const [tick,{pack}] of crowd.frames.entries()) {
+    for(const [i,[x,y,z]] of pack.entries()) {
+      if(tick) assert(Math.abs(z-crowd.frames[tick-1].pack[i][2])<=2,'Walker snapped off the lip');
+      for(const [u,v,h] of pack.slice(i+1))
+        assert(Math.abs(h-z)>=5.95 || Math.hypot(x-u,y-v)>=1.99,'Walkers overlapped at the lip');
+    }
+  }
+}
+
 async function main(){
+  if(block.highway) return highway();
   // Offset the approach to keep the two crossing times aligned as the span varies.
   const crossing=await encounter('crossing',[G-12,0,12],[[0,-7-(G-36)/3,0]],[0,18,0],
     f=>f.player[0]<=-24?'finish':270);

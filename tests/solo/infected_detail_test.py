@@ -15,6 +15,8 @@ class InfectedDetail(TestCase):
                 folder = Path(tmp) / variant
                 farmhand.build(folder, variant)
                 base = (folder / 'md3.cfg').read_text().splitlines()
+                if variant in farmhand.VARIANTS:
+                    self.assertRegex('\n'.join(base), r'(?m)^md3anim "land" \d+ 24 26\.667$')
                 levels = 4 if variant in farmhand.VARIANTS or variant == 'crawler' else 1 if variant == 'apex' else 3
                 self.assertEqual(len(list(folder.glob('lod*'))), levels - 1)
                 for level in range(levels):

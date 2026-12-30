@@ -9,6 +9,26 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))
 from web.solo.build import build_fixture
 from block import STEP, bake
+from tools.content import checkpoint
+from tools.content.pack import write_routes
+
+
+def highway(folder):
+    """Run the ledge cases against the unmodified map and its street graph."""
+    site = checkpoint.Site()
+    site.build()
+    points, edges = site.routes()
+    (folder/'block.cgz').write_bytes(site.encode())
+    write_routes(folder/'block.routes', points, edges)
+
+    def tall_crate(x, y):
+        cell = site.cells[y][x]
+        return cell[1] == 5 and cell[4] == checkpoint.CRATE
+
+    # Find each stack in the generated district instead of copying its placement list.
+    stacks = [[x+3, y+3, 5] for y in range(432, 592) for x in range(432, 592)
+              if tall_crate(x, y) and not tall_crate(x-1, y) and not tall_crate(x, y-1)]
+    return dict(origin=[0,0], turns=0, nodes=len(points), highway=True, stacks=stacks)
 
 
 def main():
@@ -21,7 +41,7 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     build_fixture(HERE/'fixture.cpp', out/'vertical.cjs', (args.object_cache or out/'objects').resolve())
-    layouts = [(48,0,STEP//2,out)]
+    layouts = [(48,0,STEP//2,out), (0,0,0,out/'highway')]
     if args.matrix:
         layouts.append((48,0,0,out/'centerline'))
         for span in (36,48,60):
@@ -30,8 +50,12 @@ def main():
                     layouts.append((span,turn,STEP//2,out/f'span-{span}-turn-{turn}'))
     for span,turn,inset,folder in layouts:
         folder.mkdir(exist_ok=True)
-        print(f'Bridge span {span}, rotation {turn*90} degrees, grid inset {inset}', flush=True)
-        data = bake(folder, span, turn, inset)
+        if span:
+            print(f'Bridge span {span}, rotation {turn*90} degrees, grid inset {inset}', flush=True)
+            data = bake(folder, span, turn, inset)
+        else:
+            print('Highway Approach cover', flush=True)
+            data = highway(folder)
         (folder/'block.json').write_text(json.dumps(data))
         subprocess.run(['node', str(HERE/'check.cjs'), str(folder), str(out)], check=True)
 

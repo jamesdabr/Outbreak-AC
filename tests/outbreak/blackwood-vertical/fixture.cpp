@@ -2,10 +2,10 @@
 // staging goes through match_tick, including ordinary survivor inputs.
 #include "server.cpp"
 
-extern "C" EMSCRIPTEN_KEEPALIVE int block_prepare()
+extern "C" EMSCRIPTEN_KEEPALIVE int block_prepare(int stacked)
 {
     using namespace solo;
-    if(!ready || !layered || clients.length()!=16) return -1;
+    if(!ready || layered!=bool(stacked) || clients.length()!=16) return -1;
     for(int i=1;i<clients.length();++i)
     {
         client &c=*clients[i];
