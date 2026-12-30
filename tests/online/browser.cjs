@@ -66,6 +66,8 @@ async function run(rogues) {
     await b.page.mouse.up();
     const frame=moved();
     const creator=a.frames.get(frame.time);
+    assert.ok(frame.items.length>0);
+    assert.deepEqual(creator.items,frame.items);
     if(!rogues) assert.deepEqual(creator.players[1],frame.players[1]);
     else assert.notEqual(creator.players[0].team,frame.players[1].team);
     assert.equal(await b.page.textContent('#weapon'),'Knife');

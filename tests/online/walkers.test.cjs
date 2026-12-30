@@ -9,7 +9,9 @@ const create = require(process.env.OUTBREAK_ENGINE || '../../services/match/engi
 // horde and approach the first nearby Walker with normal human controls.
 for(const dodge of [false,true]) test(dodge ? 'sidestepping evades a Walker swipe' :
   'running into a Walker stops at its body and takes one timed swipe',async t=>{
-  const seed=11;
+  // With the indoor loot routes, this Walker survives nearby CPU fire
+  // long enough to complete the swing in both runs.
+  const seed=1;
   let now=0, slot=-1, swing=0, yaw=0;
   const hits=[];
   t.mock.method(Date,'now',()=>1760000000000+seed*1000000+now);

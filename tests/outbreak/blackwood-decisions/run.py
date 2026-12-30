@@ -3,7 +3,6 @@ from pathlib import Path
 import argparse
 import difflib
 import os
-import runpy
 import subprocess
 import tempfile
 import sys
@@ -26,6 +25,8 @@ if args.pressure and not args.out:
     parser.error('--pressure requires --out for the trace files')
 repo = args.repo.resolve()
 src = repo/'source/src'
+sys.path.insert(0, str(repo))
+from tools.content import checkpoint
 
 def build(tmp):
     # Pull complete declarations/functions between named boundaries. Fail on source drift.
@@ -40,8 +41,7 @@ def build(tmp):
             line = source.count('\n',0,a)+1
             chunks.append(f'#line {line} "{file}"\n'+source[a:b])
         (tmp/(name+'.inc')).write_text('\n'.join(chunks)+'\n')
-    layout = runpy.run_path(str(repo/'tools/content/checkpoint.py'))['layout']()
-    (tmp/'checkpoint_layout.h').write_text(layout)
+    (tmp/'checkpoint_layout.h').write_text(checkpoint.layout())
     emit('vec','geom.h',('struct vec\n','static inline bool htcmp'))
     emit('ids','entity.h',('enum                            // static entity types','extern short entwraparound'),
          ('enum { GUN_KNIFE = 0','#define valid_weapon'))

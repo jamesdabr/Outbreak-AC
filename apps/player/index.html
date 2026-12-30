@@ -303,7 +303,7 @@ dialog button+button{margin-left:2em}
   <div class="tag">Blackwood extraction · 15 min</div>
   <h2 id="duoTitle">Play online</h2>
   <p id="duoBrief"></p>
-  <p>Start with a knife. Pick up a weapon with E and equip it with 1 or 2. Hold Caps Lock for the map and objectives.</p>
+  <p>Start with a knife. Search buildings for weapons. Press E to take one and 1 or 2 to equip it. Hold Caps Lock for the map and objectives.</p>
   <div id="duoSetup">
     <label>Display name <input id="duoName" maxlength="20" placeholder="Survivor"></label>
     <button id="duoQuick">Quick Play</button><button id="duoCreate">Create private room</button>
@@ -769,9 +769,9 @@ function selectMode(active) {
   byId('menu').classList.toggle('desert', map.value === 'desert');
   byId('menu').classList.toggle('checkpoint', map.value === 'checkpoint');
   byId('briefing').textContent = rogues
-    ? 'Start alone against '+cpuCount+' Rogues. Face a willing survivor and press T to team up. Friendly fire breaks the pact. Unlimited returns until 05:00. Each survivor needs a seat.'
+    ? 'Start alone against '+cpuCount+' Rogues. Search buildings for weapons. Face a willing survivor and press T to team up. Friendly fire breaks the pact. Unlimited returns until 05:00. Each survivor needs a seat.'
     : map.value === 'checkpoint'
-    ? 'Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.'
+    ? 'Start with a knife. Search buildings and press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.'
     : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';
   for(const id of ['mapKey','tour','plan','connection'])
     if(byId(id)) byId(id).hidden = map.value !== 'checkpoint';

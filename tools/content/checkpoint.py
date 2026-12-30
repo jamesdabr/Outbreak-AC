@@ -2,12 +2,13 @@
 import gzip
 import struct
 
+from .checkpoint_loot import (ARMOUR, GRENADE, HEALTH, HELMET, PISTOL, RIFLE,
+                              SHOTGUN, SNIPER, candidates)
+
 # North is decreasing y. Coordinates are feet on the 1024-square world grid.
 EXITS = [(512, 456, 0), (320, 504, 0), (704, 504, 0)]
 # Public scavenging destinations, in north, south, west, east order.
 HUBS = [(512, 270, 0), (512, 818, 0), (192, 504, 0), (840, 504, 0)]
-# Blackwood uses the otherwise unused akimbo map pickup for the sniper.
-PISTOL, RIFLE, GRENADE, HEALTH, HELMET, ARMOUR, SNIPER = range(3, 10)
 # School, market, ranger station and freight depot. Each is paired with
 # its nearby supply hub, with enough separation to lure a crowd away.
 TERMINALS = [(440, 234, 0), (452, 792, 0), (206, 426, 0), (812, 426, 0)]
@@ -53,6 +54,7 @@ def layout():
             f'static const point checkpoint_exits[] = {array(array(p) for p in EXITS)};\n'
             f'static const point checkpoint_hubs[] = {array(array(p) for p in HUBS)};\n'
             f'static const point checkpoint_terminals[] = {array(array(p) for p in TERMINALS)};\n'
+            f'static const unsigned char loot_limits[] = {array(limit for limit, _, _ in candidates())};\n'
             f'static const int cache_size = {len(CACHE_LOAD)}, cache_sites = {len(CACHE_OFFSETS)};\n'
             f'static const point walkthrough_starts[] = {array(array(p) for p in WALKS)};\n')
 
@@ -256,8 +258,6 @@ class Site:
         self.rect(x+3, y+3, 4, 5, CRATE, 4, CRATE, 10, TIN)
         self.model(x+18, y+5, 34, radius=1)
         self.light(x+12, y+11, 8, 17, (180, 153, 105))
-        self.entity(x+12, y+12, 1, 6, 0)
-        self.entity(x+17, y+17, 1, 4, 0)
 
     def truck(self, x, y):
         # Stepped cargo body, recessed cab glazing and wheel wells.
@@ -360,7 +360,6 @@ class Site:
         for sx in (688, 720):
             self.rect(sx-3, 454, 6, 6, CRATE, 5, CRATE, 12, TIN)
             self.light(sx, 450, 10, 22, (160, 125, 80))
-            self.entity(sx, 464, 1, 4, 0)
         self.cabin(742, 444, BLOCK)
         for cx, cy, finish in [(640, 496, FREIGHT), (668, 500, STEELBLUE), (728, 496, FREIGHT),
                                (640, 536, STEELBLUE), (672, 548, FREIGHT), (718, 540, STEELBLUE),
@@ -521,7 +520,7 @@ class Site:
         for x, y in [(842, 794), (858, 794), (830, 904), (170, 904), (86, 830)]:
             self.rect(x, y, 16, 8, FREIGHT if x > 512 else CRATE, 5)
 
-    def building(self, cx, y, width, depth, material, use, supply=4, name=None):
+    def building(self, cx, y, width, depth, material, use, name=None):
         """One open interval per cell. Keep a clear central aisle between opposite doors."""
         x, end = cx-width//2, y+depth
         large = use in ('barn', 'workshop', 'depot', 'gym')
@@ -563,8 +562,6 @@ class Site:
                 self.model(side, end+3, 23)
         self.light(cx, y+depth//2, high-3, min(31, width//2+6),
                    (145, 175, 184) if use == 'clinic' else (184, 151, 107))
-        if supply is not None:
-            self.entity(cx, y+depth//2, 1, supply, 0)
 
         def fixture(i, j, w, h, height, wall, top=None):
             self.rect(i, j, w, h, top or wall, height, wall, high, TRIM, trim)
@@ -627,8 +624,7 @@ class Site:
         self.rect(74, 194, 59, 10, ROAD)
         for i, (x, y) in enumerate([(104, 90), (158, 82), (212, 92), (104, 152),
                                     (104, 216), (176, 256), (254, 84)]):
-            self.building(x, y, 36, 32, (SIDING, BRICK, PLANK)[i%3], 'house',
-                          (PISTOL, HEALTH, HELMET, PISTOL, None, None, None)[i])
+            self.building(x, y, 36, 32, (SIDING, BRICK, PLANK)[i%3], 'house')
             for side in (-1, 1):
                 self.rect(x+side*21-1, y+5, 2, 22, TRIM, 3, BRICK)
                 self.model(x+side*14, y+35, 170)
@@ -637,9 +633,9 @@ class Site:
         self.truck(79, 165)
 
         # Orchard packing sheds, market garden, and parallel rows of fruit trees.
-        self.building(824, 88, 50, 36, PLANK, 'depot', PISTOL, 'FRUIT')
-        self.building(920, 82, 36, 38, SIDING, 'house', 6)
-        self.building(926, 206, 44, 40, BARN, 'barn', 7)
+        self.building(824, 88, 50, 36, PLANK, 'depot', 'FRUIT')
+        self.building(920, 82, 36, 38, SIDING, 'house')
+        self.building(926, 206, 44, 40, BARN, 'barn')
         for x in range(800, 969, 18):
             for y in range(90, 286, 20):
                 cell = self.cells[y][x]
@@ -651,9 +647,9 @@ class Site:
             self.rect(x, y, 9, 5, CRATE, 4)
             self.model(x+4, y+2, 131, radius=1)
         # Dairy. Silos have stepped steel caps and an open gap between them.
-        self.building(104, 760, 48, 56, BARN, 'barn', PISTOL, 'DAIRY')
-        self.building(206, 898, 36, 36, SIDING, 'house', 6)
-        self.building(104, 890, 42, 44, PLANK, 'barn', 7)
+        self.building(104, 760, 48, 56, BARN, 'barn', 'DAIRY')
+        self.building(206, 898, 36, 36, SIDING, 'house')
+        self.building(104, 890, 42, 44, PLANK, 'barn')
         for cx in (77, 105):
             for inset in range(5):
                 length = 18-inset*2
@@ -665,43 +661,15 @@ class Site:
         for x, y in [(96, 855), (166, 770), (160, 800), (237, 919), (245, 896)]:
             self.rect(x, y, 12, 7, HAY, 5)
         # Motor Works. A repair bay, parts store and a dispatch office around the lot.
-        self.building(920, 766, 48, 60, STEELBLUE, 'workshop', PISTOL, 'GARAGE')
-        self.building(806, 892, 40, 38, BRICK, 'depot', 7)
-        self.building(926, 888, 36, 36, BLOCK, 'house', 6)
+        self.building(920, 766, 48, 60, STEELBLUE, 'workshop', 'GARAGE')
+        self.building(806, 892, 40, 38, BRICK, 'depot')
+        self.building(926, 888, 36, 36, BLOCK, 'house')
         for x in (905, 923, 941):
             self.truck(x, 850)
             self.model(x+4, 873, 83, radius=2)
         for x in (790, 816):
             self.rect(x, 946, 20, 8, FREIGHT, 8)
         self.rect(786, 928, 2, 20, STRIPE, 5)
-
-        # Match Cedar Heights' two district pistols, first aid and helmet.
-        for x, y in [(804, 180), (176, 798), (830, 882)]:
-            self.entity(x, y, 1, PISTOL, 0)
-
-    def shared_supplies(self):
-        # I_AMMO uses attr1 for elevation. Tag only these four public
-        # pickups with the engine shotgun ID in the unused attr2 field.
-        for x, y in [(518, 276), (512, 828), (188, 510), (836, 510)]:
-            self.entity(x, y, 1, RIFLE, 0, a=3)
-        # Redistribute starter pickups across shared sites. Matching weapons
-        # replenish reserves, so split rifles between both sides of each road.
-        for x, y, kind in [
-            # Keep the existing rifle stock alongside the four sniper positions.
-            (504, 282, RIFLE), (526, 804, RIFLE), (196, 510, RIFLE), (832, 514, RIFLE),
-            # Campus, between the school bus and triage lane.
-            (440, 272, SNIPER), (460, 284, GRENADE), (484, 262, ARMOUR),
-            (546, 268, PISTOL), (578, 276, HEALTH),
-            # Market, across the stalls and the southern highway crossing.
-            (472, 818, RIFLE), (486, 794, PISTOL), (536, 818, ARMOUR),
-            (558, 798, SNIPER), (598, 818, GRENADE),
-            # Western logging camp and eastern freight yard.
-            (192, 480, SNIPER), (168, 492, GRENADE), (216, 516, ARMOUR),
-            (180, 528, PISTOL), (228, 492, HELMET),
-            (840, 480, SNIPER), (852, 492, GRENADE), (816, 516, ARMOUR),
-            (852, 528, PISTOL), (804, 492, HELMET),
-        ]:
-            self.entity(x, y, 1, kind, 0)
 
     def town(self):
         # North campus. Side streets connect the back doors without crossing the highway.
@@ -710,10 +678,10 @@ class Site:
             self.rect(x, 268, 156, 12, ROAD)
             self.rect(x, 724, 156, 12, ROAD)
             self.rect(x, 838, 156, 10, ROAD)
-        self.building(440, 184, 60, 62, BRICK, 'school', 7, 'SCHOOL')
-        self.building(368, 186, 48, 58, BLOCK, 'gym', 4)
-        self.building(578, 190, 58, 56, WHITE, 'clinic', 6, 'CLINIC')
-        self.building(650, 198, 44, 42, MEDICAL, 'depot', 6)
+        self.building(440, 184, 60, 62, BRICK, 'school', 'SCHOOL')
+        self.building(368, 186, 48, 58, BLOCK, 'gym')
+        self.building(578, 190, 58, 56, WHITE, 'clinic', 'CLINIC')
+        self.building(650, 198, 44, 42, MEDICAL, 'depot')
         for x in (538, 616):
             self.rect(x-4, 252, 8, 2, WHITE, 8, MEDICAL)
             self.light(x, 255, 8, 18, (183, 88, 75))
@@ -735,10 +703,10 @@ class Site:
             for x in range(498, 527, 4):
                 self.rect(x, y, 2, 9, WHITE)
         # South square. Open stalls face a grocery, warehouse and a pair of shops.
-        self.building(452, 752, 56, 52, BRICK, 'shop', 4, 'MARKET')
-        self.building(368, 770, 46, 44, STEELBLUE, 'depot', 7)
-        self.building(578, 754, 46, 40, SIDING, 'shop', 6)
-        self.building(650, 750, 48, 46, PLANK, 'shop', 4)
+        self.building(452, 752, 56, 52, BRICK, 'shop', 'MARKET')
+        self.building(368, 770, 46, 44, STEELBLUE, 'depot')
+        self.building(578, 754, 46, 40, SIDING, 'shop')
+        self.building(650, 750, 48, 46, PLANK, 'shop')
         for x in (400, 488, 556, 598, 632, 676):
             for y in (808, 826):
                 self.rect(x-9, y-6, 18, 12, CONCRETE, ceiling=11, upper=SKY)
@@ -748,13 +716,10 @@ class Site:
                 self.rect(x-6, y, 12, 3, PLANK, 3, CRATE, 9, AWNING)
                 self.model(x+3, y+1, 69)
                 self.model(x-4, y+1, 131, radius=1)
-        for x, y in [(414, 818), (578, 816), (616, 828), (376, 746)]:
-            self.entity(x, y, 1, 6 if x > 512 else 4, 0)
         # Short blocks flank the ridges. Courtyards allow rotations between exit lanes.
         for x in (356, 470, 554, 668):
             for y in (350, 628):
-                self.building(x, y, 34, 34, BRICK if x in (470, 554) else SIDING,
-                              'house', 4 if y == 350 else 6)
+                self.building(x, y, 34, 34, BRICK if x in (470, 554) else SIDING, 'house')
         for x in (252, 346, 486, 538, 678, 772):
             for y in (300, 716):
                 self.model(x, y, 143)
@@ -762,23 +727,21 @@ class Site:
 
     def bypasses(self):
         # A woodland ranger station and a logging camp flank the western trail.
-        self.building(206, 394, 36, 40, PLANK, 'lodge', 6, 'RANGER')
-        self.building(212, 574, 40, 44, PLANK, 'barn', 4)
+        self.building(206, 394, 36, 40, PLANK, 'lodge', 'RANGER')
+        self.building(212, 574, 40, 44, PLANK, 'barn')
         for x, y in [(130, 420), (200, 528), (138, 580), (230, 456)]:
             for j in range(3):
                 self.rect(x, y+j*3, 14, 2, PLANK, 3+j%2)
                 self.model(x-3, y+j*3, 130, radius=1)
         # Freight access and a bonded yard. Staggered containers leave two lanes.
-        self.building(812, 390, 44, 44, TIN, 'depot', 4, 'DEPOT')
-        self.building(812, 582, 44, 44, BRICK, 'workshop', 6)
+        self.building(812, 390, 44, 44, TIN, 'depot', 'DEPOT')
+        self.building(812, 582, 44, 44, BRICK, 'workshop')
         for i, y in enumerate((452, 480, 530, 558, 600)):
             for x in (862, 900):
                 self.rect(x, y, 26, 10, TIN, 8 if i%2 else 13, FREIGHT if (i+x//4)%2 else STEELBLUE)
             self.model(858, y, 34, radius=1)
         for x, y in [(826, 456), (792, 526), (868, 494), (872, 628)]:
             self.truck(x, y)
-        for x, y in [(182, 540), (840, 540), (184, 456), (840, 456)]:
-            self.entity(x, y, 1, 4 if y == 540 else 6, 0)
 
     def woodland(self):
         # Use stable clusters and clear the roads, walls, camera starts and door aprons.
@@ -825,9 +788,6 @@ class Site:
             for y in (308, 710):
                 self.rect(x, y, 13, 6, CRATE, 4)
                 self.model(x+5, y+2, 34, radius=1)
-        for x in (320, 512, 704):
-            for y in (378, 660):
-                self.entity(x, y, 1, 4 if x == 512 else 3, 0)
 
     def approaches(self):
         # Reopen the original site perimeters, stopping before the first props.
@@ -918,18 +878,20 @@ class Site:
         self.bypasses()
         self.roadside()
         self.woodland()
-        self.shared_supplies()
-        # Limited throwable supplies on the checkpoint road and in the freight shed.
-        for x, y in [(508, 462), (516, 552), (688, 450), (720, 450)]:
-            self.entity(x, y, 1, 5, 0)
-        for group, (x, y, yaw) in zip(STARTS, SQUADS):
-            # Supply drops along the approaches, outside the starting pads.
-            dx, dy = (1 if x < 512 else -1), (1 if y < 512 else -1)
-            for across, along in [(12, 18), (-4, 28)]:
-                self.entity(x+dx*across, y+dy*along, 1, PISTOL, 0)
-            self.entity(x+dx*5, y+dy*43, 1, GRENADE, 0)
+        # Two outer Rogue starts are beyond reach of the original interiors.
+        # Keep their pads and roads clear and give each a small supply cabin.
+        for x, y, material in [(544, 864, PLANK), (880, 572, STEELBLUE)]:
+            self.cabin(x, y, material)
+            self.buildings.append((x, y, 24, 24, 'cabin'))
+        for group, (_, _, yaw) in zip(STARTS, SQUADS):
             for sx, sy, _ in group:
                 self.entity(sx, sy, 5, 2, yaw*10, 100)
+
+        # Alternatives have distinct map IDs. Only the chosen ID is spawned,
+        # so both clients use the normal shared item list, even on respawn.
+        for _, item, (x, y) in candidates():
+            kind, tag = SHOTGUN if item == SHOTGUN else (item, 0)
+            self.entity(x, y, 1, kind, 0, a=tag)
 
         # Keep this block last. The Solo server reserves these item IDs
         # until Command opens a cache. Normal map pickups are independent.
@@ -1046,7 +1008,7 @@ class Site:
         for anchor in EXITS:
             if anchor[:2] not in ids:
                 raise ValueError(f'Exit off the navigation graph at {anchor}')
-        pickups = [e[:3] for e in map(ENTITY.unpack, self.entities) if 3 <= e[4] <= 9]
+        pickups = {e[:3] for e in map(ENTITY.unpack, self.entities) if PISTOL <= e[4] <= SNIPER}
         for x, y, _ in [*EXITS, *HUBS, *TERMINALS, *WALKS, *pickups, *(p for group in STARTS for p in group)]:
             if not safe(x, y) or min((x-i)**2+(y-j)**2 for i, j in points) > step**2:
                 raise ValueError(f'Unreachable checkpoint anchor at {x}, {y}')

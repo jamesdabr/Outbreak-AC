@@ -236,18 +236,18 @@ In **Settings → Director logs**, choose **CPU decisions** to see roles, leader
 
 ## Blackwood survival round
 
-Choose **Play vs CPU** on Blackwood. All survivors spawn with a knife, 100 health and no armour. Look for pistols around your starting district. For assault rifles, shotguns, snipers, vests and more grenades, travel to School & clinic in the north, Market Square in the south, Pine Trail in the west or Freight Road in the east. Walk over medicine and armour to collect them. Press **E** to take a new weapon. CPUs look for supplies too.
+In Blackwood Squads and Rogues, all survivors start with a knife, 100 health and no armour. Search **inside buildings** for weapons. Each starting district has four guaranteed pistols, shared with everyone else. Try the next room if another survivor gets there first. Press **E** to take a weapon. Walk over medicine and armour to collect them.
 
 When infected lose a target, they investigate its last known position and then wander in short, random stretches with pauses. They can still respond to sightings, gunfire, sirens and horde orders. When a lamp post, crate or other obstacle blocks pursuit, Walkers and Predators look for a short path around it using their own body size. They still follow the map routes around larger obstacles.
 
 - Press **E** near a firearm to stow it. The HUD shows its loaded and spare rounds. You keep your current weapon in hand. A fresh pistol starts with **20 loaded / 40 spare**. An assault rifle starts with **30 loaded / 60 spare**.
-- Each shared supply destination has one **AD-81 sniper rifle** with **5 loaded / 10 spare**. It uses a normal firearm slot. Hold **right click** to zoom, let the scope settle and left-click to fire. Release right click to return to third person. Shots are 1.5 seconds apart.
-- Each shared supply destination also has one **V-19 CS shotgun** with **7 loaded / 14 spare**. Click once per shell. Shots are 0.88 seconds apart. The spread can catch several targets, including teammates. Get close to deal the most damage.
+- A fresh **AD-81 sniper rifle** comes with **5 loaded / 10 spare**. It uses a normal firearm slot. Hold **right click** to zoom, let the scope settle and left-click to fire. Release right click to return to third person. Shots are 1.5 seconds apart.
+- A fresh **V-19 CS shotgun** comes with **7 loaded / 14 spare**. Click once per shell. Shots are 0.88 seconds apart. The spread can catch several targets, including teammates. Get close to deal the most damage.
 - A direction and distance hint appears for the nearest unobstructed grenade, shotgun or sniper pickup within 22 map units. Move within 4.5 units for the **E** prompt. Solid cover still blocks pickups.
 - Walk over a gun matching **either firearm slot** to collect reserve ammo automatically, even with your knife or a grenade out. Pistols give up to **40** rounds (120 spare max), assault rifles **60** (180 max), shotguns **14** (42 max), and snipers **10** (30 max). Loaded rounds are separate. The pickup fills only the remaining space. If your reserve is full, the gun stays available to others.
 - A matching gun supplies ammo instead of occupying a second slot. Map guns respawn on their normal timer. Leave the pickup radius and return to collect again. A dropped gun gives at most the rounds it still contains, up to the usual pickup amount, and does not respawn.
 - **1** and **2** select firearm slots. **3** always selects the knife. Scroll to cycle occupied slots. Switching between carried weapons is instant. A primed grenade must be released first.
-- Press **E** to take a grenade. Follow the pistols away from spawn for about 43 units from your starting point. Each district has one grenade on that approach. Others are at the four shared supply destinations, along the checkpoint road and in the freight shed. Carry up to two separately from both guns and the knife. **4** or the **mouse wheel** equips a grenade. Hold **left click** to start the three-second fuse. Release to throw and automatically draw your previous weapon. The countdown starts in your hand, so a quick click gives you the most time to get clear.
+- Press **E** to take a grenade. Rail Yard has the highest grenade chance per random pickup. Carry up to two separately from both guns and the knife. **4** or the **mouse wheel** equips a grenade. Hold **left click** to start the three-second fuse. Release to throw and automatically draw your previous weapon. The countdown starts in your hand, so a quick click gives you the most time to get clear.
 - Explosions can hurt you, teammates, rivals and infected within ten map units. Solid cover blocks damage. The blast alerts the Director and draws nearby idle infected to the explosion. CPUs do not collect or throw grenades.
 - With both slots full, select a firearm and hold **E** for 0.75 seconds to exchange it with the nearby gun. Releasing early or leaving the pickup cancels the swap. **G** drops the equipped firearm and returns you to the knife. Dropped weapons keep their magazine and spare ammo. The oldest drop is removed if there are more than 96 loose guns.
 - Firing the last round starts a reload immediately if you have spare ammo. Press **R** to reload early. A pistol takes 1.8 seconds, an AD-81 takes 1.95 seconds, a V-19 takes 2.4 seconds and an assault rifle takes 2.5 seconds. You cannot fire while reloading. Switching before the reload finishes cancels it without transferring rounds. Empty firearms stay in their slot.
@@ -266,6 +266,30 @@ When infected lose a target, they investigate its last known position and then w
 - At **05:00**, anyone still waiting on a surviving squad returns immediately. Command confirms the exit over the radio. From here on, a finish or bleed-out is permanent. Survivors expelled from a squad never redeploy.
 - When nobody on a squad is standing, all its downed and waiting players are permanently out. If every squad is wiped, the round ends immediately. The last standing player still has to extract to win.
 
+## Blackwood loot by area
+
+The server rolls **106 indoor pickups** at the start of each round. All survivors see the same layout. A map item that respawns returns to the same spot as the same item. Guns dropped by survivors and the two timed supply caches are separate.
+
+Each of the **46 guaranteed guns** has two possible positions with equal odds. The remaining **60 pickups** roll independently. The percentages below apply to each of those random pickups, so a building can have several of the same item. A particular shotgun or sniper rifle can be absent in a round.
+
+| Area | Guaranteed guns | Random pickups | Pistol | Rifle | Shotgun | Sniper | Grenade | Health | Helmet | Vest |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cedar Heights | 4 pistols | 3 | 10% | 0% | 3% | 0% | 17% | 45% | 20% | 5% |
+| North Orchard | 4 pistols | 3 | 6% | 2% | 7% | 0% | 20% | 40% | 20% | 5% |
+| Blackwood Dairy | 4 pistols | 3 | 4% | 0% | 12% | 0% | 19% | 40% | 20% | 5% |
+| Motor Works | 4 pistols | 3 | 4% | 5% | 5% | 0% | 21% | 35% | 20% | 10% |
+| School and clinic | 2 pistols, 2 rifles | 8 | 4% | 10% | 5% | 6% | 10% | 50% | 10% | 5% |
+| Market Square | 4 pistols, 2 rifles | 6 | 5% | 12% | 10% | 5% | 18% | 30% | 12% | 8% |
+| Pine Trail | 2 rifles | 8 | 2% | 10% | 12% | 15% | 16% | 25% | 12% | 8% |
+| Freight Road | 2 pistols, 2 rifles | 6 | 2% | 18% | 10% | 8% | 20% | 20% | 12% | 10% |
+| North houses | 2 pistols, 2 rifles | 4 | 5% | 8% | 5% | 2% | 15% | 45% | 15% | 5% |
+| South houses | 2 pistols, 2 rifles | 4 | 7% | 5% | 8% | 0% | 15% | 45% | 15% | 5% |
+| Highway Gate | 2 rifles | 4 | 0% | 20% | 5% | 5% | 25% | 25% | 10% | 10% |
+| Helipad | 2 rifles | 4 | 0% | 15% | 5% | 5% | 15% | 35% | 10% | 15% |
+| Rail Yard | 2 rifles | 4 | 0% | 20% | 10% | 5% | 30% | 15% | 10% | 10% |
+
+Pine Trail offers the best chance of a sniper rifle per random pickup. School and clinic has the highest chance of medicine. The [loot table](../../tools/content/checkpoint_loot.py) lists every candidate position and its area's odds.
+
 ## Explore Blackwood
 
 Choose **World map** in the menu or hold **Caps Lock** during play. The red dot shows your position, blue diamonds mark possible starting areas and green circles mark the three extraction sites. The map is north up. Choose **Exit details** for the [central site plan](../../apps/player/checkpoint.svg).
@@ -283,7 +307,7 @@ The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine b
 | Pine Trail | A ranger station and logging camp on the western approach to B |
 | Freight Road | Depot, repair shop and container lanes on the eastern approach to C |
 
-The four starting districts have pistol and rifle pickups, medicine, helmets and body armour. Search the central aisles and nearby work areas. The 36 new buildings have ground-floor interiors and two opposing doors. The upper walls and canopies are scenery.
+The main buildings have ground-floor interiors and two opposing doors. Look for a small supply cabin south of Market Square and another among the containers on outer Freight Road. Upper walls and canopies are scenery.
 
 **Squads** randomly assigns the four squads to starting areas. Both modes select one exit for the round. At 05:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final five minutes.
 

@@ -2,7 +2,7 @@
 import argparse
 import csv
 import json
-import runpy
+import sys
 from collections import Counter, defaultdict
 from itertools import product
 from math import dist
@@ -15,8 +15,9 @@ PROFILES = ('Aggressive', 'Cautious', 'Opportunistic', 'Objective')
 LOADS = (0, 1, 2, 3, 5, 10, 15, 25, 50, 100)
 CLOCKS = (840, 660, 540, 420, 300, 180, 60, 30)
 EXITS = {(512, 456): 'Highway Gate', (320, 504): 'Helipad', (704, 504): 'Rail Yard'}
-layout = runpy.run_path(str(Path(__file__).resolve().parents[3]/'tools/content/checkpoint.py'))
-LANDMARKS = [p[:2] for key in ('HUBS', 'TERMINALS', 'EXITS') for p in layout[key]]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.content.checkpoint import HUBS, TERMINALS, EXITS as EXIT_POINTS
+LANDMARKS = [p[:2] for p in (*HUBS, *TERMINALS, *EXIT_POINTS)]
 
 
 def rows(filename):

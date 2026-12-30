@@ -1,6 +1,9 @@
 // server.cpp: little more than enhanced multicaster
 // runs dedicated or as client coroutine
 
+#ifdef OUTBREAK_BROWSER_SOLO
+#include <random>
+#endif
 #include "cube.h"
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "sololoot.h"
@@ -2832,6 +2835,28 @@ bool refillteams(bool now, int ftr)  // force only minimal amounts of players
     return switched;
 }
 
+#ifdef OUTBREAK_BROWSER_SOLO
+// Each consecutive group of map IDs is one roll, ending at 100%. Keep a
+// separate random stream so the number of choices can't change the Director.
+static void rollBlackwoodLoot()
+{
+    const auto &limits = outbreak_layout::loot_limits;
+    const int count = sizeof(limits)/sizeof(limits[0]);
+    const int first = solo_run::firstItem(sg->sents.length()) - count;
+    if(first < 0) fatal("Missing Blackwood loot entities");
+    std::minstd_rand rng(unsigned(sg->srvgamesalt) ^ unsigned(EM_ASM_INT({ return Date.now() | 0; })));
+    std::uniform_int_distribution<int> percentile(0, 99);
+    int lower = 0, roll = 0;
+    loopi(count)
+    {
+        if(!lower) roll = percentile(rng);
+        server_entity &item = sg->sents[first+i];
+        item.spawned = item.legalpickup = roll >= lower && roll < limits[i];
+        lower = limits[i] == 100 ? 0 : limits[i];
+    }
+}
+#endif
+
 void resetserver(const char *newname, int newmode, int newtime)
 {
     if(m_demo) enddemoplayback();
@@ -2987,6 +3012,9 @@ void startgame(const char *newname, int newmode, int newtime, bool notify)
 #endif
                 if(e.fitsmode(sg->smode)) sg->sents[i].spawned = sg->sents[i].legalpickup = true;
             }
+#ifdef OUTBREAK_BROWSER_SOLO
+            if(ob_browser_map::checkpoint) rollBlackwoodLoot();
+#endif
         }
         else if(isdedicated && sg->smode != GMODE_COOPEDIT) fatal("servermap not found"); // coop requires 'sendmap' if not available
         if(notify)

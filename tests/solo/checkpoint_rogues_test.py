@@ -4,6 +4,7 @@ from itertools import combinations
 from unittest import TestCase, main
 
 from tools.content import checkpoint as c
+from tools.content.checkpoint_loot import AREAS
 
 
 class BlackwoodRogues(TestCase):
@@ -20,7 +21,12 @@ class BlackwoodRogues(TestCase):
         self.assertGreater(min(math.dist(a, b) for a, b in combinations(pads, 2)), 120)
         for p in pads:
             self.assertGreater(min(math.dist(p, e[:2]) for e in c.EXITS), 100)
-            self.assertTrue(24 <= min(math.dist(p, gun) for gun in guns) <= 110, p)
+            self.assertGreaterEqual(min(math.dist(p, gun) for gun in guns), 24, p)
+            # Even with the less favorable placement of every guaranteed gun,
+            # each Rogue has a firearm within 110 units in every round.
+            worst = min(max(math.dist(p, a), math.dist(p, b))
+                        for area in AREAS for _, a, b in area.guns)
+            self.assertLessEqual(worst, 110, p)
 
 
 if __name__ == '__main__':

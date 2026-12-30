@@ -1,8 +1,11 @@
 """Run with python3 -B -m unittest tests/solo/checkpoint_supplies_test.py."""
 from collections import Counter
+from itertools import combinations, product
+from math import dist
 from unittest import TestCase, main
 
 from tools.content import checkpoint as cp
+from tools.content.checkpoint_loot import AREAS, ITEMS, SHOTGUN, candidates
 
 
 class BlackwoodSupplies(TestCase):
@@ -18,14 +21,8 @@ class BlackwoodSupplies(TestCase):
         items = [(x, y, kind, tag) for x, y, _, _, kind, tag, *_ in map(cp.ENTITY.unpack, site.entities)
                  if cp.PISTOL <= kind <= cp.SNIPER]
         count = len(cp.CACHE_OFFSETS) * len(cp.CACHE_LOAD)
-        public, cls.reserved = items[:-count], items[-count:]
-        # The V-19 shares the rifle entity kind and carries weapon ID 3 in attr2.
-        cls.shotguns, cls.pickups = [], []
-        for x, y, kind, tag in public:
-            if (kind, tag) == (cp.RIFLE, 3):
-                cls.shotguns.append((x, y))
-            else:
-                cls.pickups.append((x, y, kind))
+        cls.public, cls.reserved = items[:-count], items[-count:]
+        cls.site = site
 
     def test_reserved_caches(self):
         centers = cp.HUBS + cp.EXITS
@@ -37,38 +34,55 @@ class BlackwoodSupplies(TestCase):
                 expected.append((x + dx, y + dy, kind, 0))
         self.assertEqual(self.reserved, expected)
 
-    def test_public_shotguns(self):
-        self.assertCountEqual(self.shotguns, [(518, 276), (512, 828), (188, 510), (836, 510)])
+    def test_server_and_map_share_one_contiguous_candidate_list(self):
+        expected = [(x, y, cp.RIFLE, 3) if kind == SHOTGUN else (x, y, kind, 0)
+                    for _, kind, (x, y) in candidates()]
+        self.assertEqual(self.public, expected)
+        block = self.site.entities[-len(expected)-len(self.reserved):-len(self.reserved)]
+        self.assertEqual([(e[0], e[1], e[4], e[5]) for e in map(cp.ENTITY.unpack, block)], expected)
+        limits = ', '.join(str(limit) for limit, _, _ in candidates())
+        self.assertIn('loot_limits[] = {' + limits + '}', cp.layout())
 
-    def stock(self, center, radius):
-        x, y, _ = center
-        return Counter(kind for i, j, kind in self.pickups if (x-i)**2+(y-j)**2 <= radius**2)
+    def test_each_area_distribution(self):
+        self.assertEqual(len({area.name for area in AREAS}), 13)
+        self.assertEqual(len({area.odds for area in AREAS}), 13)
+        self.assertEqual(sum(len(list(area.rolls())) for area in AREAS), 106)
+        for area in AREAS:
+            with self.subTest(area=area.name):
+                self.assertEqual(sum(area.odds), 100)
+                self.assertTrue(area.mixed)
+                for i, roll in enumerate(area.rolls()):
+                    outcomes = Counter(next((k, p) for limit, k, p in roll if n < limit)
+                                       for n in range(100))
+                    if i < len(area.guns):
+                        gun, a, b = area.guns[i]
+                        self.assertNotEqual(a, b)
+                        self.assertEqual(outcomes, {(gun, a): 50, (gun, b): 50})
+                    else:
+                        point = area.mixed[i-len(area.guns)]
+                        self.assertEqual(outcomes, {(k, point): n for k, n in zip(ITEMS, area.odds) if n})
+
+    def test_interiors_and_separation(self):
+        slots = []
+        for area in AREAS:
+            for roll in area.rolls():
+                positions = {p for _, _, p in roll}
+                for x, y in positions:
+                    self.assertNotEqual(self.site.cells[y][x][5], cp.SKY, (area.name, x, y))
+                slots.append(positions)
+        # Two simultaneous ordinary drops never share a pickup radius.
+        for left, right in combinations(slots, 2):
+            self.assertGreaterEqual(min(dist(a, b) for a, b in product(left, right)), 9)
 
     def test_starting_districts(self):
-        self.assertEqual(len(self.pickups), 102)
-        for center, starts in zip(cp.SQUADS, cp.STARTS):
-            with self.subTest(center=center):
-                for pad in starts:
-                    self.assertFalse(self.stock(pad, 6))
-                # Preserve the local player's opening approach. CPU squadmates
-                # skip supplies within 26 units of that player at round start.
-                self.assertEqual(self.stock(center, 26), {cp.PISTOL: 1})
-                self.assertEqual(self.stock(center, 32), {cp.PISTOL: 2})
-                self.assertEqual(self.stock(center, 50)[cp.GRENADE], 1)
-                self.assertEqual(self.stock(center, 160),
-                                 {cp.PISTOL: 4, cp.GRENADE: 1, cp.HEALTH: 1, cp.HELMET: 1})
-
-    def test_shared_destinations(self):
-        for hub in cp.HUBS:
-            with self.subTest(hub=hub):
-                stock = self.stock(hub, 110)
-                self.assertEqual(stock[cp.RIFLE], 4)
-                self.assertEqual(stock[cp.SNIPER], 1)
-                self.assertEqual(stock[cp.PISTOL], 1)
-                self.assertEqual(stock[cp.ARMOUR], 1)
-                self.assertEqual(stock[cp.GRENADE], 1)
-                self.assertGreaterEqual(stock[cp.HEALTH], 2)
-                self.assertGreaterEqual(self.stock(hub, 80)[cp.RIFLE], 1)
+        for name, center, starts in zip(cp.DISTRICTS, cp.SQUADS, cp.STARTS):
+            area = next(a for a in AREAS if a.name == name)
+            with self.subTest(area=name):
+                self.assertEqual([k for k, _, _ in area.guns], [cp.PISTOL]*4)
+                for _, a, b in area.guns:
+                    for pos in (a, b):
+                        self.assertLessEqual(dist(pos, center[:2]), 160)
+                        self.assertGreater(min(dist(pos, pad[:2]) for pad in starts), 6)
 
 
 if __name__ == '__main__':
