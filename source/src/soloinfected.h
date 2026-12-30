@@ -69,8 +69,15 @@ static bool belowLimit(int kind, int now)
     return count < limits[kind][phase]*(kind == CRAWLER ? solo_population::SCALE : 1);
 }
 
+namespace spawn_sites
+{
+    static void reset();
+    static bool sees(int node, const vec &from, const vec &to);
+}
+
 void resetinfected()
 {
+    spawn_sites::reset();
     loopi(SLOTS) { minds[i].hearduntil = 0; downSince[i] = 0; }
     loopi(SLOTS) paths[i].target = -1;
     nextpath = 0;
@@ -105,19 +112,24 @@ static bool safesite(int node, int owner, float height, bool marching = false)
     vec point(nodes[node]);
     point.z = height;
     if(point.dist(clients[owner]->state.o) > (marching ? 170 : 95)) return false;
+    auto sees = [&](const vec &eye)
+    {
+        return ob_browser_map::rogues ? visible(eye,point) : spawn_sites::sees(node,eye,point);
+    };
     loopv(clients)
     {
         client *c = clients[i];
         if(!outbreakfreshposition(c) || c->outbreakextracted) continue;
         vec eye(c->state.o); eye.z += 4.2f;
-        if(eye.dist(point) < (marching ? 105 : 32) || visible(eye, point)) return false;
+        if(eye.dist(point) < (marching ? 105 : 32) || sees(eye)) return false;
     }
-    if(camera1 && visible(camera1->o, point)) return false;
+    if(camera1 && sees(camera1->o)) return false;
     loopi(POOL) if(zombie(i).hp && zombie(i).o.squareddist(point) < 5*5) return false;
     return true;
 }
 
 #include "solopressure.h"
+#include "solospawns.h"
 
 static void investigate(infected &w, const vec &foot, int now)
 {
@@ -155,9 +167,9 @@ static void hearfire(const vec &foot, int now)
 
 // Return the pool slot for attribution. Spawn orders carry a map node ID,
 // which cannot be used to join a later hit to the accepted wave.
-static int deploy(int kind, int id, int owner, int now, bool wave = false, bool marching = false)
+static int deploy(int kind, int id, int owner, int now, bool wave, bool marching, int *goals)
 {
-    if(!clients.inrange(owner) || !available(clients[owner])) return -1;
+    if(!clients.inrange(owner) || owner>=SLOTS || !available(clients[owner])) return -1;
     if(kind == -1)
     {
         if(id < 0 || id >= WALKER_CAP) return -1;
@@ -181,7 +193,13 @@ static int deploy(int kind, int id, int owner, int now, bool wave = false, bool 
     if(!safesite(id, owner, w.eyeheight + w.aboveeye, marching)) return -1;
     w.o = nodes[id]; w.o.z = w.eyeheight;
     w.vel = vec(0,0,0);
-    if(collide(&w, true) || pathstep(id, nearest(clients[owner]->state.o)) < 0) return -1;
+    if(collide(&w, true)) return -1;
+    // The owner cannot move during this synchronous batch. Reuse the
+    // Director's reverse route only when it reaches that exact goal.
+    if(goals[owner]<0) goals[owner] = nearest(clients[owner]->state.o);
+    const bool routed = !ob_browser_map::rogues && horde_routes::origins[owner]==goals[owner] &&
+                        horde_routes::paths[owner].hops[id]!=255;
+    if(!routed && pathstep(id,goals[owner])<0) return -1;
     static const int health[] = {WALKER_HP, 120, 160, 350, 1200, 35};
     w.retreatUntil = 0;
     w.waveUntil = wave && common(kind) ? now+30000 : 0;
@@ -264,6 +282,7 @@ void directinfected()
     if(ready && now >= 6000 && now >= nextscan && now < outbreak_round::DURATION_MS && count < POOL)
     {
         nextscan = now + 3000;
+        if(!ob_browser_map::rogues) spawn_sites::begin();
         // Leave spare candidates for rejected sites and the open escape lane.
         const int perArea = 40*solo_population::SCALE;
         int offered[10] = {}, anchors[10] = {};
@@ -301,7 +320,7 @@ void directinfected()
                     const float gap = nodes[n].squareddist(foot);
                     if(gap<105*105 || gap>170*170) continue;
                     ++tested;
-                    if(!safesite(n,owner,6,true)) continue;
+                    if(!spawn_sites::offer(n,owner,true)) continue;
                     proposed[n] = true;
                     ++found;
                     EM_ASM({ Module.director.stage($0,$1,$2,$3,$4,$5); },
@@ -317,7 +336,7 @@ void directinfected()
                 const vec &p = nodes[node];
                 if(proposed[node] || path.hops[node] > 14 || p.squareddist(foot) > 90*90) continue;
                 ++tested;
-                if(!safesite(node, owner, 6)) continue;
+                if(!spawn_sites::offer(node,owner)) continue;
                 proposed[node] = true;
                 EM_ASM({ Module.director.site($0,$1,$2,$3,$4,$5); },
                     node, p.x, p.y, owner, int(path.hops[node])*horde_routes::STEP, int(path.lane[node]));
@@ -328,7 +347,9 @@ void directinfected()
     const int orders = EM_ASM_INT({ return Module.director.plan(); });
     solo_director::rebuilding = EM_ASM_INT({ return +Module.director.rebuilding(); });
     interceptExit = EM_ASM_INT({ return +Module.director.intercepting(); });
-    int crossing = -1, destination = -1;
+    solo_collision_batch collisions;
+    int crossing = -1, destination = -1, goals[SLOTS];
+    loopi(SLOTS) goals[i] = -1;
     if(now < outbreak_round::DURATION_MS) loopi(min(orders, int(POOL)))
     {
         int kind = EM_ASM_INT({ return Module.director.order($0).kind; }, i);
@@ -351,7 +372,7 @@ void directinfected()
             }
             if(kind != WALKER || id<0 || id>=nodecount || pathstep(id,crossing)<0 || pathstep(crossing,destination)<0) continue;
         }
-        const int slot = deploy(kind, id, owner, now, wave, marching);
+        const int slot = deploy(kind, id, owner, now, wave, marching, goals);
         if(slot >= 0 && marching)
         {
             infected &w = zombie(slot);

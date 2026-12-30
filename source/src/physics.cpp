@@ -154,6 +154,34 @@ int cornertest(int x, int y, int &bx, int &by, int &bs, sqr *&s, sqr *&h)    // 
     return res;  //  12
 }
 
+#ifdef OUTBREAK_BROWSER_SOLO
+static vector<int> collisionEntities;
+static int collisionDepth = 0;
+static bool useCollisionList = false;
+
+solo_collision_batch::solo_collision_batch()
+{
+    if(collisionDepth++) return;
+    useCollisionList = m_fourteam && sololoot::enabled() && !ob_browser_map::rogues && !editmode;
+    if(!useCollisionList) return;
+
+    // Preserve map order and leave body-specific rules (including PLCLIP)
+    // in mmcollide. Thousands of pickups and decorations can never block.
+    collisionEntities.setsize(0);
+    for(int i = clentstats.firstclip; i < ents.length(); ++i)
+    {
+        const entity &e = ents[i];
+        const mapmodelinfo *model = e.type == MAPMODEL ? getmminfo(e.attr2) : NULL;
+        if(e.type == CLIP || e.type == PLCLIP || (model && model->h)) collisionEntities.add(i);
+    }
+}
+
+solo_collision_batch::~solo_collision_batch()
+{
+    if(!--collisionDepth) useCollisionList = false;
+}
+#endif
+
 static int cornersurface = 0;
 
 bool mmcollide(physent *d, float &hi, float &lo)           // collide with a mapmodel
@@ -161,8 +189,16 @@ bool mmcollide(physent *d, float &hi, float &lo)           // collide with a map
     const float eyeheight = d->eyeheight, SQRT2HALF = SQRT2 / 2.0f;
     const float playerheight = eyeheight + d->aboveeye;
     if(editmode) clentstats.firstclip = 0;
+#ifdef OUTBREAK_BROWSER_SOLO
+    const bool indexed = useCollisionList && !editmode;
+    const int end = indexed ? collisionEntities.length() : ents.length();
+    for(int j = indexed ? 0 : clentstats.firstclip; j < end; ++j)
+    {
+        const int i = indexed ? collisionEntities[j] : j;
+#else
     for(int i = clentstats.firstclip; i < ents.length(); i++)
     {
+#endif
         entity &e = ents[i];
         if (e.type==CLIP || (e.type == PLCLIP && (d->type == ENT_BOT || d->type == ENT_PLAYER || (d->type == ENT_BOUNCE && ((bounceent *)d)->plclipped))))
         {

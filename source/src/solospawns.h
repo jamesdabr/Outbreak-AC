@@ -1,0 +1,146 @@
+// Included inside solo, after solopressure.h. The Squads Director samples
+// thousands of candidate sites, often the same node for several survivors.
+namespace spawn_sites
+{
+    enum { SURVIVORS = OUTBREAK_TEAM_COUNT*OUTBREAK_TEAM_CAPACITY, CAMERA = SURVIVORS };
+    struct views
+    {
+        vec eye[SURVIVORS+1];
+        int ids[SURVIVORS+1], count = 0;
+        void collect()
+        {
+            count = 0;
+            loopv(clients)
+            {
+                const client *c = clients[i];
+                if(i >= SURVIVORS || !outbreakfreshposition(c) || c->outbreakextracted) continue;
+                eye[i] = c->state.o;
+                eye[i].z += 4.2f;
+                ids[count++] = i;
+            }
+            if(camera1) { eye[CAMERA] = camera1->o; ids[count++] = CAMERA; }
+        }
+    };
+
+    // Store directions to nearby cover, never a visibility decision.
+    // Each of four dominant-axis directions has nine possible slopes.
+    // The generated map has integral node coordinates.
+    enum { SLOPES = 9, BATCH = 192 };
+    static uchar hints[MAX_NODES][4][SLOPES];
+    static int prepared;
+    static void reset() { prepared = 0; }
+
+    static bool wall(int x, int y, float z)
+    {
+        const sqr *q = S(x,y);
+        return SOLID(q) || (q->type==SPACE && (q->floor>z || q->ceil<z));
+    }
+
+    // Amortize the static work over the first five seconds. Do not catch
+    // up in a single frame or hold a wave while a slow client finishes.
+    static void prepare(int now)
+    {
+        if(ob_browser_map::rogues || prepared==nodecount) return;
+        const int end = min(prepared+BATCH, min(now,5000)*nodecount/5000);
+        for(; prepared<end; ++prepared)
+        {
+            const int x = int(nodes[prepared].x), y = int(nodes[prepared].y);
+            loop(side,4) loop(i,SLOPES)
+            {
+                uchar &hint = hints[prepared][side][i];
+                hint = 0;
+                for(int d=4; d<=64; d+=4)
+                {
+                    const int along = side&1 ? -d : d, across = (i-4)*d/4;
+                    const int cx = x+(side<2 ? along : across), cy = y+(side<2 ? across : along);
+                    if(OUTBORD(cx,cy)) break;
+                    if(wall(cx,cy,6)) { hint=d; break; }
+                }
+            }
+        }
+    }
+
+    // Probe the actual integer planes used by intersectgeometry. Leave
+    // room at both ends for rounding and the 0.15 visibility tolerance.
+    // A stale hint can only cause a miss and a normal trace.
+    static bool sees(int node, const vec &from, const vec &to)
+    {
+        const vec delta = vec(to).sub(from);
+        const bool y = fabsf(delta.y) > fabsf(delta.x);
+        const float span = y ? delta.y : delta.x, start = y ? from.y : from.x;
+        const int length = int(fabsf(span)), dir = span < 0 ? -1 : 1;
+        if(length>12 && !OUTBORDRAD(from.x,from.y,1) && !OUTBORDRAD(to.x,to.y,1) && fabsf(from.z)<=127)
+        {
+            auto intersects = [&](int plane)
+            {
+                const vec pos = vec(delta).mul((plane-start)/span).add(from);
+                const int cx = y ? int(pos.x) : plane, cy = y ? plane : int(pos.y);
+                return !OUTBORD(cx,cy) && wall(cx,cy,pos.z);
+            };
+            if(node<prepared)
+            {
+                const int side = (y ? 2 : 0)+(span>0);
+                const int slope = int(4.5f-4*(y ? delta.x : delta.y)/fabsf(span));
+                const int d = hints[node][side][slope];
+                if(d && d<=length-3 && intersects(int(y ? to.y : to.x)-dir*d)) return false;
+            }
+            for(int step=4; step<length-1; step+=4)
+                if(intersects(int(start)+step*dir)) return false;
+        }
+        return visible(from,to);
+    }
+
+    // Only the synchronous offer pass can share occupancy and visibility.
+    // Deployment always runs safesite again with the actual body height and
+    // all previously accepted actors, including those from this same wave.
+    static views present;
+    static signed char safety[MAX_NODES];
+    static void begin()
+    {
+        present.collect();
+        memset(safety,0,nodecount);
+        // Each six-unit navigation cell has at most one node. A five-unit
+        // exclusion radius can only touch this cell or its eight neighbors.
+        using namespace horde_routes;
+        loopi(POOL) if(zombie(i).hp)
+        {
+            const vec &o = zombie(i).o;
+            const int x = int(o.x)/STEP, y = int(o.y)/STEP;
+            for(int a=max(0,x-1); a<=min(int(SIDE)-1,x+1); ++a)
+                for(int b=max(0,y-1); b<=min(int(SIDE)-1,y+1); ++b)
+                {
+                    const int n = grid[a][b]-1;
+                    if(n<0) continue;
+                    vec point(nodes[n]);
+                    point.z = 6;
+                    if(o.squareddist(point)<5*5) safety[n] = -1;
+                }
+        }
+    }
+
+    static bool offer(int node, int owner, bool marching = false)
+    {
+        if(ob_browser_map::rogues || clients.length()>SURVIVORS) return safesite(node,owner,6,marching);
+        vec point(nodes[node]);
+        point.z = 6;
+        if(point.dist(clients[owner]->state.o) > (marching ? 170 : 95)) return false;
+        if(!safety[node])
+        {
+            int result = 2;
+            loopi(present.count)
+            {
+                const int id = present.ids[i];
+                if(id==CAMERA) continue;
+                const float gap = present.eye[id].dist(point);
+                if(gap<32) { result = -1; break; }
+                if(gap<105) result = 1;
+            }
+            if(marching && result==1) return false;
+            if(result>0 && sees(node,present.eye[owner],point)) result = -1;
+            for(int i=0; result>0 && i<present.count; ++i)
+                if(present.ids[i]!=owner && sees(node,present.eye[present.ids[i]],point)) result = -1;
+            safety[node] = result;
+        }
+        return safety[node] >= (marching ? 2 : 1);
+    }
+}

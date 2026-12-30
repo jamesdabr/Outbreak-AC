@@ -36,15 +36,31 @@ const BlackwoodGraphics = (() => {
 
   function create() {
     const all=bucket(), angles=[bucket(),bucket(),bucket()], spikes=[];
-    let prev=null, windowMs=0, count=0, peak=0;
-    function reset() { prev=null; windowMs=count=peak=0; }
+    const crowds=Array.from({length:5},bucket), offers=bucket();
+    let prev=null, windowMs=0, count=0, peak=0, pending=null;
+    function reset() { prev=pending=null; windowMs=count=peak=0; }
+    function director(world,accepted) {
+      // Multiple updates can be simulated before the next presentation.
+      pending ??= {sites:0,spawns:0,redirects:0};
+      pending.sites+=(world.sites?.length||0)+(world.roam?.sites?.length||0);
+      for(const order of accepted) {
+        if(order.kind==='Redirect') pending.redirects++;
+        else pending.spawns++;
+      }
+    }
     function frame(f) {
       const old=prev;
+      if(pending) { f.director=pending; pending=null; }
       prev=f;
       if(!old || f.start<=old.start) return;
       const dt=f.start-old.start;
       add(all,dt,old);
       add(angles[old.pitch<=-45?2:old.pitch<=-15?1:0],dt,old);
+      if(old.lod?.length===4) {
+        const n=old.lod[0]+old.lod[1]+old.lod[2]+old.lod[3];
+        add(crowds[n===0?0:n<8?1:n<16?2:n<40?3:4],dt,old);
+      }
+      if(old.director?.sites) add(offers,dt,old);
       // Keep the worst sample from each of twelve distinct seconds.
       if(dt>20 && (spikes.length<12 || dt>spikes[spikes.length-1].dt)) {
         const second=Math.floor(old.time/1000);
@@ -72,6 +88,12 @@ const BlackwoodGraphics = (() => {
         'Visible frame intervals and mean CPU stage times in ms. GPU execution is not timed.',
         describe('Overall',all)];
       angles.forEach((b,i)=>{if(b.count) lines.push(describe(['Level or up','Looking down 15–45°','Looking down 45°+'][i],b));});
+      function workload(label,b) {
+        if(b.count) lines.push(label+' · '+b.count+(b.count===1?' frame':' frames')+' · p95 '+percentile(b,.95)+' ms · >50 ms '+b.slow+
+          ' · mean simulation/audio '+(b.costs[0]/b.count).toFixed(1)+' ms · characters '+(b.costs[4]/b.count).toFixed(1)+' ms');
+      }
+      crowds.forEach((b,i)=>workload('Infected submitted '+['0','1–7','8–15','16–39','40+'][i],b));
+      workload('Director offered spawn sites',offers);
       if(spikes.length) lines.push('Slow frames by elapsed time · near aim is a model estimate, not a confirmed cause');
       for(const {second,dt,f} of spikes) {
         const i=f.costs.indexOf(Math.max(...f.costs));
@@ -79,11 +101,13 @@ const BlackwoodGraphics = (() => {
         lines.push(Math.floor(second/60)+':'+String(second%60).padStart(2,'0')+' '+dt.toFixed(1)+' ms · CPU '+cpu.toFixed(1)+
           ' ms · largest '+stages[i]+' '+f.costs[i].toFixed(1)+' ms · '+f.zone+' '+[f.x,f.y,f.z].map(Math.round).join(',')+
           ' yaw '+Math.round(f.yaw)+'° pitch '+Math.round(f.pitch)+'° · '+f.draws+' terrain draws, '+f.vertices+' vertices, '+
-          f.models+' models · near aim '+(f.model||'none')+' · '+f.infected+' infected · submitted by detail '+(f.lod||[]).join('/'));
+          f.models+' models · near aim '+(f.model||'none')+' · '+f.infected+' infected · submitted by detail '+(f.lod||[]).join('/')+
+          ' · simulation/audio '+f.costs[0].toFixed(1)+' ms · characters '+f.costs[4].toFixed(1)+' ms'+
+          (f.director?' · sites '+f.director.sites+' · spawns '+f.director.spawns+' · redirects '+f.director.redirects:''));
       }
       return lines.join('\n');
     }
-    return {reset,frame,summary};
+    return {reset,frame,director,summary};
   }
   return {create};
 })();

@@ -1065,12 +1065,14 @@ namespace solo
             return;
         }
         if(!ready) load();
+        solo_collision_batch collisions;
         const int now = sg->gamemillis;
         if(solo_director::enabled())
         {
             assignsquads(now);
             solo_run::update(now);
             moveinfected(now);
+            spawn_sites::prepare(now);
         }
         const int roster=ob_browser_map::rosterSize();
         while(clients.length() < roster)

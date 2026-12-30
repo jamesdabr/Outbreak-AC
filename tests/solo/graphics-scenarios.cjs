@@ -31,4 +31,31 @@ for(let i=1;i<=31;i++) text=frame(12000+i*1000/60)||text;
 assert.match(text,/60 FPS .*16.7 ms/);
 for(let i=1;i<=60;i++) frame(13000+i*1000);
 assert.equal(g.summary('').split('near aim none').length-1,12);
+
+// Attribute Director work and crowd size to the interval that follows.
+const crowds=create();
+function sample(start,lod,sim,actors) {
+  crowds.frame({start,lod,time:start,pitch:0,x:1,y:2,z:3,yaw:0,infected:500,
+    draws:1,vertices:1,models:1,rejected:0,costs:[sim,0,0,0,actors,0,0,0]});
+}
+sample(0,[0,0,0,0],1,0);
+crowds.director({sites:[1,2]},[{kind:'Redirect'}]);
+crowds.director({roam:{sites:[3]}},[{kind:'Walker'},{kind:'Walker'}]);
+sample(15,[5,10,20,5],23,7);
+sample(75,[0,0,0,7],1,2);
+sample(89,[0,0,0,8],1,3);
+sample(105,[0,0,0,16],1,4);
+sample(122,[0,0,0,0],1,0);
+crowds.director({sites:[1]},[{kind:'Walker'}]);
+crowds.reset();
+sample(2000,[0,0,0,0],2,0);
+sample(2018,[0,0,0,0],1,0);
+const grouped=crowds.summary('test');
+assert.match(grouped,/Infected submitted 0 · 2 frames · p95 18 ms/);
+assert.match(grouped,/Infected submitted 1–7 · 1 frame · p95 14 ms/);
+assert.match(grouped,/Infected submitted 8–15 · 1 frame · p95 16 ms/);
+assert.match(grouped,/Infected submitted 16–39 · 1 frame · p95 17 ms/);
+assert.match(grouped,/Infected submitted 40\+ · 1 frame · p95 60 ms · >50 ms 1 · mean simulation\/audio 23.0 ms · characters 7.0 ms/);
+assert.match(grouped,/Director offered spawn sites · 1 frame · p95 60 ms/);
+assert.match(grouped,/sites 3 · spawns 2 · redirects 1/);
 console.log('Graphics intervals, view attribution, hidden-tab reset, FPS display and bounded slow samples passed.');

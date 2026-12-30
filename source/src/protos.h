@@ -876,6 +876,17 @@ extern void writeallxmaps();
 extern int loadallxmaps();
 
 // physics
+#ifdef OUTBREAK_BROWSER_SOLO
+// A synchronous Blackwood movement or placement pass. Do not retain the
+// candidate list across updates, map loads, edits or model registration.
+struct solo_collision_batch
+{
+    solo_collision_batch();
+    ~solo_collision_batch();
+    solo_collision_batch(const solo_collision_batch &) = delete;
+    solo_collision_batch &operator=(const solo_collision_batch &) = delete;
+};
+#endif
 extern float raycube(const vec &o, const vec &ray, vec &surface);
 extern bool raycubelos(const vec &from, const vec &to, float margin = 0);
 extern int cornertest(int x, int y, int &bx, int &by, int &bs, sqr *&s, sqr *&h);

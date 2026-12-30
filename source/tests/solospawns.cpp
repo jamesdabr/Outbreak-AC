@@ -1,0 +1,90 @@
+// Small grid for the production spawn filters. Trace fallback is controlled
+// separately so a guessed blocker cannot pass merely by tracing the same wall.
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+using std::min;
+using std::max;
+using uchar = unsigned char;
+using uint = unsigned int;
+constexpr float RAD = 3.14159265f/180;
+#define loop(v,n) for(int v=0; v<(n); ++v)
+#define loopi(n) loop(i,n)
+#define loopj(n) loop(j,n)
+#define loopv(v) loopi((v).length())
+#include "../src/geom.h"
+#include "../src/outbreakteams.h"
+
+namespace ob_browser_map { static bool rogues; }
+namespace horde_routes { enum { STEP=6, SIDE=48 }; static short grid[SIDE][SIDE]; }
+enum { SPACE, SOLID, CORNER, SIZE=256, MAX_NODES=400, POOL=1 };
+struct sqr { int type, floor, ceil; } cells[SIZE][SIZE];
+#define OUTBORD(x,y) ((x)<1 || (y)<1 || (x)>=SIZE-1 || (y)>=SIZE-1)
+#define OUTBORDRAD(x,y,r) (OUTBORD((x)-(r),(y)-(r)) || OUTBORD((x)+(r),(y)+(r)))
+#define S(x,y) (&cells[x][y])
+#define SOLID(q) ((q)->type==SOLID)
+struct body { vec o; int hp; } actor, camera, *camera1;
+struct client { body state; bool outbreakextracted; } survivors[2];
+struct roster {
+    int length() const { return 2; }
+    client *operator[](int i) const { return &survivors[i]; }
+} clients;
+static body &zombie(int) { return actor; }
+static bool outbreakfreshposition(const client *c) { return c->state.hp>0; }
+static bool safesite(int,int,float,bool) { assert(ob_browser_map::rogues); return false; }
+static bool visible(const vec &,const vec &) { return true; }
+static vec nodes[MAX_NODES];
+static int nodecount=MAX_NODES;
+#include "../src/solospawns.h"
+
+int main()
+{
+    using namespace spawn_sites;
+    loopi(SIZE) loopj(SIZE) cells[i][j] = {SPACE,0,32};
+    loopi(MAX_NODES) nodes[i] = vec(150,120,2);
+    horde_routes::grid[25][20] = 1;
+    survivors[0].state = {vec(90,120,0),100};
+    survivors[1].state = {vec(18,120,0),100};
+    cells[138][120].type = SOLID;
+    reset();
+    prepare(5000);
+    assert(prepared==BATCH); // A long frame cannot force the whole pass.
+    assert(hints[0][1][4]==12);
+    while(prepared<nodecount) prepare(5500);
+    begin();
+    assert(!offer(0,1,true)); // Too close to slot 0 for the outer ring.
+    assert(offer(0,0));
+    assert(!offer(0,1,true)); // Cached local verdict is insufficient.
+    survivors[0].state.o = vec(32,120,0);
+    begin();
+    assert(offer(0,1,true));
+    assert(!offer(0,0)); // Still check the individual owner's maximum.
+    actor = {vec(149,120,6),1}; // Adjacent grid cell, inside clearance.
+    begin();
+    assert(!offer(0,1,true));
+    actor.o.x = 145; // Exactly five units is permitted.
+    begin();
+    assert(offer(0,1,true));
+    camera1 = &camera;
+    camera.o = vec(150,180,6);
+    begin();
+    assert(!offer(0,1,true));
+    camera1 = nullptr;
+    survivors[0].state.o = vec(150,180,0);
+    begin();
+    assert(!offer(0,1,true));
+    assert(!offer(0,0)); // A new, unobstructed sight line.
+    survivors[0].outbreakextracted = true;
+    begin();
+    assert(offer(0,1,true));
+    cells[138][120].type = CORNER;
+    begin();
+    assert(!offer(0,1,true)); // A stale hint must defer to the trace.
+    reset();
+    ob_browser_map::rogues = true;
+    prepare(9000);
+    assert(!prepared && !offer(0,0));
+    puts("PASS bounded cover preparation, live sight lines, occupancy and ring separation");
+}

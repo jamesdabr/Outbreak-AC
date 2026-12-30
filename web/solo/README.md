@@ -65,6 +65,8 @@ Open **Settings → Show Blackwood FPS and frame time** for a live meter. It ref
 
 Solo records diagnostics even with the meter off. After a match or a return to the menu, open **Settings → Director logs**, select the round, choose **Graphics performance** and press **Copy log**. The complete report includes the same section. Walkthroughs have the live meter only.
 
+For a horde test, compare looking at the crowd with looking away from the same spot. The report groups frames by how many infected the renderer submitted and lists simulation/audio and character time separately. Squads also identifies frames when the Director offered spawn sites. Slow samples distinguish new spawns from redirects of existing infected. An offer can be rejected before placement.
+
 For a repeatable check, stand still near a pickup for a few seconds, look straight ahead, tilt down partway, then look nearly straight down. Repeat while running or during a horde. The report compares those views and records the slowest intervals from up to twelve distinct seconds. Each sample includes the district, camera coordinates and angles, infected count, terrain work, model count and an estimate of the model near the center of the view. A nearby model alone cannot establish the cause of a stall.
 
 The graphics report lists infected submitted at full, medium, low and distant detail after visibility checks. Compare these counts with the total active population during extraction. Walkers switch at 20, 50 and 100 world units, with looping poses sampled at 30, 15 and 8 Hz beyond those distances. Movement continues every simulation step. Predators stay one tier more detailed. The Apex, attacks, collapses and scoped views always use full detail.
