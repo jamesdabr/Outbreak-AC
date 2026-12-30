@@ -314,7 +314,7 @@ class Site:
             self.rect(x+dx, y, 2, 2, TIN, 15, POST, 16, SKY, SKY)
 
     def loading_bay(self, x, y, rail=False):
-        # Flat corner paint leaves the center clear for the live boarding ring.
+        # Corner paint frames the evacuation flares and the clear boarding area.
         # The road runs north/south, the railway platform runs east/west.
         for dx in (-7, 6):
             for dy in (-7, 6):
@@ -354,6 +354,12 @@ class Site:
                 self.rect(x+dx, y+dy, 2, 2, RED, 1)
                 self.light(x+dx, y+dy, 2, 8, (193, 42, 24))
         self.sign(x, 478, SIGN_B)
+        # Stagger triage screens outside the landing slab. Each shelter
+        # breaks a long sight line and has a low wall to shoot over.
+        for dx, dy in [(-25, 4), (21, -15)]:
+            self.rect(x+dx, y+dy, 4, 12, TIN, 7, MEDICAL)
+        self.rect(x-21, y+13, 10, 3, CONCRETE, 3, BARRIER)
+        self.rect(x+11, y-15, 10, 3, CONCRETE, 3, BARRIER)
         for tx, ty in [(288, 524), (344, 512)]:
             self.truck(tx, ty)
             self.rect(tx, ty, 8, 12, WHITE, 8, MEDICAL)
@@ -390,6 +396,12 @@ class Site:
             self.rect(656, sy, 104, 1, YELLOW)
         self.loading_bay(x, y, rail=True)
         self.sign(x, 492, SIGN_C)
+        # The coaches screen north and south. Break up the long platform
+        # sight lines without closing either end or the central crossing.
+        self.rect(x-20, y-10, 6, 8, FREIGHT, 7)
+        self.rect(x-20, y-2, 3, 8, CONCRETE, 3, BARRIER)
+        self.rect(x+14, y, 6, 7, STEELBLUE, 7)
+        self.rect(x+17, y-7, 3, 7, CONCRETE, 3, BARRIER)
         self.light(x, y, 6, 16, (85, 153, 119))
         # The freight shed has a drive-through loading bay and two side aisles.
         self.rect(677, 441, 54, 30, ROAD, ceiling=16, upper=SKY)
@@ -883,6 +895,11 @@ class Site:
         x, y, _ = EXITS[0]
         self.sign(x, y+12, SIGN)
         self.loading_bay(x, y)
+        # Use the truck's cargo box and a pallet stack for hard cover.
+        # Leave the middle lane and both shoulders open for a retreat.
+        self.truck(x-20, y-20)
+        self.rect(x+18, y-15, 6, 6, CRATE, 6)
+        self.rect(x+12, y-9, 12, 3, CONCRETE, 3, BARRIER)
         self.light(x, y, 6, 16, (82, 139, 116))
         for x in (500, 524):
             for y in (463, 486, 552):

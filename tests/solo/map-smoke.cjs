@@ -71,9 +71,12 @@ async function run(url) {
       check(byId('exitName').textContent==='Highway Gate' && byId('exitSeconds').textContent==='46s','Defense status');
       check(byId('exitSeats').textContent==='8 / 8 seats left','Capacity');
       pose(512,489,0);
-      check(byId('exitAction').textContent==='Enter defense ring','Outside defense');
+      check(byId('exitAction').textContent==='Reach the site' && byId('exitDistance').textContent===' · 1 u','Outside defense');
       pose(512,488,0);
-      check(byId('exitAction').textContent==='Defend the ring','On defense boundary');
+      check(byId('exitAction').textContent==='Hold the area' && byId('exitDistance').textContent===' · At edge','On defense boundary');
+      pose(512,480,0);
+      check(byId('exitDistance').textContent===' · On site','Inside defense');
+      pose(512,488,0);
       capture();
       Module.onExitMarker(0,1,32);
       for(const id of ['quit','exitMarker']) {
@@ -83,6 +86,7 @@ async function run(url) {
       check(panel.dataset.phase==='paused' && byId('exitSeconds').textContent.includes('Paused'),'Empty zone');
       Field.extraction(0,false,true,6,8,false);
       check(Module.boardingOpen && byId('exitAction').textContent==='Board now','Open boarding');
+      check(byId('exitSeconds').textContent==='Green flares' && byId('exitDistance').textContent===' · 32 u','Boarding distance to center');
       check(document.querySelectorAll('.confirmed.open').length===2,'Boarding markers on both maps');
       Module.onExitOptions(0,sites);
       check(!Module.boardingOpen && panel.hidden && byId('boarding').hidden,'Stale exit');

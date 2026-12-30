@@ -50,7 +50,8 @@ assert.equal(frame.world.predators,1);
 assert.deepEqual(frame.world.calls,[]);
 director.reset();
 scan(605000,2,group,{commit:true});
-assert.equal(frame.accepted.filter(a=>a.kind==='Crawler').length,3);
+assert.equal(frame.accepted.filter(a=>a.kind==='Crawler').length,1);
+assert.equal(new Set(frame.accepted.map(a=>a.lane)).size,1);
 assert(frame.accepted.length<=64);
 telemetry.report(frame);
 telemetry.event(605010,'crawl',0,-1,30,5);
@@ -81,6 +82,6 @@ for(const [phase,limit] of [20,40,56].entries()) for(const remaining of [0,1]) {
   for(let i=0;i<orders;i++) director.accept(i,i);
   director.finish();
   assert.equal(frame.accepted.filter(a=>a.kind==='Crawler').length,remaining);
-  assert.equal(frame.accepted.filter(a=>a.kind==='Walker').length,16-remaining);
+  assert.equal(frame.accepted.filter(a=>a.kind==='Walker').length,(phase===2?6:16)-remaining);
 }
 console.log('Infected tactics, protection, Crawler quotas, scoring and control reports passed.');

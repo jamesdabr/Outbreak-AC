@@ -133,17 +133,19 @@ At 04:00 remaining, pending returns complete first. The Director then counts sur
 
 Round up to a whole seat, with at least two seats when multiple squads remain. Seats are shared across teams. Defend the area within 32 map units of the marked exit for 60 seconds. Any standing survivor counts, including a rival. Multiple defenders do not speed up the clock. Leaving the area empty pauses progress immediately. After ten empty seconds the group loses one second of progress per additional second away. Once boarding opens it stays open.
 
-The lime ring on the ground and map marks the defense area. Its triangles point inward. The HUD shows the site, distance to its center, defense progress and remaining seats. When it says **Board now**, the large ring disappears. Enter the small mint ring within **4 map units** of the center to take a seat. Simultaneous arrivals are processed in server slot order. Extracted survivors win individually. The round ends when the seats fill, nobody is left standing, or time expires. If nobody extracts, everyone loses.
+Orange flares mark the pickup point. You can defend from anywhere in the wider area shown on both maps. The HUD counts down the distance to the edge, then shows **On site** or **At edge** in the outer four units. Move between cover while someone holds the area. At Highway Gate, use the truck or stacked crates. At the Helipad, shoot over the low walls and step behind a triage screen to reload. At Rail Yard, use the freight stacks to break sight along the platform and watch the gaps between coaches.
 
-The Director groups survivors within 80 units of the final site across district boundaries. The wider approach can attract a horde even while the defense timer is paused. Late in Make the run, the Director reserves room for the first exit wave. It spreads new infected across available hidden approaches. Geometry, visibility, routes and population limits can reduce each wave.
+When the flares turn green and the HUD says **Board now**, the distance switches to the pickup point. Get within **4 map units** of its center to take a seat. Simultaneous arrivals are processed in server slot order. Extracted survivors win individually. The round ends when the seats fill, nobody is left standing, or time expires. If nobody extracts, everyone loses.
 
-| Remaining competition | Exit defense |
-| --- | --- |
-| Contested | Multiple groups remain. Each additional squad on the approach adds 12 to the target. |
-| Squad | A single group has multiple survivors left. The Director can pair a Brute with a Screamer and raise the target by 20 at each defense milestone. |
-| Solo | One survivor remains. The Director favors approaches ahead of a moving runner, can send a Stalker to intercept, and raises the target by 20 per milestone. |
+The Director groups survivors on the approach within 80 units across district boundaries. Only standing defenders within 32 units count toward a new exit wave. The Director can send one push in the first six seconds of each stage of the hold. Each comes from a single navigable approach, changing direction when another route is available. An empty site pauses new pushes. Gunfire, a new arrival or losing and regaining progress cannot repeat an accepted push.
 
-The defense milestones are **40 and 20 seconds remaining** on the shared hold. Progress can decay back across a milestone. All three scenarios target 200–320 common infected. Each additional defender adds eight to the target, each noise tier adds eight, and each milestone adds 20. Some Walkers anticipate a visible defender’s movement. Stopping, changing direction or breaking sight can foil them. The Director reassesses surviving groups without changing the locked seats. New exit waves stop at boarding. Existing infected keep attacking.
+| Hold remaining | Target for one defender | Target for four defenders |
+| --- | ---: | ---: |
+| 60 seconds | 6 | 12 |
+| 40 seconds | 9 | 15 |
+| 20 seconds | 12 | 18 |
+
+Each additional defender adds two to the common infected target, up to 24. Walkers and Crawlers already within 60 units, including idle or stalled groups, and infected closing on the approach count toward it. A full crowd can skip a push. The target limits new orders. Infected already in play can still arrive from elsewhere, hear shots, pursue survivors and attack during boarding. Special infected retain their separate limits. The Director can send a Stalker ahead of a lone runner, or pair a Brute and Screamer against a squad.
 
 ## Blackwood map and match review
 
@@ -191,7 +193,7 @@ The Director needs at least eight hidden, connected candidate sites clustered to
 
 Each pack follows a fixed crossing and destination for up to 90 seconds. Sightings, shots, wounds and sirens can divert individual Walkers. You can leave the route, break line of sight or lure them away. In **Director decisions**, look for `ROAMING HORDE` to see the route, reason and number of accepted Walkers.
 
-One pass can request up to 64 new infected and 64 redirects. The Director reserves up to 200 common slots for extraction starting at 04:30 remaining. The engine validates hidden sites, clearance and routes. Accepted orders count toward the split, and partially filled waves can continue for up to 30 seconds. Available routes and the 1,536 common slots can leave a wave below target. Downs and revives do not suspend reinforcements. The Director still considers ammunition, health, armour, return eligibility, movement, nearby supplies and PvP when adjusting routine patrols.
+One pass can request up to 64 new infected and 64 redirects. The Director reserves up to 24 common slots for extraction starting at 04:30 remaining. The engine validates hidden sites, clearance and routes. Partially filled district waves can continue for up to 30 seconds. Exit pushes end after their first accepted batch. Available routes and the 1,536 common slots can leave a wave below target. The Director considers ammunition, health, armour, return eligibility, movement, nearby supplies and PvP when adjusting routine patrols.
 
 **Reading a horde report.** Under **Settings → Director logs → Round review**, the first approach is the first sampled threat within 30 units or an earlier hit. Pursuit adds up consecutive samples of close pressure. Peak counts assigned infected within 15 units. A survivor moving at least 35 units after an approach counts as displaced. The CPU retreat count identifies displaced bots that actually chose to withdraw. Movement alone cannot establish why someone moved.
 
@@ -267,7 +269,7 @@ When infected lose a target, they investigate its last known position and then w
 - Health packs immediately restore up to 33 health. Helmets add 25 armour and vests add 50. Both bars cap at 100. There is no stored medical inventory.
 - Ambient Walkers start at **5.2 map units per second**. Active Squads waves run at **9.36**, including roaming packs on the march. Regular wave assignments last up to 30 seconds. Rogues retains **8.32**. Wave Walkers follow sightings and loud shots, remember the last sighting for 14 seconds and can lose the trail. A siren can divert Walkers that have lost sight of a target. Outside waves, wounded Walkers run at **8.32** with 19–53 HP. At 1–18 HP they sprint at **10.4** even in a wave. A knife hit leaves a healthy Walker at 4 HP.
 - A Walker that hears **two different Walkers** take damage within four seconds runs at **8.32** for six seconds. Each hit must be within 48 units of the listener. Lethal hits count. More hits on different Walkers can extend the run. Walkers with no visible target investigate the disturbance. Those already attacking keep their target and swing timing. Wound speed persists after the alarm ends.
-- Living Walkers block a head-on run. They steer around each other in open ground and wait for space at bottlenecks. Sidestep, back away or kill one to open a gap. A falling Walker stops blocking immediately.
+- Living Walkers block a head-on run. They steer around each other in open ground and wait for space at bottlenecks. The front ranks can block a rear Walker's view of a distant survivor. It can investigate a last sighting or gunfire and reacquire a target through a gap. At close range it can still sense you. A falling Walker stops blocking immediately.
 - A Walker starts a swipe within **2.85 units**. After **0.4 seconds**, it needs a clear line to you within **3.2 units** to deal **14 damage before armour**. Hit or miss, it waits **1.05 seconds** before starting another swipe. A swipe does not restrain you. Eight hits down an unarmoured survivor at 100 HP and four more can finish them.
 - Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes charge and slam and the rare Apex can strike multiple survivors nearby. The separate showcase encounters below use their own tuning.
 

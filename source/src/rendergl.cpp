@@ -4,7 +4,6 @@
 #ifdef OUTBREAK_BROWSER_SOLO
 #include "solorender.h"
 #include "outbreaklayout.h"
-#include "soloextraction.h"
 solo_render::View solo_render::view = {};
 #endif
 #include "bot/bot.h"
@@ -1109,44 +1108,16 @@ int effective_stencilshadow = 0;
 #ifdef OUTBREAK_BROWSER_SOLO
 // Draw only the public, confirmed exit. Both Solo and online receive this
 // mask through the HUD. Candidate sites never get an in-world highlight.
-static void extractionzone(void (*ring)(const vec &,float,float))
+static void extractionzone()
 {
     const int mask = EM_ASM_INT({ return Module.exitMask|0; });
     const int site = mask == 1 ? 0 : mask == 2 ? 1 : mask == 4 ? 2 : -1;
     if(site < 0) return;
     const auto &exit = outbreak_layout::checkpoint_exits[site];
-    const vec center(exit.x,exit.y,exit.z+.09f);
+    const vec center(exit.x,exit.y,exit.z);
     if(center.squareddist(camera1->o) > 180*180) return;
-    const bool open = EM_ASM_INT({ return Module.boardingOpen|0; });
-    const float radius = open ? outbreak_round::BOARD_RADIUS : solo_director::defenseClock::RADIUS;
-    const float width = open ? .42f : .65f;
-    // A dark edge keeps the line legible across concrete and white paint.
-    glColor4f(.035f,.10f,.085f,.62f);
-    ring(center,radius-width-.18f,radius+.18f);
-    if(open)
-    {
-        glColor4f(.18f,1,.76f,.26f);
-        ring(center,0,radius);
-        glColor4f(.55f,1,.86f,1);
-    }
-    else glColor4f(.83f,.98f,.42f,.94f);
-    ring(center,radius-width,radius);
-
-    // Inward teeth show which side counts when only a short arc is in view.
-    // When boarding opens, four larger pointers lead to the small center.
-    const int count = open ? 4 : 24;
-    const float half = open ? 1.35f : .9f;
-    const float base = open ? radius+2.4f : radius-width-.35f;
-    const float tip = open ? radius+.45f : base-1.25f;
-    glBegin(GL_TRIANGLES);
-    loopi(count)
-    {
-        const float angle = i*2*PI/count, x = cosf(angle), y = sinf(angle);
-        glVertex3f(center.x+x*base-y*half,center.y+y*base+x*half,center.z);
-        glVertex3f(center.x+x*base+y*half,center.y+y*base-x*half,center.z);
-        glVertex3f(center.x+x*tip,center.y+y*tip,center.z);
-    }
-    glEnd();
+    extern void renderexitflares(const vec &,bool);
+    renderexitflares(center,EM_ASM_INT({ return Module.boardingOpen|0; }));
 }
 
 // Draw in world space with depth testing so cover hides the attack cues.
@@ -1174,7 +1145,7 @@ static void predatoreffects()
     };
     if(live)
     {
-        extractionzone(ring);
+        extractionzone();
         extern void renderinfectionzones(void (*)(const vec &,float,float));
         if(ob_browser_map::online) onlineview::zones(ring);
         else renderinfectionzones(ring);

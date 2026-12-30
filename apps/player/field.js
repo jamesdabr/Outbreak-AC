@@ -111,8 +111,8 @@ const Field = (() => {
     setText(el('exitLetter'),confirmedExit.full.textContent);
     setText(el('exitName'),confirmedExit.full.dataset.name);
     setText(el('exitSeats'),left+' / '+seats+' seats left');
-    setText(el('exitSeconds'),open?(escaped?'':'Center ring'):(paused?'Paused · ':'')+Math.ceil(remainingMs/1000)+'s');
-    boardingAction=escaped?'Extracted':open?'Board now':paused?'Return to ring':'';
+    setText(el('exitSeconds'),open?(escaped?'':'Green flares'):(paused?'Paused · ':'')+Math.ceil(remainingMs/1000)+'s');
+    boardingAction=escaped?'Extracted':open?'Board now':paused?'Return to site':'';
     exitAction();
   }
   function exitAction() {
@@ -120,8 +120,11 @@ const Field = (() => {
     if(!confirmedExit || panel.hidden) return;
     const [x,y]=confirmedExit.pos;
     const distance=Math.hypot(viewerX-x,viewerY-y);
-    setText(el('exitDistance'),Number.isFinite(distance)?' · '+Math.round(distance)+' u':'');
-    setText(el('exitAction'),boardingAction || (distance<=32?'Defend the ring':'Enter defense ring'));
+    const gap=distance-BlackwoodDirector.defenseRadius;
+    const label=Module.boardingOpen ? Math.ceil(distance)+' u' :
+      gap>0 ? Math.ceil(gap)+' u' : gap>-4 ? 'At edge' : 'On site';
+    setText(el('exitDistance'),Number.isFinite(distance)?' · '+label:'');
+    setText(el('exitAction'),boardingAction || (gap<=0?'Hold the area':'Reach the site'));
   }
   // Test the listener when the shot arrives and again while moving. A shot
   // outside earshot must never pop up later when walking into its radius.

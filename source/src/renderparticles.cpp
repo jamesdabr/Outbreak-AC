@@ -1,6 +1,9 @@
 // renderparticles.cpp
 
 #include "cube.h"
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "outbreakround.h"
+#endif
 
 static GLushort *hemiindices = NULL;
 static vec *hemiverts = NULL;
@@ -188,6 +191,69 @@ struct particle { vec o, d; int fade, type; int millis; particle *next; };
 particle *parlist[MAXPARTYPES], *parempty = NULL;
 
 static Texture *parttex[7];
+
+#ifdef OUTBREAK_BROWSER_SOLO
+// Four road flares frame the pickup point. Reuse the particle textures and
+// animate from the render clock so these never spend gameplay RNG or
+// leave live particles behind when the exit changes.
+void renderexitflares(const vec &center, bool open)
+{
+    const float time = lastmillis*.001f, radius = outbreak_round::BOARD_RADIUS;
+    const vec color = open ? vec(.12f,1,.57f) : vec(1,.25f,.045f);
+    auto flare = [&](int i)
+    {
+        return vec(center).add(vec(i&1 ? radius : -radius,i&2 ? radius : -radius,.08f));
+    };
+    auto quad = [](const vec &p, const vec &right, const vec &up, const vec &tint, float alpha)
+    {
+        // WebGL's immediate-mode emulation interleaves color per vertex.
+        auto corner = [&](int u, int v, const vec &point) {
+            glColor4f(tint.x,tint.y,tint.z,alpha);
+            glTexCoord2f(u,v);
+            glVertex3fv(point.v);
+        };
+        corner(0,1,vec(p).sub(right).add(up));
+        corner(1,1,vec(p).add(right).add(up));
+        corner(1,0,vec(p).add(right).sub(up));
+        corner(0,0,vec(p).sub(right).sub(up));
+    };
+    glEnable(GL_TEXTURE_2D);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+    glBindTexture(GL_TEXTURE_2D,parttex[0]->id);
+    glBegin(GL_QUADS);
+    loopi(4)
+    {
+        vec foot = flare(i);
+        const float flicker = .88f+.07f*sinf(time*17+i)+.05f*sinf(time*39+i*3);
+        quad(foot,vec(4,0,0),vec(0,4,0),color,.62f*flicker);
+        foot.z += .34f;
+        quad(foot,vec(camright).mul(2.5f),vec(camup).mul(2.5f),color,.95f*flicker);
+        quad(foot,vec(camright).mul(.47f),vec(camup).mul(.86f*flicker),vec(1,1,.87f),1);
+        loopj(5)
+        {
+            float age = fmodf(time*1.6f+j*.2f+i*.37f,1.f);
+            vec spark = vec(foot).add(vec(sinf(i+j*5)*age,cosf(i+j*3)*age,age*(2.1f-age)));
+            quad(spark,vec(camright).mul(.085f),vec(camup).mul(.18f),vec(color).add(vec(0,.25f,.15f)),1-age);
+        }
+    }
+    glEnd();
+    glBindTexture(GL_TEXTURE_2D,parttex[1]->id);
+    glBegin(GL_QUADS);
+    loopi(4) loopj(9)
+    {
+        const float age = fmodf(time*.42f+j/9.f+i*.24f,1.f);
+        const float size = .9f+age*2.1f;
+        vec p = flare(i);
+        p.x += age*(1.8f*age+.48f*sinf(time*3+i+age*5));
+        p.y += age*.65f*cosf(time*2+age*7);
+        p.z += .55f+age*7;
+        quad(p,vec(camright).mul(size),vec(camup).mul(size),vec(color).add(vec(.15f,.15f,.15f)),.42f*(1-age));
+    }
+    glEnd();
+    glDisable(GL_TEXTURE_2D);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+}
+#endif
 
 void particleinit()
 {

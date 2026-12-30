@@ -601,6 +601,20 @@ void checkWalkerSpacing(){
     walker(8,0);walker(8,2);
     assert(step(follower,vec(0,1,0),.2f,clockMs,true)==MOVED);
     assert(!blocked(follower.o) && follower.o.x<origin.x+8);
+
+    // The rear rank searches the last sighting instead of tracking live
+    // movement through the leader. Once a gap opens, it can reacquire.
+    reset(T01,OBJECTIVE,0);
+    walker(20,0,-1);walker(16,0,-1);
+    investigate(follower,at(0,6),clockMs);
+    const vec last=follower.target;
+    track(follower,clockMs);
+    assert(follower.focus<0 && follower.target==last);
+    assert(!screened(follower,at(14,0))); // still senses close threats
+    assert(!screened(follower,at(0,12))); // clear past the shoulder
+    front.hp=0;
+    track(follower,clockMs+240);
+    assert(follower.focus==subject);
 }
 
 void checkMovement(int style){

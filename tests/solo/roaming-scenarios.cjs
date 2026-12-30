@@ -82,7 +82,7 @@ assert.equal(report.state.exit,null);
 assert.notEqual(run.reason,'Exit interception');
 const state=report.state,world=report.world;
 assert.deepEqual(evaluate(state,world).find(d=>d.march).march,run.march);
-for(const [timeMs,walkers] of [[360000,caps.walkers],[450000,caps.walkers-200]])
+for(const [timeMs,walkers] of [[360000,caps.walkers],[450000,caps.walkers-24]])
   assert(!evaluate({...state,timeMs},{...world,walkers}).some(d=>d.march));
 const hidden={...world,roam:{...world.roam,sites:world.roam.sites.map(s=>({...s,hidden:false}))}};
 assert(!evaluate(state,hidden).some(d=>d.march));

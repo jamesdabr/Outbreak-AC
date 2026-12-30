@@ -94,6 +94,33 @@ namespace walker_grid
         return found;
     }
 
+    // The front ranks screen a distant survivor. Check just the first
+    // few bodies along the sight line, using the same live grid as motion.
+    // A Walker in close quarters still senses the survivor directly.
+    static bool screened(const infected &w, const vec &eye)
+    {
+        const vec ray = vec(eye).sub(w.o);
+        const float length = sqrtf(ray.sqrxy());
+        if(length <= 8) return false;
+        if(dirty) rebuild();
+        const vec dir = vec(ray).div(length);
+        const float reach = min(length-1, 10.f);
+        const vec end = vec(w.o).add(vec(dir).mul(reach));
+        for(int x = cell(min(w.o.x,end.x)-1); x <= cell(max(w.o.x,end.x)+1); ++x)
+            for(int y = cell(min(w.o.y,end.y)-1); y <= cell(max(w.o.y,end.y)+1); ++y)
+                for(int at = head[x][y]; at; at = next[at-1])
+                {
+                    const infected &other = zombie(at-1);
+                    if(&other == &w || !other.hp || other.kind != WALKER) continue;
+                    const vec delta = vec(other.o).sub(w.o);
+                    const float along = delta.dotxy(dir);
+                    if(along <= 0 || along > reach || delta.sqrxy()-along*along >= other.radius*other.radius) continue;
+                    const float z = dir.z*along-delta.z;
+                    if(z < other.aboveeye && z > -other.eyeheight) return true;
+                }
+        return false;
+    }
+
     enum movement { MOVED, QUEUED, OBSTACLE };
     static movement step(infected &w, const vec &direction, float distance, int now, bool chasing)
     {
@@ -738,7 +765,7 @@ static void track(infected &w, int now)
         }
         if(clients[i]->life.bleedend)
             priority += i < SLOTS && now-downSince[i] < 7000 ? 24.f : 8.f;
-        if(priority >= best || !visible(w.o,eye)) continue;
+        if(priority >= best || !visible(w.o,eye) || (w.kind == WALKER && walker_grid::screened(w,eye))) continue;
         w.focus = i;
         best = priority;
         w.target = eye;

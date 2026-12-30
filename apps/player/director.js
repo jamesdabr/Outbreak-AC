@@ -4,6 +4,7 @@
   // Common infected only. Keep the trigger thresholds, timing and special
   // infected independent of the number of bodies in each response.
   const commonScale = 4;
+  const defenseRadius = 32, exitWaveLimit = 24;
   const caps = Object.freeze({walkers: 384*commonScale, predators: 3, apexPerRound: 1});
   const seats = typeof module !== 'undefined' && module.exports
     ? require('../../assets/manifests/rosters.json') : globalThis.outbreakRosters;
@@ -128,7 +129,7 @@
     });
     const regions = Object.fromEntries(sectors.map(key => [key, emptyArea()]));
     const revealed = phase < 2 ? null : exit;
-    // Group the exit approach across district boundaries, including a lone defender.
+    // Group the wider approach across districts, but count actual defenders separately.
     const siege = phase === 2 && revealed;
     if(siege) regions.Exit = emptyArea();
     const areaOf = pos => siege && distance(pos,revealed)<=80 ? 'Exit' : region(pos);
@@ -143,7 +144,7 @@
       if(p.life !== 'active') continue;
       area.active.push(p.id);
       if(!area.squads.includes(p.team)) area.squads.push(p.team);
-      if(p.region==='Exit') area.nearExit++;
+      if(p.region==='Exit' && distance(p.position,revealed)<=defenseRadius) area.nearExit++;
     }
     for(const e of events) {
       if(e.time > time-15000 && e.time <= time)
@@ -304,7 +305,7 @@
     // Large waves continue across subsequent scans until filled or expired.
     let spawnBudget = 16*commonScale, redirectBudget = 16*commonScale;
     const reserveExit = world.live && now >= roundClock.exit-30000;
-    let reserved = reserveExit ? Math.max(0,50*commonScale-(world.local.Exit || 0)) : 0;
+    let reserved = reserveExit ? Math.max(0,exitWaveLimit-(world.local.Exit || 0)) : 0;
     let specialReserve = reserveExit && !world.localPredators?.Exit ? 1 : 0;
     let hordeDue = world.live && now >= world.nextHorde;
     let surge = !overrunUsed && state.rolls.overrun <= 10 && state.phase !== 'Gather';
@@ -331,18 +332,36 @@
       if(finale?.beat==='Boarding') return decision('HOLD','Boarding open');
       const pressing=world.local[key] || 0;
       const inbound=world.inbound?.[key] || 0;
-      const nearby=pressing+inbound;
+      let nearby=pressing+inbound;
       const prior = world.responses?.[key];
+      // Let the defenders clear a push. A shot, a new arrival, or losing
+      // progress and crossing the same milestone again cannot refill it.
+      if(atExit) {
+        if(!r.nearExit || state.extraction?.paused) return decision('HOLD','No standing defender on site');
+        if(prior?.step >= match.step) return decision('HOLD','Defense wave already sent');
+        const progress=60000-(state.extraction?.remainingMs ?? 60000);
+        if(progress-match.step*20000>=6000) return decision('HOLD','Between defense waves');
+        // Include stragglers, idle crowds and attackers chasing someone
+        // else. The route counters alone can miss a packed courtyard.
+        let present=0;
+        for(const a of actors.values()) {
+          if(!common(a.kind)) continue;
+          const closing=(a.pressing || a.wave) && r.active.includes(a.owner);
+          if(closing || distance([a.x,a.y],state.exit)<=60) present++;
+        }
+        nearby=Math.max(nearby,present);
+      }
       const noise = pressure(r);
       const called = world.calls?.includes(key);
       if(called && noise.level<3) Object.assign(noise,{level:3,event:'HORDE',goal:Math.min(25,19+r.active.length)});
       const rising = prior && noise.level > prior.level;
       if(recoveryUntil[key] > now && !rising && !called) return decision('HOLD','Regional recovery');
-      const anchorId=r.fire?.anchor ?? r.active[0], center=positions.get(anchorId);
-      const nearFight=id=>r.active.includes(id) && distance(center,positions.get(id))<=48;
+      const defenders=atExit ? r.active.filter(id=>distance(positions.get(id),state.exit)<=defenseRadius) : r.active;
+      const anchorId=defenders.includes(r.fire?.anchor) ? r.fire.anchor : defenders[0], center=positions.get(anchorId);
+      const nearFight=id=>defenders.includes(id) && distance(center,positions.get(id))<=48;
       const sameFight=prior && (!prior.center || distance(center,prior.center)<=60) &&
         (!prior.gunfire || noise.level>=prior.level);
-      const continuing = sameFight && prior.event !== 'HUNT' && prior.until > now && prior.remaining > 0 &&
+      const continuing = !atExit && sameFight && prior.event !== 'HUNT' && prior.until > now && prior.remaining > 0 &&
         nearby < prior.goal && (!rising || noise.goal*commonScale < prior.goal);
       if(pace && !atExit && !continuing && noise.level<3) {
         if(regroup && !pace.rearming) Object.assign(pace,{beat:'Relief',reason:'Early losses',goalDelta:Math.min(-2,pace.goalDelta)});
@@ -360,10 +379,10 @@
       let {level,event,goal} = noise;
       if(atExit) {
         event = 'EXIT HORDE';
-        goal=Math.min(80,50+2*(r.active.length-1)+3*(r.squads.length-1)+2*level+5*(finale?.step||0));
-        if(finale) {
-          if(pace) pace.reason=finale.mode+' · '+['Approach','Pressure','Last push'][finale.step];
-        }
+        // Real headcounts, independent of the map-wide population scale.
+        goal=Math.min(exitWaveLimit,4+2*defenders.length+3*match.step);
+        if(pace) pace.reason=match.mode+' · '+['Approach','Pressure','Last push'][match.step];
+        if(nearby>=goal) return {...decision('HOLD','Existing crowd at exit'),goal,pressing,inbound};
       } else if(continuing) {
         ({level,event} = prior);
       } else if(periodic) {
@@ -392,14 +411,14 @@
       if(!atExit && event==='REINFORCE') goal=Math.max(18,Math.min(25,goal));
       // Stored responses, inbound actors and reservations use real headcounts.
       // Continue an existing wave without multiplying its remaining target again.
-      goal = continuing && !atExit ? prior.goal : goal*commonScale;
+      if(!atExit) goal = continuing ? prior.goal : goal*commonScale;
       const wave=/HORDE|OVERRUN/.test(event);
       const directed=wave && world.routed;
       const offers=[];
       let ranked, approach;
       for(const id of idle) {
         const a=actors.get(id);
-        if(a && (!r.active.includes(a.owner) || a.route>42 || (level && !nearFight(a.owner)))) continue;
+        if(a && (!defenders.includes(a.owner) || a.route>42 || (level && !nearFight(a.owner)))) continue;
         offers.push({id,owner:a?.owner,route:a?.route || 0,lane:a?.lane,redirect:true});
       }
       if(world.routed && level && !directed)
@@ -423,6 +442,15 @@
         approach=formation(anchor,valid,continuing ? previous :
           {escape:pack?.region===key ? pack.march.escape : previous?.escape});
         ranked=valid.filter(o=>o.lane!==approach.escape).sort((a,b)=>a.score-b.score);
+        if(atExit && ranked.length) {
+          // A single navigable approach per push gives defenders a front
+          // to cover. Prefer another angle next time if the layout allows.
+          const last=prior?.approach?.primary;
+          const front=ranked.find(o=>o.lane!==last) || ranked[0];
+          approach.primary=front.lane;
+          // Lanes are relative to a survivor's own route graph.
+          ranked=ranked.filter(o=>o.owner===front.owner && o.lane===front.lane);
+        }
       }
       function spawn(kind, count) {
         if(!count) return;
@@ -479,7 +507,7 @@
       }
       const predatorsHere = world.localPredators?.[key] || 0;
       const apex = atExit && !apexUsed && state.rolls.apex <= 20;
-      const group = state.players.filter(p=>r.active.includes(p.id));
+      const group = state.players.filter(p=>defenders.includes(p.id));
       const clustered = !!r.resources && group.some(p=>group.filter(q=>p.team===q.team &&
         distance(p.position,q.position)<16).length>=3);
       const camping = group.some(p=>p.stationaryMs>=15000);
@@ -547,6 +575,7 @@
       if(approach) result.approach=approach;
       if(commands.length) {
         result.response = {level,event,goal,remaining:need,until:continuing ? prior.until : now+(wave?30000:18000),
+          ...(atExit ? {step:match.step} : {}),
           center:continuing ? prior.center : center,approach,gunfire:continuing ? prior.gunfire : !atExit && !called && !periodic && level>0};
         result.recoveryMs = atExit ? (finale?.mode==='Contested' ? 10000 : 8000-1000*(finale?.step||0)) : level >= 3 ? 6000 : level ? 9000 : 15000;
         result.startsHorde = !continuing && (periodic || (!atExit && level >= 3));
@@ -788,7 +817,7 @@
         if(world.calls.includes(d.region)) calls=calls.filter(c=>
           (report.state.exit && distance(c.position,report.state.exit)<=80?'Exit':region(c.position))!==d.region);
         d.acceptedWalkers = (d.acceptedWalkers || 0) + Number(kind <= 0 || kind===5);
-        const wave = {...d.response,remaining:d.response.remaining-d.acceptedWalkers};
+        const wave = {...d.response,remaining:d.region==='Exit' ? 0 : d.response.remaining-d.acceptedWalkers};
         responses[d.region] = wave;
         recoveryUntil[d.region] = frame.time + (wave.remaining ? 3000 : d.recoveryMs);
         if(kind === 4) apexUsed = true;
@@ -836,7 +865,7 @@
       }
     };
   }
-  const api = {caps, roundClock, rosterSize, capacity, snapshot, evaluate, observe, region, runPlan};
+  const api = {caps, roundClock, defenseRadius, rosterSize, capacity, snapshot, evaluate, observe, region, runPlan};
   if(typeof module === 'object' && module.exports) module.exports = api;
   else window.BlackwoodDirector = api;
 })();
