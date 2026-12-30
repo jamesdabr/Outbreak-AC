@@ -5,6 +5,19 @@ from tools.content import checkpoint as cp
 
 
 class BlackwoodPasses(TestCase):
+    def test_walkers_can_climb_the_banks_from_all_sides(self):
+        site = cp.Site()
+        site.build()
+        # A survivor near (434, 490) could stand above the walkers on the
+        # Gate side of the Helipad pass. Check both passes, including the
+        # corners and the edges of the paths. Within three horizontal units
+        # (roughly melee range) there should be at most one step in height.
+        for west, east in ((384, 440), (584, 632)):
+            for y in range(476, 530):
+                for x in range(west-3, east):
+                    heights = [cell[1] for row in site.cells[y:y+4] for cell in row[x:x+4]]
+                    self.assertLessEqual(max(heights)-min(heights), 1, (x, y))
+
     def test_both_roads_reachable_from_each_hollow(self):
         site = cp.Site()
         site.build()

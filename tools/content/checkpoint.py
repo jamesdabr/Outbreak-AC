@@ -375,6 +375,8 @@ class Site:
     def links(self):
         # Cut two passes through each embankment after placing the three sites.
         for left, right in [(384, 440), (584, 632)]:
+            # Replace the sheer district walls between the roads.
+            self.rect(left, 479, right-left, 51, GRASS)
             for center in (468, 540):
                 self.rect(left, center-12, right-left, 24, GRASS)
                 self.rect(left-6, center-8, right-left+12, 16, ROAD if center == 540 else DIRT)
@@ -384,15 +386,20 @@ class Site:
                 for x in (left+10, right-10):
                     self.model(x, center-10, 170)
                     self.model(x, center+10, 170)
-                for edge in (center-12, center+12):
-                    self.rect(left, edge, right-left, 1, GRASS, 6, ROCK)
-                # The tall banks enclose the ground between the two roads.
-                # Break each inward-facing lip with a level dirt path. Offset
-                # the openings so the banks still provide cover across the gap.
                 north = center == 468
-                x = left+18 if north else right-18
-                edge = center+12 if north else center-12
-                self.rect(x-6, edge-4, 12, 9, DIRT)
+                outer = center-12 if north else center+12
+                self.rect(left, outer, right-left, 1, GRASS, 6, ROCK)
+            # Two L-shaped banks leave staggered, level paths into the hollow.
+            self.rect(left+14, 476, 12, 10, DIRT)
+            self.rect(right-26, 523, 12, 9, DIRT)
+            banks = [(left, 479, 14, 51), (right-14, 479, 14, 51),
+                     (left+26, 479, right-left-26, 7), (left, 523, right-left-26, 7)]
+            # Build one level at a time so the corners meet. Walkers can
+            # step up one unit and close to melee range on each wide tread.
+            for height, inset in ((1, 0), (2, 3), (3, 6)):
+                for x, y, w, h in banks:
+                    if min(w, h) > 2*inset:
+                        self.rect(x+inset, y+inset, w-2*inset, h-2*inset, GRASS, height, ROCK)
 
     def ridge(self, x, y, rx, ry, height):
         # Broad, terraced contours. The outer skirt is traversable, the rocky
