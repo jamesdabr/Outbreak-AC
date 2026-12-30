@@ -370,6 +370,12 @@ bool collide(physent *d, bool spawn, float drop, float rise)
             if(plcollide(d, o, headspace, hi, lo)) return true;
         }
         if(d!=player1 && plcollide(d,player1,headspace,hi,lo)) return true;
+#ifdef OUTBREAK_BROWSER_SOLO
+        // Only registered survivors need Walker contacts. This includes
+        // their spawn search, but excludes infected and navigation probes.
+        const int cn = survivorSlot(d);
+        if(cn >= 0 && solo::collideWalkers(cn,d,spawn,headspace,hi,lo)) return true;
+#endif
     }
 
     headspace -= 0.01f;
@@ -662,10 +668,10 @@ void moveplayer(physent *pl, int moveres, bool local, int curtime)
 #ifdef OUTBREAK_BROWSER_SOLO
         if(hitplayer && survivorSlot(pl) >= 0)
         {
-            // Remove only the inward component against an opponent. Keeping
+            // Remove only the inward component against a body. Keeping
             // tangential velocity lets either side strafe or back out without
             // fighting accumulated forward velocity. Check the new step
-            // against the entire world, including any second opponent.
+            // against the entire world, including any second blocker.
             vec normal = vec(o_null).sub(hitplayer->o);
             normal.z = 0;
             if(normal.sqrxy() > .000001f && normal.dot(d) < 0)

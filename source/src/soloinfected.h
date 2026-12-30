@@ -3,6 +3,7 @@ enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, CRAWLER, WALKER_HP = 54,
        WALKER_CAP = solo_population::COMMON, PREDATOR_CAP = solo_population::PREDATORS, POOL = solo_population::TOTAL };
 struct infected : farmhand_actor
 {
+    static constexpr float BASE_RADIUS = 1.f;
     int retreatUntil = 0, lurkUntil = 0;
     int held = -1, recover = 0, nextLeap = 0, rampage = 0, lastFocus = -1;
     bool spit = false, leaping = false;
@@ -32,6 +33,50 @@ static infected &zombie(int index)
     static infected pool[POOL];
     return pool[index];
 }
+
+// Reuse one index across all survivor physics substeps between Walker moves.
+// Chains store slot + 1 so a zero-filled table represents empty cells.
+namespace walker_grid
+{
+    enum { CELL = 8, SIDE = 1024/CELL };
+    static short head[SIDE][SIDE], next[WALKER_CAP];
+    static bool dirty = true;
+    static int cell(float p) { return clamp(int(p)/CELL,0,int(SIDE)-1); }
+
+    static void rebuild()
+    {
+        memset(head,0,sizeof(head));
+        loopi(WALKER_CAP)
+        {
+            const infected &w = zombie(i);
+            if(!w.hp || w.kind != WALKER) continue;
+            short &first = head[cell(w.o.x)][cell(w.o.y)];
+            next[i] = first;
+            first = i+1;
+        }
+        dirty = false;
+    }
+}
+
+bool collideWalkers(int cn, physent *d, bool spawn, float &headspace, float &hi, float &lo)
+{
+    using namespace walker_grid;
+    // The local player searches for a free spot before SV_SPAWN confirms
+    // the new life on the embedded server.
+    if(spawn ? d->state != CS_ALIVE : !sololoot::live(cn)) return false;
+    if(dirty) rebuild();
+    const float radius = d->radius + infected::BASE_RADIUS;
+    for(int x = cell(d->o.x-radius); x <= cell(d->o.x+radius); ++x)
+        for(int y = cell(d->o.y-radius); y <= cell(d->o.y+radius); ++y)
+            for(int at = head[x][y]; at; at = next[at-1])
+            {
+                infected &w = zombie(at-1);
+                // A shot can kill or convert a Walker between movement passes.
+                if(w.hp && w.kind == WALKER && plcollide(d,&w,headspace,hi,lo)) return true;
+            }
+    return false;
+}
+
 static bool apexused, interceptExit;
 static int laststep, nextscan, firstMover;
 static int downSince[SLOTS];
@@ -82,6 +127,7 @@ void resetinfected()
     loopi(SLOTS) paths[i].target = -1;
     nextpath = 0;
     loopi(POOL) zombie(i).hp = zombie(i).removeAt = 0;
+    walker_grid::dirty = true;
     loopi(SLOTS) control[i] = restraint();
     loopi(PREDATOR_CAP) pools[i] = acidpool();
     apexused = interceptExit = false;
@@ -189,7 +235,7 @@ static int deploy(int kind, int id, int owner, int now, bool wave, bool marching
     infected &w = zombie(slot);
     w.aboveeye = kind == CRAWLER ? .65f : 1.45f;
     w.eyeheight = w.maxeyeheight = kind == CRAWLER ? 1.1f : kind == APEX ? 8 : kind == BRUTE ? 6.1f : 4.5f;
-    w.radius = kind == APEX ? 1.65f : kind == BRUTE ? 1.4f : kind == CRAWLER ? 1.3f : 1.f;
+    w.radius = kind == APEX ? 1.65f : kind == BRUTE ? 1.4f : kind == CRAWLER ? 1.3f : infected::BASE_RADIUS;
     if(!safesite(id, owner, w.eyeheight + w.aboveeye, marching)) return -1;
     w.o = nodes[id]; w.o.z = w.eyeheight;
     w.vel = vec(0,0,0);
@@ -211,6 +257,7 @@ static int deploy(int kind, int id, int owner, int now, bool wave, bool marching
     w.spit = w.leaping = false;
     w.kind = kind;
     w.hp = health[kind];
+    if(kind == WALKER) walker_grid::dirty = true;
     w.resetanim();
     w.nocorpse = false;
     w.flinchUntil = w.dodgeUntil = w.nextDodge = 0;
@@ -1051,5 +1098,6 @@ static void moveinfected(int now)
             left -= step;
         }
     }
+    walker_grid::dirty = true;
     showcontrol(now);
 }

@@ -877,6 +877,12 @@ extern int loadallxmaps();
 
 // physics
 #ifdef OUTBREAK_BROWSER_SOLO
+extern bool plcollide(physent *d, playerent *o, float &headspace, float &hi, float &lo);
+namespace solo
+{
+    bool collideWalkers(int cn, physent *d, bool spawn, float &headspace, float &hi, float &lo);
+}
+
 // A synchronous Blackwood movement or placement pass. Do not retain the
 // candidate list across updates, map loads, edits or model registration.
 struct solo_collision_batch

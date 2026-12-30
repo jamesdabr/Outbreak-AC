@@ -519,6 +519,49 @@ void checkContacts(){
     hitplayer=nullptr;
 }
 
+void checkWalkerContacts(){
+    reset(T01,OBJECTIVE,0);
+    add(0,0,0);
+    body.clientnum=subject;
+    players.add(&body);
+    // The survivor and the head of the line straddle a grid boundary.
+    // The other two Walkers share its cell and must not hide the first.
+    for(float y:{-2.f,-4.f,-6.f}){
+        walker(0,y);
+        zombie(infectedCount-1).radius=infected::BASE_RADIUS;
+    }
+    auto blockedBy=[](int cn, float forward, bool spawn=false){
+        auto& mover=bodies[cn];
+        mover.vel=vec(0,-forward,0);
+        float headspace=10,hi=100,lo=0;
+        hitplayer=nullptr;
+        const bool blocked=collideWalkers(cn,&mover,spawn,headspace,hi,lo);
+        assert(blocked==(hitplayer!=nullptr));
+        return hitplayer;
+    };
+    for(int cn:{0,subject}){
+        assert(blockedBy(cn,1)==&zombie(0));
+        assert(!blockedBy(cn,-1)); // Can retreat during a swipe.
+        bodies[cn].o.z+=10;
+        assert(!blockedBy(cn,1));
+        bodies[cn].o.z-=10;
+    }
+    bot.life.bleedend=clockMs+1000;
+    assert(!blockedBy(subject,1));
+    // A stationary body being placed must also clear the line.
+    assert(blockedBy(0,0,true)==&zombie(0));
+    // Death and leg-shot conversion can precede the next index refresh.
+    zombie(0).kind=CRAWLER;
+    assert(!blockedBy(0,1));
+    zombie(0).kind=WALKER;
+    zombie(0).hp=0;
+    assert(!blockedBy(0,1));
+    bodies[0].o.y-=2;
+    assert(blockedBy(0,1)==&zombie(1));
+    hitplayer=nullptr;
+    players.clear();
+}
+
 void checkMovement(int style){
     for(bool rogue:{false,true}){
         reset(rogue?I01:T01,style,0);
@@ -815,6 +858,7 @@ int main(int argc, char **argv){
     checkCrossing();
     checkHandling();
     checkContacts();
+    checkWalkerContacts();
     checkPvP();
     for(int style=AGGRESSIVE;style<=OBJECTIVE;style++){
         checkCommitment(style);
