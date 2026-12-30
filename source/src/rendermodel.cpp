@@ -723,6 +723,10 @@ void clearmodelbatches()
     numbatches = -1;
 }
 
+#ifdef OUTBREAK_BROWSER_SOLO
+#include "solocrowdbatch.h"
+#endif
+
 void endmodelbatches(bool flush)
 {
     vector<translucentmodel> translucent;
@@ -730,6 +734,9 @@ void endmodelbatches(bool flush)
     {
         modelbatch &b = *batches[i];
         if(b.batched.empty()) continue;
+#ifdef OUTBREAK_BROWSER_SOLO
+        if(solo_render::drawCrowd(b)) continue;
+#endif
         loopvj(b.batched) if(b.batched[j].tex) { b.batched.sort(sortbatchedmodels); break; }
         b.m->startrender();
         loopvj(b.batched)

@@ -2,6 +2,7 @@
 #define OUTBREAK_SOLO_RENDER_H
 
 #include "browser_map_profile.h"
+#include "solodetail.h"
 #include <emscripten/emscripten.h>
 
 namespace solo_render
@@ -55,38 +56,41 @@ namespace solo_render
         else copystring(path, base);
     }
 
-    inline int detail(float distance, bool predator, bool priority)
-    {
-        if(priority) return 0;
-        int level = distance < 20 ? 0 : distance < 50 ? 1 : distance < 100 ? 2 : 3;
-        return predator && level ? level-1 : level;
-    }
-
-    // Share interpolated vertices within each model/clip. Only the looping
-    // pose clock is sampled. Position, yaw and combat still update normally.
-    inline int poseBase(int now, int since, int level, int slot)
-    {
-        if(!level) return since;
-        const int hz = level == 1 ? 30 : level == 2 ? 15 : 8;
-        const int phase = (slot % (level == 1 ? 4 : 2))*137;
-        const int sampled = int((long long)now*hz/1000*1000/hz);
-        return now - sampled - phase;
-    }
-
     // Only active for the main Blackwood view, after minimap and reflection passes.
     struct View
     {
-        bool active;
+        bool active, squads;
+        Crowd crowd;
         struct Side { float x, y, z, offset; } sides[4];
         double start, simulation, visibility, terrain, props, ray, actors, objects;
         int draws, models, rejected, infected[4];
         float nearest;
         string model;
 
+        Quality infectedQuality(const vec &foot, float distance, bool predator, bool crawler,
+                                bool priority, int clip) const
+        {
+            // A restraint can keep playing the attack after strike clears.
+            if(squads && (clip==ANIM_ATTACK || clip==ANIM_CROUCH_ATTACK)) priority = true;
+            bool peripheral = false;
+            if(active && squads && crowd.dense && !predator && !priority && distance>=20)
+            {
+                // Keep the original detail near the crosshair. The body
+                // envelope includes the head and widens slightly with range.
+                vec delta = vec(foot).sub(camera1->o);
+                delta.z += crawler ? .9f : 3.f;
+                const float depth = delta.dot(camdir);
+                const float radius = (crawler ? 1.8f : 3.4f)+.025f*depth;
+                peripheral = depth<=0 || delta.squaredlen()-depth*depth > radius*radius;
+            }
+            return quality(distance,predator,priority,peripheral,clip==ANIM_IDLE);
+        }
+
         void begin()
         {
             active = ob_browser_map::checkpoint && !minimap && !editmode;
             if(!active) return;
+            if(squads) crowd.observe(infected[0]+infected[1]+infected[2]+infected[3],lastmillis);
             draws = models = rejected = 0;
             loopi(4) infected[i] = 0;
             nearest = 1e9f;

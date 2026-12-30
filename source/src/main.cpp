@@ -2005,6 +2005,9 @@ static int browsermain()
     ob_browser_map::walkthrough = ob_browser_map::online || EM_ASM_INT({ return Module.walkthrough ? 1 : 0; });
     ob_browser_map::rogues = ob_browser_map::checkpoint && !ob_browser_map::walkthrough &&
         EM_ASM_INT({ return Module.rogues ? 1 : 0; });
+    // Both online modes use the walkthrough flag to bypass local simulation.
+    solo_render::view.squads = ob_browser_map::checkpoint &&
+        (ob_browser_map::online || !ob_browser_map::walkthrough) && !EM_ASM_INT({ return +!!Module.rogues; });
     ob_browser_map::walksite = clamp(EM_ASM_INT({ return Module.walksite | 0; }), 0, ob_browser_map::predator_lineup);
 #endif
     const char *required[] = {

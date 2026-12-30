@@ -1237,13 +1237,15 @@ void renderinfected()
         vec foot(w.o); foot.z -= w.eyeheight;
         const char *name = w.kind ? models[w.kind] : outbreak_layout::walker_models[w.variant];
         const bool oneshot = w.strike || w.recover>sg->gamemillis || !w.hp || w.bruteState == infected::BRACE || w.bruteState == infected::RECOVER;
-        const int level = solo_render::detail(camera1->o.dist(w.o), !common(w.kind),
-                                              w.kind == APEX || oneshot || player1->scoping);
+        solo_render::View &view = solo_render::view;
+        const bool priority = w.kind==APEX || oneshot || player1->scoping || (view.squads && lastmillis<w.flinchUntil);
+        const auto quality = view.infectedQuality(foot,camera1->o.dist(w.o),!common(w.kind),w.kind==CRAWLER,priority,w.clip);
+        const int level = quality.level;
         string path;
         solo_render::infectedModel(path, name, level);
-        const int anim = w.clip | ANIM_DYNALLOC | (oneshot ? 0 : ANIM_LOOP) | (level ? ANIM_NOINTERP : 0);
-        const int base = solo_render::poseBase(lastmillis, w.since, level, i);
-        solo_render::View &view = solo_render::view;
+        const int anim = w.clip | ANIM_DYNALLOC | (view.squads ? ANIM_INFECTED : 0) |
+                         (oneshot ? 0 : ANIM_LOOP) | (level ? ANIM_NOINTERP : 0);
+        const int base = quality.poseBase(lastmillis,w.since,i);
         const int before = view.models;
         w.wounds = !level && (w.stains.pending || w.stains.tint.length()) ? &w.stains : NULL;
         float recoil = 0;

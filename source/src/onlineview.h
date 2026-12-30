@@ -107,11 +107,17 @@ namespace onlineview
             int kind=clamp(int(p.kind),0,5);
             int variant=clamp(int(p.variant),0,constarraysize(outbreak_layout::walker_models)-1);
             vec foot(p.x,p.y,p.z);
-            int level=solo_render::detail(camera1->o.dist(foot),kind!=0 && kind!=5,kind==4 || p.once || player1->scoping);
+            solo_render::View &view = solo_render::view;
+            const auto quality = view.infectedQuality(foot,camera1->o.dist(foot),kind!=0 && kind!=5,kind==5,
+                                                      kind==4 || p.once || player1->scoping,w.clip);
+            const int level = quality.level;
             string path;
             solo_render::infectedModel(path,kind ? models[kind] : outbreak_layout::walker_models[variant],level);
             int flags=ANIM_DYNALLOC | (p.once ? 0 : ANIM_LOOP) | (level ? ANIM_NOINTERP : 0);
-            rendermodel(path,w.clip|flags,0,0,foot,0,p.yaw,0,0,solo_render::poseBase(lastmillis,w.since,level,i),&w);
+            const int before = view.models;
+            if(view.squads) flags |= ANIM_INFECTED;
+            rendermodel(path,w.clip|flags,0,0,foot,0,p.yaw,0,0,quality.poseBase(lastmillis,w.since,i),&w);
+            if(view.active && view.models>before) view.infected[level]++;
         }
         loopi(int(world.count))
         {

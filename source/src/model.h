@@ -11,6 +11,9 @@ enum { ANIM_IDLE = 0, ANIM_RUN, ANIM_ATTACK, ANIM_PAIN, ANIM_JUMP, ANIM_LAND, AN
 #define ANIM_TRANSLUCENT (1<<15)
 #define ANIM_PARTICLE    (1<<16)
 #define ANIM_DYNALLOC    (1<<17)
+#ifdef OUTBREAK_BROWSER_SOLO
+#define ANIM_INFECTED    (1<<18)
+#endif
 
 struct animstate                                // used for animation blending of animated characters
 {

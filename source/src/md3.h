@@ -154,6 +154,13 @@ struct md3 : vertmodel
         }
     };
 
+    static void transform(glmatrixf &matrix, const vec &o, float roll, float yaw, float pitch)
+    {
+        quat q(-yaw-180, pitch);
+        matrix.fromquat(roll == 0.0f ? q : q.roll(roll));
+        matrix.translate(o);
+    }
+
     void render(int anim, int varseed, float speed, int basetime, const vec &o, float roll, float yaw, float pitch, dynent *d, modelattach *a, float scale)
     {
         if(!loaded) return;
@@ -188,9 +195,7 @@ struct md3 : vertmodel
         modelpitch = pitch;
 
         matrixpos = 0;
-        quat q(- yaw - 180, pitch);
-        matrixstack[0].fromquat(roll == 0.0f ? q : q.roll(roll));
-        matrixstack[0].translate(o);
+        transform(matrixstack[0],o,roll,yaw,pitch);
 
         if(anim&ANIM_MIRROR || scale!=1) matrixstack[0].scale(scale, anim&ANIM_MIRROR ? -scale : scale, scale);
         parts[0]->render(anim, varseed, speed, basetime, d);

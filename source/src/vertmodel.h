@@ -944,24 +944,30 @@ struct vertmodel : model
             return true;
         }
 
-        void render(int anim, int varseed, float speed, int basetime, dynent *d)
+        bool samplepose(int anim, int varseed, float speed, int basetime, dynent *d,
+                        animstate &as, anpos &cur, anpos &prev, bool &doai, float &ai_t)
         {
-            if(meshes.empty()) return;
-            animstate as;
-            if(!calcanimstate(anim, varseed, speed, basetime, d, as)) return;
-
-            if(!meshes[0]->dynidx) genstrips();
-
-            anpos prev, cur;
+            if(!calcanimstate(anim, varseed, speed, basetime, d, as)) return false;
             cur.setframes(d && index<2 ? d->current[index] : as);
-
-            float ai_t = 0;
-            bool doai = !(anim&ANIM_NOINTERP) && d && index<2 && lastmillis-d->lastanimswitchtime[index]<animationinterpolationtime && d->prev[index].range>0;
+            doai = !(anim&ANIM_NOINTERP) && d && index<2 && lastmillis-d->lastanimswitchtime[index]<animationinterpolationtime && d->prev[index].range>0;
             if(doai)
             {
                 prev.setframes(d->prev[index]);
                 ai_t = (lastmillis-d->lastanimswitchtime[index])/(float)animationinterpolationtime;
             }
+
+            return true;
+        }
+
+        void render(int anim, int varseed, float speed, int basetime, dynent *d)
+        {
+            if(meshes.empty()) return;
+            animstate as;
+            anpos prev, cur;
+            bool doai = false;
+            float ai_t = 0;
+            if(!samplepose(anim,varseed,speed,basetime,d,as,cur,prev,doai,ai_t)) return;
+            if(!meshes[0]->dynidx) genstrips();
 
             glPushMatrix();
             glMultMatrixf(matrixstack[matrixpos].v);
