@@ -1,6 +1,16 @@
-# Creating zombies and sprites
+# Creating survivor outfits, zombies and sprites
 
 Edit the source files in [assets](../assets/). Start [the local launcher](../play-browser.sh) to preview changes. The same sources feed the [Docker player build](../deploy/client/Dockerfile). The local menu keeps the character previews. Players get the finished models and any registered sprites.
+
+## Customize a Blackwood survivor
+
+Open **Locker** in the Blackwood menu. Drag the preview or use the left and right arrow keys to inspect seams. **Hood → No hood** exposes the hairstyle. **Back** shows the slung assault rifle. **Save outfit** stores the choices in this browser. The ally outline is a local preference. Dropped weapons use the standard world texture.
+
+The [outfit catalog](../apps/player/outfit.js) defines the controls and the code sent once per player at room load. Keep existing fields and choices in order. Each choice uses one hex digit. Adding a field, reordering choices or exceeding 16 choices requires a new version and a migration for saved looks. Adjust the [texture painter](../apps/player/skins.js) for new panels. Player coordinates use the 640 × 400 skin layout and the rifle uses 256 × 128. The [survivor builder](../tools/content/survivor.py) reads the same MD2 draw commands for the preview and the animated game model. Preserve the four head tag references in `md2.cfg`.
+
+The existing player mesh credits Darren Pattenden and Markus Bekel. See the [personal-use terms](../packages/models/playermodels/license.txt) and [weapon attribution and noncommercial share-alike terms](../packages/models/weapons/license.txt) before distributing an export.
+
+Run `node tests/solo/locker-smoke.cjs <player-url>` with Playwright for the saved outfit, CPU match and team change checks. The [two-browser test](../tests/online/browser.cjs) also checks the assignment of each player's outfit and rifle in both online modes.
 
 ## Add a Walker appearance
 

@@ -77,7 +77,8 @@
     const url=new URL(path,location.href);
     url.protocol=location.protocol==='https:'?'wss:':'ws:';
     const ws=socket=new WebSocket(url);
-    ws.onopen=()=>ws.send(JSON.stringify({type,version:Net.VERSION,mode:rogues?'rogues':'squads',name:byId('duoName').value,code:invited}));
+    ws.onopen=()=>ws.send(JSON.stringify({type,version:Net.VERSION,mode:rogues?'rogues':'squads',
+      name:byId('duoName').value,code:invited,outfit:Locker.code()}));
     ws.onclose=()=>{ if(socket===ws) finish('Connection closed. Return to the menu to join a new game.'); };
     ws.onmessage=e=>{
       if(socket!==ws || done) return;
@@ -114,6 +115,8 @@
         playing=true;
         slot=m.slot;
         names=m.names;
+        // The engine keeps this viewer at index zero, including for late seats.
+        Module.outfits=Locker.roster(names.map((_,i)=>m.outfits?.[local(i)] ?? (i===0 ? Locker.code() : null)));
         room.close();
         byId('duoTeam').hidden=false;
         selectMode(m.mode==='rogues');

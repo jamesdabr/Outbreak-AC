@@ -95,6 +95,60 @@ def carry(points, pose, kind, side):
             yield bx-3+(x-11), by+2-(y+5), bz+4-(z-9)*.8
 
 
+def unmask(data, h):
+    """Recess only the stock filter cap and jaw in the head's local frame.
+
+    Keep the original quantization, timing, UVs, normals and head tag vertices
+    (95, 97 and 77) untouched, even in the crouch and death clips.
+    """
+    result = bytearray(data)
+    for frame in range(h[10]):
+        start = h[14] + frame*h[4] + 40
+        for axis in range(3):
+            def coord(i):
+                return data[start + 4*i + axis]
+            forward = coord(77) - coord(93) + .15*(coord(98) - coord(120))
+            for vertex, amount in ((101,.11), (102,.14), (103,.13), (104,.14), (105,.11),
+                                   (107,.08), (72,.065), (85,.065), (73,.03), (74,.03)):
+                result[start + 4*vertex + axis] = max(0, min(255, round(coord(vertex)-forward*amount)))
+    return bytes(result)
+
+
+def preview(models):
+    """Extract just the idle pose for the locker, with the game's MD2 UV seams."""
+    def mesh(folder):
+        data = (models/folder/'tris.md2').read_bytes()
+        h = struct.unpack_from('<17i', data)
+        if folder == 'playermodels':
+            data = unmask(data, h)
+        pose = read(data, h, 0)
+        vertices, indices = {}, []
+        offset = h[15]
+        while count := struct.unpack_from('<i', data, offset)[0]:
+            offset += 4
+            strip = []
+            for _ in range(abs(count)):
+                u, v, raw = struct.unpack_from('<ffi', data, offset)
+                offset += 12
+                strip.append(vertices.setdefault((raw, u, v), len(vertices)))
+            for i in range(len(strip)-2):
+                a, b, c = strip[i:i+3]
+                indices.extend((strip[0], b, c) if count < 0 else (a, c, b) if i % 2 else (a, b, c))
+        if len(indices) != h[8]*3:
+            raise ValueError(f'Unexpected preview geometry for {folder}')
+
+        def positions(points):
+            return [round(x, 3) for raw, _, _ in vertices for x in points[raw]]
+        result = dict(xyz=positions(pose), uv=[round(t, 6) for _, u, v in vertices for t in (u, v)],
+                      indices=indices)
+        return pose, result, positions
+
+    pose, body, _ = mesh('playermodels')
+    idle, rifle, positions = mesh('weapons/assault/world')
+    rifle['slung'] = positions(list(carry(idle, pose, 'assault', 1)))
+    return dict(body=body, rifle=rifle)
+
+
 def write(folder, data, h, frames):
     h = list(h)
     frames = b''.join(frames)
@@ -119,6 +173,8 @@ def build(models):
         h = struct.unpack_from('<17i', data)
         if h[6] != count or h[10] != 198 or h[4] != 40+4*count:
             raise ValueError(f'Unexpected solo animation rig for {name}')
+        if body:
+            data = unmask(data, h)
         normals = data[h[14]+43:h[14]+h[4]:4]
         idle, crouched = read(data, h, 0), read(data, h, 135)
         extra = [list(action_pose(clip, step/STEPS, idle, crouched, body))

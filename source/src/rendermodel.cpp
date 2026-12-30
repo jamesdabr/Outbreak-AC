@@ -6,7 +6,48 @@
 #include "predator.h"
 #include <emscripten/emscripten.h>
 #include "outbreaklayout.h"
-namespace onlineview { void render(); }
+namespace onlineview { void render(); bool teammate(int cn); }
+
+// The roster locks before launch. Identical body/weapon recipes share one
+// mipmapped texture for the lifetime of this browser round.
+namespace outfits
+{
+    enum { SURVIVORS = 32 };
+    static int body[SURVIVORS], rifle[SURVIVORS], highlight;
+    static bool ally(dynent *actor, int tex)
+    {
+        if(!highlight || !actor || actor == player1 || tex >= 0 ||
+           (actor->type != ENT_PLAYER && actor->type != ENT_BOT) ||
+           actor->state != CS_ALIVE || reflecting || refracting) return false;
+        int cn = ((playerent *)actor)->clientnum;
+        return cn > 0 && cn < SURVIVORS && tex == body[cn] &&
+               (ob_browser_map::online ? onlineview::teammate(cn) : sololoot::teammate(cn));
+    }
+}
+
+void loadoutfits()
+{
+    using namespace outfits;
+    if(!EM_ASM_INT({ return +!!Module.outfits; })) return;
+    outfits::highlight = EM_ASM_INT({ return Module.outfits.highlight; });
+    uchar *pixels = new uchar[512*512*4];
+    loopi(2)
+    {
+        const int w = i ? 256 : 512, h = i ? 128 : 512;
+        int *textures = i ? rifle : body;
+        loopj(SURVIVORS)
+        {
+            int first = EM_ASM_INT({ return Module.outfits.paint($0,$1,HEAPU8,$2); }, i, j, pixels);
+            if(first >= 0 && first < j) { textures[j] = textures[first]; continue; }
+            if(first != j) continue;
+            GLuint id;
+            glGenTextures(1, &id);
+            createtexture(id, w, h, pixels, 3, true, false, GL_RGBA);
+            textures[j] = -int(id);
+        }
+    }
+    delete[] pixels;
+}
 #endif
 
 VARP(animationinterpolationtime, 0, 150, 1000);
@@ -616,6 +657,14 @@ batchedmodel &addbatchedmodel(model *m)
 
 static void playerlighting(playerent *d, int texture, const sqr *s)
 {
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::checkpoint && d && texture < 0)
+    {
+        float light = max(.65f, (s->r + s->g + s->b) / 765.f);
+        glColor3f(light, light, light);
+        return;
+    }
+#endif
     if(m_fourteam && d && texture < 0 && team_isactive(d->team))
     {
         const float *rgb = outbreak_color(team_base(d->team));
@@ -1042,7 +1091,7 @@ void renderclient(playerent *d, const char *mdlname, const char *vwepname, int t
     if(carrying && !ob_browser_map::online && sololoot::pose(d->clientnum, anim, basetime, speed))
         anim |= ANIM_NOINTERP;
 #endif
-    modelattach a[5];
+    modelattach a[6]; // grenade, two guns, belt, head and terminator
     int numattach = 0;
 #ifdef OUTBREAK_BROWSER_SOLO
     if(carrying)
@@ -1054,7 +1103,13 @@ void renderclient(playerent *d, const char *mdlname, const char *vwepname, int t
                    k.type(slot) == GUN_SHOTGUN ? "weapons/shotgun/world" :
                    k.type(slot) == GUN_ASSAULT ? "weapons/assault/world" :
                    k.type(slot) == GUN_PISTOL ? "weapons/pistol/world" : "weapons/knife/world";
-        if(vwepname) a[numattach++] = modelattach("tag_weapon", vwepname);
+        int finish = d->clientnum < outfits::SURVIVORS ? outfits::rifle[d->clientnum] : 0;
+        if(vwepname)
+        {
+            a[numattach] = modelattach("tag_weapon", vwepname);
+            if(k.type(slot) == GUN_ASSAULT) a[numattach].tex = finish;
+            numattach++;
+        }
         loopi(3)
         {
             if((i == slot && !handsfree) || k.type(i) < 0) continue;
@@ -1063,7 +1118,9 @@ void renderclient(playerent *d, const char *mdlname, const char *vwepname, int t
                 (i ? "outbreak/sniper_right" : "outbreak/sniper_left") : k.type(i) == GUN_ASSAULT ?
                 (i ? "outbreak/rifle_right" : "outbreak/rifle_left") :
                 (i ? "outbreak/pistol_right" : "outbreak/pistol_left");
-            a[numattach++] = modelattach("tag_weapon", name);
+            a[numattach] = modelattach("tag_weapon", name);
+            if(k.type(i) == GUN_ASSAULT) a[numattach].tex = finish;
+            numattach++;
         }
     }
     else
@@ -1182,7 +1239,12 @@ void renderclientp(playerent *d)
     string vwep;
     if(d->weaponsel && !(d->weaponsel->type == GUN_GRENADE && !d->mag[GUN_GRENADE])) formatstring(vwep)("weapons/%s/world", d->weaponsel->info.modelname);
     else vwep[0] = 0;
-    renderclient(d, "playermodels", vwep[0] ? vwep : NULL, -(int)textureload(skin)->id);
+    int texture = 0;
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(ob_browser_map::checkpoint && d->clientnum >= 0 && d->clientnum < outfits::SURVIVORS)
+        texture = outfits::body[d->clientnum];
+#endif
+    renderclient(d, "playermodels", vwep[0] ? vwep : NULL, texture ? texture : -(int)textureload(skin)->id);
 #endif
 }
 

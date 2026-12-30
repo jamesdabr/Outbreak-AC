@@ -5,6 +5,7 @@ const {randomBytes} = require('node:crypto');
 const {Worker} = require('node:worker_threads');
 const {WebSocketServer, WebSocket} = require('../../web/transport/vendor/ws-8.21.0');
 const Net=require('../../apps/player/netcode.js');
+const Outfit=require('../../apps/player/outfit.js');
 
 const PATH='/online/v1', MAX_SEATS=16;
 function createServer(limit=3,waitingLimit=12) {
@@ -92,7 +93,9 @@ function createServer(limit=3,waitingLimit=12) {
     }
     room.loading=true;
     room.deadline=Date.now()+300000;
-    for(const p of room.peers)send(p,{type:'load',mode:room.mode,slot:p.slot,names:room.peers.map(m=>m.name)});
+    const names=room.peers.map(m=>m.name);
+    const outfits=room.version===2 ? room.peers.map(m=>m.outfit) : undefined;
+    for(const p of room.peers)send(p,{type:'load',mode:room.mode,slot:p.slot,names,outfits});
   }
   function enter(p,msg) {
     const name=typeof msg.name==='string' ? msg.name.trim().slice(0,20).replace(/[\p{Cc}\p{Cf}]/gu,'') : '';
@@ -119,6 +122,7 @@ function createServer(limit=3,waitingLimit=12) {
     p.room=room;
     p.slot=room.peers.length;
     p.name=name || 'Survivor '+(p.slot+1);
+    p.outfit=Outfit.validate(msg.outfit);
     p.marked=p.slot===0;
     room.peers.push(p);
     if(room.version===2 && room.private)return lobby(room);

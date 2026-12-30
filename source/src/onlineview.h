@@ -52,6 +52,12 @@ namespace onlineview
         float count,exit,scope;
     };
     static snapshot world;
+    bool teammate(int cn)
+    {
+        // The engine's four display teams alias unrelated Rogues.
+        return cn > 0 && cn < SURVIVORS && world.people[cn].present &&
+               world.people[cn].team == world.people[0].team;
+    }
     static playerent *actors[SURVIVORS];
     static int sequence=-1;
     static vector<uchar> pickups;
@@ -284,7 +290,7 @@ namespace onlineview
         for(int i=1;i<SURVIVORS;i++)
         {
             const survivor &p=world.people[i];
-            if(!p.present || p.team!=world.people[0].team) continue;
+            if(!teammate(i)) continue;
             vec4 clip;
             mvpmatrix.transform(vec(p.x,p.y,p.z+p.eye+1.5f),clip);
             EM_ASM({ Module.coop.pin($0,$1,$2,$3); },i,clip.x,clip.y,clip.w);

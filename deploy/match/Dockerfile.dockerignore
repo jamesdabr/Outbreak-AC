@@ -15,6 +15,7 @@
 !apps/player/director.js
 !apps/player/telemetry.js
 !apps/player/netcode.js
+!apps/player/outfit.js
 !services/match/build.py
 !services/match/*.cjs
 !web/transport/vendor/ws-8.21.0/index.js

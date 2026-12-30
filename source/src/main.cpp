@@ -2132,6 +2132,8 @@ static int browsermain()
 #ifdef OUTBREAK_BROWSER_SOLO
     if(ob_browser_map::checkpoint && (!ob_browser_map::walkthrough || ob_browser_map::online))
     {
+        extern void loadoutfits();
+        loadoutfits();
         // Decode infected meshes and skins before the round clock starts.
         // Otherwise the first visible wave stalls the character pass.
         auto preload = [](const char *name, int levels)

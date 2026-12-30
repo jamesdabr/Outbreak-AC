@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const {once} = require('node:events');
 const {WebSocket} = require('../../web/transport/vendor/ws-8.21.0');
 const {createServer, PATH} = require('../../services/match/server.cjs');
+const Outfit = require('../../apps/player/outfit.js');
 
 async function service(t, limit) {
   const {server,stop}=createServer(limit);
@@ -126,14 +127,15 @@ test('Quick Play separates modes, a private invite follows the creator',async t=
 
 test('versioned rooms keep waiting capacity separate and lock a reusable 16-seat invite',async t=>{
   const {connect}=await service(t,1);
-  const host=await connect('create',{version:2,mode:'rogues'});
+  const custom=Outfit.encode({...Outfit.base,hood:'No hood',tone:'Amber',finish:'Ice'});
+  const host=await connect('create',{version:2,mode:'rogues',outfit:custom});
   const {invite,max}=await host.next('waiting');
   assert.equal(max,16);
   const incompatible=await connect('join',{code:invite});
   assert.match((await incompatible.next('error')).reason,/versions/);
   const party=[host];
   for(let i=1;i<16;i++) {
-    const guest=await connect('join',{version:2,code:invite});
+    const guest=await connect('join',{version:2,code:invite,outfit:i===1?'invalid':undefined});
     party.push(guest);
     const rosters=await Promise.all(party.map(p=>p.next('waiting')));
     assert.equal(rosters.at(-1).slot,i);
@@ -148,6 +150,7 @@ test('versioned rooms keep waiting capacity separate and lock a reusable 16-seat
   host.send({type:'start'});
   const locked=await Promise.all(party.map(p=>p.next('load')));
   assert.equal(locked[15].names.length,16);
+  for(const msg of locked)assert.deepEqual(msg.outfits,[custom,...Array(15).fill(Outfit.encode(Outfit.base))]);
   const other=await connect('create',{version:2});
   const friend=await connect('join',{version:2,code:(await other.next('waiting')).invite});
   await other.next('waiting');

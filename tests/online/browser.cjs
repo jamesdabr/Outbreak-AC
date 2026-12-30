@@ -45,12 +45,27 @@ async function run(rogues) {
     }));
     await page.goto(url);
     assert.equal(await page.locator('#map,#online,#tour').count(),0);
+    await page.evaluate(()=>{
+      // Observe the actual atlas builds after the roster locks.
+      window.outfitDraws={body:[],rifle:[]};
+      for(const kind of ['body','rifle']){
+        const draw=Skins[kind];
+        Skins[kind]=look=>{outfitDraws[kind].push(Outfit.encode(look));return draw(look);};
+      }
+    });
     if(!url.includes('#')) {
+      await page.click('#openLocker');
+      await page.locator('#outfitGroups').getByText('Hood',{exact:true}).click();
+      await page.selectOption('#look-hood','No hood');
+      await page.locator('#outfitGroups').getByText('Rifle',{exact:true}).click();
+      await page.selectOption('#look-finish','Signal');
+      await page.click('#saveOutfit');
+      await page.evaluate(()=>{outfitDraws.body.length=outfitDraws.rifle.length=0;});
       if(rogues) await page.click('#rogues');
       await page.click('#duo');
     }
     await page.fill('#duoName',name);
-    return {page,frames};
+    return {page,frames,outfit:await page.evaluate(()=>Locker.code())};
   }
   try {
     const a=await client('Creator');
@@ -64,6 +79,11 @@ async function run(rogues) {
     await b.page.click('#duoReady');
     await a.page.click('#duoStart');
     await Promise.all([a,b].map(c=>c.page.waitForSelector('#hud')));
+    assert.notEqual(a.outfit,b.outfit);
+    for(const [viewer,partner] of [[a,b],[b,a]]){
+      const draws=await viewer.page.evaluate(()=>outfitDraws);
+      for(const kind of ['body','rifle'])assert.deepEqual(draws[kind].slice(0,2),[viewer.outfit,partner.outfit]);
+    }
     await Promise.all([a,b].map(c=>c.page.waitForFunction(()=>Module.coop.diagnostics().started)));
     await b.page.bringToFront();
     await b.page.click('#canvas');

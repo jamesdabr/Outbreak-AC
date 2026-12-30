@@ -34,6 +34,7 @@ struct modelattach
     const char *tag, *name;
     vec *pos;
     model *m;
+    int tex = 0;
 
     modelattach() : tag(NULL), name(NULL), pos(NULL), m(NULL) {}
     modelattach(const char *tag, const char *name) : tag(tag), name(name), pos(NULL), m(NULL) {}

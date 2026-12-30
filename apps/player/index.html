@@ -57,6 +57,46 @@ dialog::backdrop{background:#0009}
 dialog label{display:block;margin:24px 0}
 dialog input[type=range]{width:100%}
 dialog button{color:var(--lime);font-weight:bold}
+#openLocker{color:var(--lime)}
+#locker{width:min(960px,96vw);padding:0;background:#111a1b;max-height:94dvh}
+#locker::backdrop{background:#050909d9;backdrop-filter:blur(6px)}
+#locker .row{padding:15px 24px}
+#locker h2{margin:0;font-size:24px}
+#locker button{color:#d2d8d6;font-size:14px}
+#locker button:hover,#locker button[aria-pressed=true]{color:var(--lime)}
+#locker button[aria-pressed=true]{box-shadow:inset 0 -2px var(--lime)}
+#locker .bench{display:grid;grid-template-columns:1fr 1fr;border-block:1px solid var(--line)}
+#locker .model{background:radial-gradient(ellipse at 50% 42%,#485654,#1c2a2b 64%,#101719);position:relative;min-height:400px}
+#outfitPreview{position:absolute;inset:0;cursor:grab;touch-action:none}
+#outfitPreview:active{cursor:grabbing}
+#locker .viewTools{position:absolute;inset:auto 0 0;display:flex;justify-content:center;gap:18px;background:#0c13148c}
+#locker .viewTools button{padding:10px 0}
+#locker .edit{border-left:1px solid var(--line);padding:16px 24px 20px}
+#outfitGroups{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-bottom:12px}
+#outfitGroups button{background:#1d292b;padding:10px 0}
+#outfitGroups button[aria-pressed=true]{background:#273334}
+#outfitFields{min-height:345px}
+#locker label{margin:0;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+#locker select{margin:0;width:auto;padding:6px 8px;font-size:14px}
+#outfitFields label{min-height:49px;border-bottom:1px solid #ffffff12}
+#outfitFields select{width:47%}
+#outfitFields i{width:19px;height:19px;margin-left:auto;border-radius:50%;border:1px solid var(--line)}
+#locker .save{background:var(--lime);color:#101513;padding:11px 22px;font-weight:850}
+#locker .save:hover{background:white}
+#locker .actions{flex-wrap:wrap;gap:12px}
+#locker .actions label{margin-right:auto}
+#locker .note{color:var(--muted);font-size:13px;margin-top:13px}
+#locker .credits{position:absolute;top:12px;right:16px;font-size:11px;color:#c5cecb}
+#locker .credits a{color:inherit;text-underline-offset:3px}
+#locker .drag{position:absolute;top:14px;left:18px;color:#c5cecb;pointer-events:none;font-size:10px}
+@media(max-width:700px){
+  #locker .bench{grid-template-columns:1fr}
+  #locker .model{min-height:290px;height:38dvh}
+  #locker .edit{padding:12px}
+  #locker .row{padding:12px}
+  #locker .actions label{width:100%}
+  header,header .row{gap:10px}
+}
 #game{background:#030505;height:100dvh;display:grid;place-items:center;position:relative}
 #stage{container-type:inline-size;position:relative;width:min(100vw,177.7778dvh);aspect-ratio:16/9}
 canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
@@ -248,7 +288,8 @@ dialog button+button{margin-left:2em}
 #duoTeam{top:4%;left:2%;padding:6px 10px;background:#111b1bdd;border-left:3px solid var(--lime)}
 </style>
 <section id="menu">
-<header><div class="brand"><i></i>OUTBREAK</div><button id="settings">Settings &nbsp; ⚙</button></header>
+<header><div class="brand"><i></i>OUTBREAK</div><div class="row">
+<button id="openLocker">Locker</button><button id="settings">Settings &nbsp; ⚙</button></div></header>
 <main>
 <div>
 <div class="tag">Blackwood &nbsp; / &nbsp; 12 min</div>
@@ -419,6 +460,31 @@ dialog button+button{margin-left:2em}
 </div>
 <button id="quit">Back to menu</button>
 </section>
+<dialog id="locker" aria-labelledby="lockerTitle">
+  <div class="row"><h2 id="lockerTitle">Survivor locker</h2><button id="cancelOutfit">Cancel &nbsp; ×</button></div>
+  <div class="bench">
+    <div class="model">
+      <canvas id="outfitPreview" tabindex="0" aria-label="Survivor preview. Drag or use arrow keys to turn."></canvas>
+      <small class="drag" id="dragHelp">Drag to rotate</small>
+      <div class="credits"><a href="notices/player-model.txt" target="_blank" rel="noopener">Player</a> ·
+        <a href="notices/weapon-models.txt" target="_blank" rel="noopener">Weapon</a> credits</div>
+      <div class="viewTools">
+        <button id="fullOutfit">Full body</button><button id="faceView">Face</button>
+        <button id="backView">Back</button><button id="rifleView">Rifle</button>
+      </div>
+    </div>
+    <div class="edit"><div id="outfitGroups" role="group" aria-label="Customize"></div>
+      <div id="outfitFields"></div><p class="note" id="outfitNote"></p>
+    </div>
+  </div>
+  <div class="row actions"><label>Ally outline <select id="outlineColor"></select></label>
+    <button id="resetOutfit">Reset</button><button id="mixOutfit">Shuffle</button>
+    <button id="saveOutfit" class="save">Save outfit</button>
+  </div>
+</dialog>
+<script src="outfit.js"></script>
+<script src="skins.js"></script>
+<script src="locker.js"></script>
 <script src="director.js"></script>
 <script src="telemetry.js"></script>
 <script src="graphics.js"></script>
@@ -830,7 +896,7 @@ function selectMode(active) {
     : map.value === 'checkpoint'
     ? 'Start with a knife. Search buildings and press E to take a gun, then select its slot. Unlimited returns until 04:00 while a teammate stands. Defend the final exit for 60 seconds.'
     : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';
-  for(const id of ['mapKey','tour','plan','connection'])
+  for(const id of ['mapKey','tour','plan','connection','openLocker'])
     if(byId(id)) byId(id).hidden = map.value !== 'checkpoint';
   byId('heading').innerHTML = map.value === 'checkpoint' ? 'Blackwood<br>extraction' : 'Desert<br>extraction';
   byId('destination').textContent = map.value === 'checkpoint' ? '3 at 08:00 · 2 at 06:00' : 'Revealed at 08:00';
@@ -846,6 +912,7 @@ function launch(walkthrough) {
   if(walkthrough && !site) return;
   Gunfire.init(music.unlock());
   Module.checkpoint = map.value === 'checkpoint';
+  if(Module.checkpoint && !walkthrough && !Module.outfits) Module.outfits=Locker.roster();
   Module.walkthrough = walkthrough;
   if(walkthrough && !Module.coop) world.style.backgroundImage='url(blackwood.svg)';
   Module.rogues=Module.checkpoint && !walkthrough && rogues;

@@ -444,6 +444,48 @@ struct vertmodel : model
             }
         }
 
+#ifdef OUTBREAK_BROWSER_SOLO
+        // The body has already written depth. Draw the back faces of a
+        // slightly expanded copy, keeping the world depth test in effect.
+        void highlightally(const vec *buf)
+        {
+            calcneighbors();
+            static vector<vec> normals;
+            normals.setsize(0);
+            loopi(numverts) normals.add(vec(0,0,0));
+            loopi(numtris)
+            {
+                const ushort *v = tris[i].vert;
+                vec n;
+                n.cross(vec(buf[v[1]]).sub(buf[v[0]]), vec(buf[v[2]]).sub(buf[v[0]]));
+                loopj(3) normals[shareverts[v[j]]].add(n);
+            }
+            float width = min(.12f, camera1->o.dist(modelpos)*3.2f/screenw);
+            loopi(numverts)
+            {
+                vec &n = normals[i];
+                if(n.squaredlen() > 1e-10f) n.normalize().mul(width);
+            }
+            glDisable(GL_TEXTURE_2D);
+            glDepthMask(GL_FALSE);
+            glCullFace(GL_BACK);
+            int rgb = outfits::highlight;
+            glColor3ub(rgb >> 16, rgb >> 8, rgb);
+            glBegin(GL_TRIANGLES);
+            loopi(numtris) loopj(3)
+            {
+                int k = tris[i].vert[j];
+                glVertex3fv(vec(buf[k]).add(normals[shareverts[k]]).v);
+            }
+            glEnd();
+            glColor3f(1,1,1);
+            glCullFace(GL_FRONT);
+            glDepthMask(GL_TRUE);
+            glEnable(GL_TEXTURE_2D);
+            xtraverts += 3*numtris;
+        }
+#endif
+
         void render(animstate &as, anpos &cur, anpos *prev, float ai_t, dynent *actor)
         {
             if(!(as.anim&ANIM_NOSKIN))
@@ -604,6 +646,8 @@ struct vertmodel : model
 #ifdef OUTBREAK_BROWSER_SOLO
             // Restore the color after per-vertex lighting or wound tinting.
             if(vlight || marks) glColor4f(1, 1, 1, 1);
+            if(textured && tex < 0 && !strcmp(owner->model->name(), "playermodels") &&
+               outfits::ally(actor, tex)) highlightally(buf);
 #else
             glColor4f(color[0], color[1], color[2], color[3]);
 #endif
