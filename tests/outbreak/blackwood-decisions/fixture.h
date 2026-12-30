@@ -47,7 +47,7 @@ template<typename... T> void publish(T...){}
 #include "soloextraction.h"
 static const char* behindpath(const char *s){return s;}
 #include "outbreaklayout.h"
-namespace ob_browser_map { bool checkpoint=true,walkthrough=false,rogues=false; int walksite=0; }
+namespace ob_browser_map { bool checkpoint=true,walkthrough=false,rogues=false,town=false; int walksite=0; }
 struct physent {
     vec o,vel;
     int type=ENT_PLAYER,state=CS_ALIVE;

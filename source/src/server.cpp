@@ -2893,7 +2893,14 @@ void resetserver(const char *newname, int newmode, int newtime)
 #ifdef OUTBREAK_BROWSER_SOLO
         if(!ob_browser_map::walkthrough)
 #endif
-            for(int i = 3; i > 0; --i) swap(sg->areas[i], sg->areas[rnd(i+1)]);
+        {
+            int first = 0;
+#ifdef OUTBREAK_BROWSER_SOLO
+            // Keep the local playtest squad at the generated district.
+            if(ob_browser_map::town) first = 1;
+#endif
+            for(int i = 3; i > first; --i) swap(sg->areas[i], sg->areas[first+rnd(i+1-first)]);
+        }
         const outbreak_layout::point &exit =
 #ifdef OUTBREAK_BROWSER_SOLO
             ob_browser_map::checkpoint ? outbreak_layout::checkpoint_exits[

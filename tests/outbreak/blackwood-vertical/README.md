@@ -1,5 +1,13 @@
 # Blackwood vertical movement test
 
+## Playable town checks
+
+Run `python3 -B tests/outbreak/blackwood-vertical/run.py --out /tmp/outbreak-town --town 173 --density dense` with the browser toolchain active. Repeat with seeds 421, 934 and 92356 to exercise all four orientations and both bridge lengths. The town option uses the same map and route generator as the local Solo launcher. Each connected pair gets a separate trace folder.
+
+The survivor walks up from the street, crosses the bridge, climbs to the third floor where present and returns to street level. Separate encounters check deck occlusion, Walker pursuit on each staircase and across the bridge, and an Apex starting outside the garage. Infected start with one investigation cue. They must damage the stationary survivor on the intended floor without stalling. These checks stage the actors and suppress Director orders. Play a regular CPU round to assess natural crowd pressure.
+
+## Isolated test block
+
 Can an occupied street run below a usable bridge, and can infected reach a survivor upstairs? This fixture builds one clinic and garage block in the embedded game engine. It fits two staircases, a street at height 0, a deck and bridge at 12, and a clinic roof at 24. These are game units.
 
 ## Highway Gate cover

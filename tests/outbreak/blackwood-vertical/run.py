@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))
 from web.solo.build import build_fixture
 from block import STEP, bake
-from tools.content import checkpoint
+from tools.content import checkpoint, town
 from tools.content.pack import write_routes
 
 
@@ -35,12 +35,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--object-cache', type=Path)
+    parser.add_argument('--town', type=int, help='test the playable Cedar Heights district for this seed')
+    parser.add_argument('--density', choices=town.DENSITIES, default='dense')
     parser.add_argument('--matrix', action='store_true',
                         help='test three bridge spans in all four orientations')
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     build_fixture(HERE/'fixture.cpp', out/'vertical.cjs', (args.object_cache or out/'objects').resolve())
+    if args.town is not None:
+        site, architecture, points, graph = town.generate(args.town,args.density)
+        for plan in architecture.plans:
+            folder = out/plan['name'].lower()
+            folder.mkdir(exist_ok=True)
+            (folder/'block.cgz').write_bytes(site.encode())
+            write_routes(folder/'block.routes',points,graph)
+            (folder/'block.json').write_text(json.dumps(dict(plan,town=True,nodes=len(points))))
+            subprocess.run(['node', str(HERE/'check.cjs'), str(folder), str(out)], check=True)
+        return
     layouts = [(48,0,STEP//2,out), (0,0,0,out/'highway')]
     if args.matrix:
         layouts.append((48,0,0,out/'centerline'))

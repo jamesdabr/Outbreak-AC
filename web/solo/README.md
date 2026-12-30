@@ -13,6 +13,20 @@ Move with **WASD**, aim with the mouse, fire with left click, reload with **R** 
 
 Each phase lasts four minutes. During Gather, scavenge for equipment. During Make the run, hold **Caps Lock** to scout the remaining options. In the final four minutes, reach the confirmed exit and defend it to open boarding.
 
+## Cedar Heights town playtest
+
+Run `./play-browser.sh --town` or choose **Cedar Heights · Town playtest** in the local map menu. **Explore town without CPUs** lets you walk the routes alone. **Play vs CPU** puts your squad in the same district with the regular Blackwood Director, rival squads, supplies and extraction rules. The playtest is local to Solo.
+
+Start with seed **173**. Climb the garage stairs, cross the skybridge to the clinic, then use the rear landing and the outside stairs to reach floor three. You can also walk underneath the bridge. Hold **Caps Lock** to see how the new streets connect to the rest of Blackwood. Press **Esc** and choose **Back to menu** to compare another density.
+
+| Density | Buildings | Skybridges | Building footprint |
+| --- | ---: | ---: | ---: |
+| Open | 8 | 1 | 9.9% |
+| Mixed | 12 | 2 | 13.6% |
+| Dense | 16 | 3 | 17.3% |
+
+The percentage counts ground footprints in the 312 × 300 district, excluding decks over streets, stairs and props. A seed repeats the street plan and primary crossing. Density fills more of the lots and adds upper routes. **New town** changes intersections, setbacks, bridge lengths, building orientation and shop placement. Only the northwest district regenerates. Loot rolls and encounters still vary between rounds.
+
 ## Blackwood Rogues
 
 Select **Blackwood · Three exits → Rogues → Play vs CPU**. You and 31 independent CPUs start at separate, randomly assigned locations. Everyone competes for their own extraction seat. You can play the entire round alone.

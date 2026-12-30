@@ -1037,7 +1037,7 @@ class Site:
             data.extend((255, repeat))
         return gzip.compress(data, mtime=0)
 
-    def routes(self):
+    def street_grid(self):
         # Keep a two-unit clearance envelope along the entire edge, including
         # doorways. Flood from extraction so patrol goals cannot be isolated.
         # A byte mask keeps clearance checks cheap across the full grid.
@@ -1061,6 +1061,12 @@ class Site:
                         points.append(p)
                     edges.append(ids[p])
             graph.append(edges)
+        return points, graph, safe
+
+    def routes(self):
+        points, graph, safe = self.street_grid()
+        ids = {point: i for i, point in enumerate(points)}
+        step = 6
         for x, y, w, h, use in self.buildings:
             cx = x+w//2
             if not all(safe(cx, j) for j in range(y-2, y+h+10)):

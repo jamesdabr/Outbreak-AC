@@ -1,0 +1,215 @@
+"""Seeded Cedar Heights playtest in the existing Blackwood Solo round."""
+from collections import defaultdict
+from functools import lru_cache
+from random import Random
+from tempfile import TemporaryDirectory
+from pathlib import Path
+
+from . import checkpoint as cp
+from .pack import write_routes
+from .town_architecture import Architecture
+
+DENSITIES = ('open', 'mixed', 'dense')
+WEST, NORTH, EAST, SOUTH = 59, 57, 371, 357
+
+
+def inside(x, y):
+    return WEST <= x < EAST and NORTH <= y < SOUTH
+
+
+def network(site, town):
+    """Extend the street grid across each usable level and flood from Gate A."""
+    grid, edges, safe = site.street_grid()
+    # Index the entire Apex footprint. At integer probe positions a radius
+    # of 1.7 intersects a hull up to one additional grid unit on each side.
+    footprints = defaultdict(list)
+    for box in town.hulls:
+        a, b, c, d = box[:4]
+        for x in range(a-1,c+2):
+            for y in range(b-1,d+2):
+                footprints[x,y].append(box)
+
+    @lru_cache(None)
+    def levels(x, y):
+        nearby = footprints.get((x,y), ())
+        result = []
+        for z in sorted({0, *(h for *_,h,deck in nearby if deck)}):
+            if not z and not safe(x,y):
+                continue
+            if any(lo < z+9.5 and hi > z for _,_,_,_,lo,hi,_ in nearby):
+                continue
+            if z>2 and not all(any(a<=u<=c and b<=v<=d and deck and z-2<=hi<=z
+                                   for a,b,c,d,_,hi,deck in nearby)
+                               for u in (x-1.7,x+1.7) for v in (y-1.7,y+1.7)):
+                continue
+            result.append(z)
+        return result
+
+    # Keep existing street edges outside the new district. Probe both ways
+    # at unit intervals on the stairs, including the intervening headroom.
+    streets = dict(zip(grid,edges))
+    points = [cp.EXITS[0]]
+    index = {points[0]: 0}
+    graph = []
+    for x,y,z in points:
+        adjacent = []
+        if not (WEST-6 < x < EAST+6 and NORTH-6 < y < SOUTH+6):
+            adjacent = [(*grid[i],0) for i in streets[x,y]]
+        else:
+            for dx,dy in ((0,1),(0,-1),(1,0),(-1,0)):
+                h = z
+                for j in range(1,7):
+                    u,v = x+j*dx,y+j*dy
+                    h = next((s for s in levels(u,v) if abs(s-h)<=1),None)
+                    if h is None:
+                        break
+                else:
+                    adjacent.append((u,v,h))
+        row = []
+        for p in adjacent:
+            if p not in index:
+                index[p] = len(points)
+                points.append(p)
+            row.append(index[p])
+        graph.append(row)
+    for plan in town.plans:
+        town.place(*plan['origin'],plan['turns'])
+        d = plan['gap']
+        for p in [(3,3,0),(3,3,12),(d+15,3,12),
+                  *[(-d-15,3,z*12) for z in range(plan['floors'])]]:
+            if town.point(*p) not in index:
+                raise ValueError(f"Disconnected {plan['name']} at {p}")
+    return [(x,y,z+2) for x,y,z in points],graph
+
+
+def road(site, x, y, length, vertical):
+    def stripe(side, along, w, size, material):
+        if vertical:
+            site.rect(x+side,y+along,w,size,material,ceiling=48)
+        else:
+            site.rect(x+along,y+side,size,w,material,ceiling=48)
+    stripe(-14,0,28,length,cp.CONCRETE)
+    stripe(-10,0,20,length,cp.ROAD)
+    for side in (-10,9):
+        stripe(side,0,1,length,cp.WHITE)
+    for j in range(0,length-5,12):
+        stripe(0,j,1,5,cp.YELLOW)
+
+
+def generate(seed, density):
+    rng = Random(seed)
+    count = DENSITIES.index(density)+1
+    site = cp.Site()
+    site.build()
+    # The game indexes rolls and mission caches backwards from the last item.
+    # Keep that suffix intact, including the existing gun/ammo probabilities.
+    loot_count = sum(1 for _ in cp.candidates()) + len(cp.CACHE_OFFSETS)*len(cp.CACHE_LOAD)
+    loot = site.entities[-loot_count:]
+    site.entities = [e for e in site.entities[:-loot_count]
+                     if not inside(*cp.ENTITY.unpack(e)[:2]) or cp.ENTITY.unpack(e)[4]==2]
+    site.blocked = {p for p in site.blocked if not inside(*p)}
+    site.trees = [p for p in site.trees if not inside(*p)]
+    site.buildings = [b for b in site.buildings if not inside(*b[:2])]
+    site.rect(WEST,NORTH,EAST-WEST,SOUTH-NORTH,cp.MOSS,ceiling=48)
+    town = Architecture(site)
+
+    # Draw the street plan before choosing how many lots to fill. Matched
+    # densities share the streets, first staircase and survivor spawn.
+    x1, y1 = rng.choice((161,167,173)), rng.choice((201,207))
+    x2, y2 = rng.choice((287,293,299)), rng.choice((129,135,141))
+    x3, y3 = rng.choice((287,293,299)), rng.choice((285,291))
+    plans = [(x1,y1,0,rng.choice((12,18)),3,'CLINIC'),
+             (x2,y2,rng.choice((1,3)),rng.choice((12,18)),2,'MARKET'),
+             (x3,y3,rng.choice((0,2)),rng.choice((12,18)),3,'DEPOT')]
+    split = rng.choice((231,237))
+    road(site,split,NORTH,SOUTH-NORTH,True)
+    road(site,WEST,y2,EAST-WEST,False)
+    road(site,x1,NORTH,SOUTH-NORTH,True)
+    road(site,x3,split+12,SOUTH-split-12,True)
+    road(site,WEST,split+12,EAST-WEST,False)
+    # A through street or a T junction changes access to the east lots.
+    if rng.randrange(2):
+        road(site,347,NORTH,SOUTH-NORTH,True)
+    if rng.randrange(2):
+        road(site,WEST,321,EAST-WEST,False)
+    # Join the new block grid to the existing eastbound streets and the
+    # southern arterial. Keep the turn bays outside the buildable lots.
+    for y,exit_y,width in ((y2,167,10),(split+12,274,12)):
+        site.rect(354,y-9,14,exit_y-y+9,cp.ROAD,ceiling=48)
+        site.rect(354,exit_y-width//2,17,width,cp.ROAD,ceiling=48)
+    site.rect(x3-9,336,329-x3,16,cp.ROAD,ceiling=48)
+    site.rect(312,336,16,21,cp.ROAD,ceiling=48)
+    site.rect(150,345,x1-140,12,cp.DIRT,ceiling=48)
+    for x,y in ((x1,y2),(x1,split+12),(x3,split+12)):
+        site.rect(x-10,y-10,20,20,cp.ROAD,ceiling=48)
+        for a in range(-8,9,4):
+            site.rect(x+a,y+11,2,4,cp.WHITE,ceiling=48)
+    for plan in plans[:count]:
+        # Paved forecourts under the external staircases leave a clear
+        # approach from the main street and distinguish each public entrance.
+        x,y,turns,d = plan[:4]
+        town.place(x,y,turns)
+        for direction in (-1,1):
+            a,b,c,e = town.bounds(direction*d,-46,direction*(d+36),22)
+            site.rect(a,b,c-a,e-b,cp.CONCRETE,ceiling=48)
+        town.pair(*plan)
+
+    # Short frontages and cut-through shops between the larger structures.
+    lots = [(92,69),(194,69),(92,273),(194,273),(134,69),(134,273)]
+    rng.shuffle(lots)
+    for i,(x,y) in enumerate(lots[:count*2]):
+        site.building(x,y,32,32,rng.choice((cp.BRICK,cp.SIDING,cp.BLOCK)),
+                      'shop',rng.choice(('MARKET','FRUIT','RANGER')))
+    for i in range(count,3):
+        x,y = plans[i][:2]
+        for sign in (-1,1):
+            if i==1:
+                site.building(x,y+sign*41-16,36,32,cp.BRICK,'shop','MARKET')
+            else:
+                site.building(x+sign*39,y-16,36,32,cp.BLOCK,'shop','DEPOT')
+    # Smaller lots narrow the long sightlines between the linked buildings.
+    for x,y in [(65,164),(65,202),(263,211),(315,211)][:2*(count-1)]:
+        site.cabin(x,y,cp.BLOCK if x<100 else cp.BRICK)
+        site.buildings.append((x,y,24,24,'cabin'))
+    for x,y in ((x1-12,y2-11),(x1+12,y2-11),(x3-12,split+23),(x3+12,split+23),
+                (split-12,y2-12),(split+12,y2-12),(split-12,split+24)):
+        town.streetlight(x,y)
+    for x,y in [(69,73),(68,120),(119,118),(218,115),(219,284),
+                (118,318),(215,328),(269,336),(334,339),(359,217),
+                (239,186),(243,120),(240,76),(354,73),(103,261)]:
+        site.tree(x,y,117)
+    for x, y in ((x1-6,y1-28),(x1+6,y1-28),(x3,split+16)):
+        site.light(x,y,12,23,(78,68,51))
+
+    town.place(x1,y1,0)
+    d = plans[0][3]
+    # Move the old district's drops into the new halls. Leave a pair of
+    # pistols at street level near the starting squad.
+    drops = [(x1-4,151,0),(x1-4,155,0),(x1+4,151,0),(x1+4,155,0),
+             town.point(-d-15,3),town.point(-d-21,3),
+             town.point(d+15,-3),town.point(d+21,-3),
+             town.point(-d-15,3,24),town.point(d+15,3,12),town.point(-d-15,3,12)]
+    mapping = {}
+    for raw in loot:
+        x,y,z,*rest = cp.ENTITY.unpack(raw)
+        if inside(x,y):
+            a,b,h = mapping.setdefault((x,y),drops[len(mapping)%len(drops)])
+            # The simulation reads entity z. The renderer and touch pickup
+            # use the terrain-relative height in tenths stored in attr1.
+            raw = cp.ENTITY.pack(a,b,h+1,h*10,*rest[1:])
+        site.entities.append(raw)
+    points, graph = network(site,town)
+    for p in [*cp.EXITS,*cp.HUBS,*cp.TERMINALS,*cp.STARTS[0],*mapping.values()]:
+        if not any((p[0]-x)**2+(p[1]-y)**2+(p[2]+2-z)**2<=36 for x,y,z in points):
+            raise ValueError(f'Unreachable town pickup or start at {p}')
+    return site,town,points,graph
+
+
+def files(seed,density):
+    site,town,points,graph = generate(seed,density)
+    buildings = [b for b in site.buildings if inside(*b[:2]) and b[4]!='bridge']
+    coverage = sum(w*h for _,_,w,h,_ in buildings)/((EAST-WEST)*(SOUTH-NORTH))
+    with TemporaryDirectory() as tmp:
+        routes = Path(tmp)/'town.routes'
+        write_routes(routes,points,graph)
+        return (site.encode(),routes.read_bytes(),town.mesh(),site.overview().encode()), len(buildings), coverage

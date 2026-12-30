@@ -23,12 +23,14 @@ class SiteFilesTest(unittest.TestCase):
     def test_menu_split(self):
         local = (HERE / 'index.html').read_text()
         public = player_page(local)
-        for control in ('tour', 'map', 'walk', 'history', 'showFps', 'tracks', 'logs', 'online', 'lobby'):
+        for control in ('tour', 'map', 'walk', 'townOptions', 'history', 'showFps', 'tracks', 'logs', 'online', 'lobby'):
             self.assertIn(f'id="{control}"', local)
             self.assertNotIn(f'id="{control}"', public)
         for control in ('start', 'squads', 'rogues', 'settings', 'sense', 'volume'):
             self.assertIn(f'id="{control}"', public)
         self.assertNotIn('lobby.js', public)
+        self.assertIn('town.js', local)
+        self.assertNotIn('town.js', public)
         self.assertNotIn('desert.jpg', public)
         self.assertNotIn('checkpoint.svg', public)
         with self.assertRaises(ValueError):
@@ -36,7 +38,7 @@ class SiteFilesTest(unittest.TestCase):
 
     def test_page_and_sound_references(self):
         routes = site_routes(self.bundle)
-        scripts = re.findall(r'<script src="([^"]+)"', (HERE / 'index.html').read_text())
+        scripts = re.findall(r'<script src="([^"]+)"', player_page((HERE / 'index.html').read_text()))
         self.assertEqual({url for url in routes if url.endswith('.js')},
                          {'/game.js', *('/' + name for name in scripts)})
         self.assertEqual(routes['/game.wasm'][1], 'application/wasm')

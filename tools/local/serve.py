@@ -8,13 +8,25 @@ from web.solo.site_files import response_prefix, site_routes
 from .lobby import Lobby
 import json
 import errno
+from functools import lru_cache
+from threading import Lock
+import struct
 import shutil
 import sys
 import webbrowser
 
 routes = site_routes(Path(sys.argv[1]), local=True)
 routes['/lobby.js'] = (Path(__file__).with_name('lobby.js'), 'application/javascript')
+routes['/town.js'] = (Path(__file__).with_name('town.js'), 'application/javascript')
 lobby = Lobby()
+town_lock = Lock()
+
+
+@lru_cache(maxsize=3)
+def town_pack(seed, density):
+    from tools.content.town import files
+    parts, count, coverage = files(seed,density)
+    return struct.pack('<4I', *(len(part) for part in parts)) + b''.join(parts), count, coverage
 
 
 def preview_menu(page):
@@ -25,7 +37,7 @@ def preview_menu(page):
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        if (self.path != '/lobby' or self.headers.get('Host') != address
+        if (self.path not in ('/lobby','/town') or self.headers.get('Host') != address
                 or self.headers.get('Origin') != 'http://' + address
                 or self.headers.get_content_type() != 'application/json'):
             return self.send_error(403)
@@ -33,7 +45,24 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get('Content-Length', '0'))
             if not 0 < length <= 1024:
                 return self.send_error(413)
-            result = lobby.request(json.loads(self.rfile.read(length)))
+            data = json.loads(self.rfile.read(length))
+            if self.path == '/town':
+                from tools.content.town import DENSITIES
+                if (not isinstance(data,dict) or type(data.get('seed')) is not int
+                        or not 0 <= data['seed'] <= 999999 or data.get('density') not in DENSITIES):
+                    return self.send_error(400)
+                with town_lock:
+                    body, count, coverage = town_pack(data['seed'], data['density'])
+                self.send_response(200)
+                self.send_header('Content-Type','application/octet-stream')
+                self.send_header('Content-Length',str(len(body)))
+                self.send_header('X-Town-Buildings',str(count))
+                self.send_header('X-Town-Coverage',f'{coverage:.1%}')
+                self.send_header('Cache-Control','no-store')
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            result = lobby.request(data)
             status = 200
         except (ValueError, RecursionError) as error:
             result, status = {'error': str(error)}, 400
@@ -78,6 +107,8 @@ except OSError as error:
 with server:
     address = '127.0.0.1:' + str(server.server_port)
     url = 'http://' + address + '/'
+    if '--town' in sys.argv:
+        url += '#town/173/mixed'
     print('Outbreak Solo  ' + url + '   (Ctrl+C to stop)', flush=True)
     if '--no-open' not in sys.argv:
         webbrowser.open(url)

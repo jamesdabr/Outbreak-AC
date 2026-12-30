@@ -134,7 +134,36 @@ async function highway(){
   }
 }
 
+async function town(){
+  const g=block.gap+18;
+  const start=[g,-48,0], hall=[-g,0,12], top=[-g,-12,24];
+  const path=[[g,0,12],[0,0,12],hall];
+  if(block.floors===3) path.push([-g,24,12],[-g-24,24,12],[-g-24,-12,24],top,
+                               [-g-24,-12,24],[-g-24,24,12],[-g,24,12],hall);
+  path.push([-g,-48,0]);
+  await encounter('traverse',start,[],null,({player:[x,y,z]})=>{
+    if(Math.hypot(x-path[0][0],y-path[0][1])<=1.5){
+      assert(Math.abs(z-path[0][2])<.1,'wrong level at '+path[0]);
+      path.shift();
+      if(!path.length) return 'finish';
+    }
+    return Math.atan2(path[0][0]-x,y-path[0][1])*180/Math.PI;
+  });
+  assert.equal(path.length,0,block.name+' blocked before '+path[0]);
+  const under=await encounter('under',[0,0,12],[[0,0,0]],null,f=>f.ms>=800?'finish':null);
+  assert(under.frames.every(f=>f.focus===-1 && f.hp===100),'deck leaked sight');
+  for(const [name,target,origin] of [
+    ['stairs',hall,[-g,-48,0]],['skybridge',hall,[g,0,12]],
+    ['garage',[g,0,12],start],['apex',hall,start],
+    ...(block.floors===3?[['upper',top,hall],['return',hall,top]]:[])
+  ]){
+    const {last}=await encounter(name,target,[origin],target);
+    assert(last.hp<100 && last.walker[2]===target[2],block.name+' unreachable '+name);
+  }
+}
+
 async function main(){
+  if(block.town) return town();
   if(block.highway) return highway();
   // Offset the approach to keep the two crossing times aligned as the span varies.
   const crossing=await encounter('crossing',[G-12,0,12],[[0,-7-(G-36)/3,0]],[0,18,0],
