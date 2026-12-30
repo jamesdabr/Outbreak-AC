@@ -24,6 +24,7 @@ struct infected : farmhand_actor
     enum { DETOUR_LIMIT = 14 };
     vec detour[DETOUR_LIMIT];
     int turns = 0, retry = 0;
+    int passSide = 0, passUntil = 0;
     int movingSince = 0;
     vec movingFrom = vec(0,0,0);
 };
@@ -34,7 +35,7 @@ static infected &zombie(int index)
     return pool[index];
 }
 
-// Reuse one index across all survivor physics substeps between Walker moves.
+// Share one index between survivor physics and Walker steering.
 // Chains store slot + 1 so a zero-filled table represents empty cells.
 namespace walker_grid
 {
@@ -55,6 +56,92 @@ namespace walker_grid
             first = i+1;
         }
         dirty = false;
+    }
+
+    // Later movers must see the new position even across a cell boundary.
+    // Navigation probes never commit a move to this index.
+    static void relocate(infected &w, const vec &from)
+    {
+        short &old = head[cell(from.x)][cell(from.y)], &dest = head[cell(w.o.x)][cell(w.o.y)];
+        if(&old == &dest) return;
+        const int id = &w-&zombie(0);
+        short *link = &old;
+        while(*link && *link != id+1) link = &next[*link-1];
+        if(!*link) { dirty = true; return; }
+        *link = next[id];
+        next[id] = dest;
+        dest = id+1;
+    }
+
+    // Only consider bodies the proposed step closes on. This lets two
+    // touching Walkers separate, or file past each other in a narrow gap.
+    static const infected *blocker(const infected &w, const vec &to, float margin = 0, bool landing = false)
+    {
+        if(dirty) rebuild();
+        const float gap = 2*infected::BASE_RADIUS+margin;
+        float best = gap*gap;
+        const infected *found = NULL;
+        for(int x = cell(to.x-gap); x <= cell(to.x+gap); ++x)
+            for(int y = cell(to.y-gap); y <= cell(to.y+gap); ++y)
+                for(int at = head[x][y]; at; at = next[at-1])
+                {
+                    const infected &other = zombie(at-1);
+                    if(&other == &w || !other.hp || other.kind != WALKER ||
+                       fabsf(other.o.z-to.z) >= w.eyeheight+other.aboveeye) continue;
+                    const float d = vec(to).sub(other.o).sqrxy();
+                    if(d < best && (landing || d < vec(w.o).sub(other.o).sqrxy())) { found = &other; best = d; }
+                }
+        return found;
+    }
+
+    enum movement { MOVED, QUEUED, OBSTACLE };
+    static movement step(infected &w, const vec &direction, float distance, int now, bool chasing)
+    {
+        if(w.kind != WALKER) return advance(w,direction,distance) ? MOVED : OBSTACLE;
+        const vec start = w.o;
+        auto move = [&](const vec &dir)
+        {
+            if(!advance(w,dir,distance)) return OBSTACLE;
+            // advance snaps to the floor. A step down can put the Walker
+            // within reach of a body that was clear at the old elevation.
+            if(w.o.z != start.z && blocker(w,w.o,0,true))
+            {
+                w.o = start;
+                return QUEUED;
+            }
+            relocate(w,start);
+            return MOVED;
+        };
+        const vec to = vec(start).add(vec(direction).mul(distance));
+        const infected *other = blocker(w,to,chasing ? .6f : 0.f);
+        if(!other) return move(direction);
+        if(!chasing) return QUEUED;
+
+        // Slide around the shoulder ahead. Commit briefly to one side so
+        // two almost aligned pursuers don't change sides every substep.
+        vec tangent(start.y-other->o.y,other->o.x-start.x,0);
+        if(tangent.sqrxy() < .0001f) tangent = vec(-direction.y,direction.x,0);
+        const float gap = tangent.magnitude();
+        tangent.div(gap);
+        const float alignment = tangent.dotxy(direction);
+        int side = alignment < 0 ? -1 : 1;
+        if(fabsf(alignment) < .2f)
+            side = now < w.passUntil ? w.passSide : ((&w-&zombie(0))&1 ? -1 : 1);
+        for(int attempt = 0; attempt < 2; ++attempt, side = -side)
+        {
+            if(side*alignment < -.2f) continue;
+            // Blend into the turn before contact, then follow the tangent.
+            vec slide = vec(tangent).mul(side);
+            if(gap > 2*infected::BASE_RADIUS)
+                slide.add(vec(direction).mul((gap-2*infected::BASE_RADIUS)*2)).normalize();
+            if(blocker(w,vec(start).add(vec(slide).mul(distance))) || move(slide) != MOVED) continue;
+            w.yaw = atan2f(slide.y+direction.y,slide.x+direction.x)/RAD+90;
+            w.passSide = side;
+            w.passUntil = now+450;
+            return MOVED;
+        }
+        // Don't let the steering margin close a gap that still fits a body.
+        return blocker(w,to) ? QUEUED : move(direction);
     }
 }
 
@@ -249,6 +336,7 @@ static int deploy(int kind, int id, int owner, int now, bool wave, bool marching
     w.retreatUntil = 0;
     w.waveUntil = wave && common(kind) ? now+30000 : 0;
     w.stalledUntil = w.heardAt = w.lureUntil = 0;
+    w.passUntil = 0;
     w.lurkUntil = !wave && kind == CRAWLER && slot%2 ? now+7000 : 0;
     w.held = w.lastFocus = -1;
     w.nextLeap = w.rampage = w.recover = 0;
@@ -718,7 +806,10 @@ static void track(infected &w, int now)
     if(now < w.forget && (w.waypoint >= 0 || !visible(w.o,w.target)))
     {
         if(w.waypoint < 0) w.waypoint = nearest(vec(w.o.x,w.o.y,0));
-        if(vec(nodes[w.waypoint]).sub(w.o).sqrxy() < .25f)
+        // A neighbor can occupy the exact corner. Once alongside it, take
+        // the next leg, still subject to normal wall and step collision.
+        const float arrival = w.kind == WALKER && now < w.passUntil ? 2.5f : .5f;
+        if(vec(nodes[w.waypoint]).sub(w.o).sqrxy() < arrival*arrival)
         {
             int goal = nearest(vec(w.target.x,w.target.y,0));
             w.waypoint = w.waypoint == goal || w.focus >= 0 ? -1 : pathstep(w.waypoint,goal);
@@ -910,7 +1001,7 @@ static void wander(infected &w, int now, int elapsed)
     while(left > 0)
     {
         const float step = min(left,.2f);
-        if(!advance(w,direction,step))
+        if(walker_grid::step(w,direction,step,now,false) != walker_grid::MOVED)
         {
             w.roamUntil = now;
             w.roamAgain = now+150+rnd(350);
@@ -1091,7 +1182,16 @@ static void moveinfected(int now)
                 if(advance(w,sidestep,step)) { w.animate(ANIM_RUN); left -= step; continue; }
                 w.dodgeUntil = 0;
             }
-            if(!advance(w,delta,step))
+            const auto motion = walker_grid::step(w,delta,step,now,true);
+            if(motion == walker_grid::QUEUED)
+            {
+                // A moving queue isn't a wall. Keep the current route and
+                // leave the limited detour searches for actual geometry.
+                w.movingSince = 0;
+                w.animate(ANIM_IDLE);
+                break;
+            }
+            if(motion == walker_grid::OBSTACLE)
             {
                 w.turns = 0;
                 if(now >= w.retry && searches > 0)
@@ -1109,6 +1209,5 @@ static void moveinfected(int now)
             left -= step;
         }
     }
-    walker_grid::dirty = true;
     showcontrol(now);
 }

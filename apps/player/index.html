@@ -100,8 +100,7 @@ dialog button{color:var(--lime);font-weight:bold}
 #game{background:#030505;height:100dvh;display:grid;place-items:center;position:relative}
 #stage{container-type:inline-size;position:relative;width:min(100vw,177.7778dvh);aspect-ratio:16/9}
 canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
-#hud,#hint{position:absolute;pointer-events:none;text-shadow:0 1px 4px black}
-#hud{inset:0;color:#eeeedd;font:400 clamp(11px,1.38cqw,26px)/1.4 "Courier New",monospace;
+#hud{position:absolute;pointer-events:none;inset:0;color:#eeeedd;font:400 clamp(11px,1.38cqw,26px)/1.4 "Courier New",monospace;
   letter-spacing:.035em;text-shadow:0 1px 2px #090d08,0 0 3px #090d08;--signal:#d9e9ae}
 #hud>div{position:absolute}
 #squadColumn{top:3%;left:2.4%}
@@ -131,6 +130,19 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #hud i:before{content:"";display:block;width:var(--fill,0%);height:100%;background:currentColor}
 
 #boarding{top:3%;left:50%;transform:translateX(-50%);text-align:center;text-transform:uppercase;color:var(--signal);white-space:pre-line}
+#extraction{--accent:var(--lime);top:2.5%;left:50%;transform:translateX(-50%);display:grid;
+  grid-template-columns:auto 1fr auto;align-items:center;column-gap:.75em;width:26em;
+  padding:.55em .85em .65em;background:linear-gradient(100deg,#0b1616f2,#0a1415da);
+  font-size:.91em;line-height:1.25;text-transform:uppercase;white-space:nowrap}
+#extraction[data-phase=paused]{--accent:#ffcd80}
+#extraction[data-phase=open]{--accent:#8affd9}
+#exitLetter{grid-row:span 2;display:grid;place-items:center;width:1.48em;aspect-ratio:1;
+  font:bold 1.5em/1 system-ui,sans-serif;background:var(--accent);color:#101916;text-shadow:none}
+#exitSite,#exitSeats{font-size:.8em;letter-spacing:.065em;color:#d6ded2}
+#exitAction,#exitSeconds{font-weight:bold;color:var(--accent);margin-top:.12em}
+#exitSeconds,#exitSeats{text-align:right}
+#extraction:after{content:"";position:absolute;inset:auto 0 0;height:max(2px,.22em);
+  background:linear-gradient(to right,var(--accent) var(--progress),#ffffff38 var(--progress))}
 #fpsMeter{top:6.5%;right:2.4%;font-size:.79em;background:#080d0cb8;padding:.2em .5em}
 #clock{right:2.4%;top:3%;text-align:right;text-transform:uppercase;color:var(--signal)}
 #action,#bar{left:50%;transform:translateX(-50%);text-align:center;width:90%}
@@ -187,10 +199,12 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #aim.bloom::after{transform:rotate(90deg)}
 #exitMarker{transform:translate(-50%,-100%);color:var(--signal);text-align:center;white-space:nowrap}
 #exitMarker:after{content:"";display:block;margin:.2em auto 0;width:0;height:0;border:.38em solid transparent;border-top:.65em solid currentColor;filter:drop-shadow(0 1px 2px #111);transform:rotate(var(--turn,0deg));transform-origin:50% 30%}
-#hud:has(#radioCaption:not([hidden])) ~ #hint{top:34%}
-#hint{top:65%;left:50%;transform:translateX(-50%);background:#0a1012ed;padding:10px 20px;text-align:center}
+#hud:has(#radioCaption:not([hidden])) ~ #mouse{top:34%}
+#mouse{position:absolute;top:65%;left:50%;transform:translateX(-50%);display:flex;align-items:center;
+  background:#0a1012ed;width:max-content;max-width:90%;font-size:clamp(12px,1.1cqw,18px);pointer-events:none}
+#hint{padding:.65em 1em;text-align:center}
 #crashReport{position:absolute;top:80%;left:50%;transform:translateX(-50%);padding:8px 14px;background:#101819;color:var(--lime)}
-#quit{position:absolute;left:50%;transform:translateX(-50%);top:2%;background:#101819e8;padding:9px 14px}
+#quit{pointer-events:auto;white-space:nowrap;padding:.65em 1em;border-left:1px solid #ffffff38}
 #world{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:94%;aspect-ratio:1;background:center/contain no-repeat url(blackwood.svg#tactical);box-shadow:0 5px 40px #000a;pointer-events:none}
 .mapPlayer{position:absolute;top:50%;left:50%;width:clamp(17px,10cqw,30px);aspect-ratio:1;z-index:3;
   transform:translate(-50%,-50%) rotate(var(--yaw,0deg));filter:drop-shadow(0 1px 2px #041416)}
@@ -231,6 +245,9 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 .pip.confirmed{display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;background:#c5ee5d15;color:#d5fa6b;box-shadow:0 0 2px #111}
 #radar .confirmed{width:26.6667%}
 #world .confirmed{width:6.25%}
+.pip.confirmed.open{align-items:start;color:#8affd9;box-shadow:none;border:0;background:none;line-height:1;text-shadow:0 1px 3px black}
+.pip.confirmed.open:before{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:12.5%;aspect-ratio:1;border-radius:50%;background:currentColor;box-shadow:0 0 0 1px #09221a}
 #world .candidate{font-size:clamp(12px,1.7cqw,24px)}
 #world .candidate:after{content:attr(data-name);position:absolute;top:calc(100% + .22em);left:50%;transform:translateX(-50%);
   white-space:nowrap;padding:.12em .45em;background:#0d1c20eb;font:600 1em/1.2 system-ui,sans-serif}
@@ -427,6 +444,10 @@ dialog button+button{margin-left:2em}
     <div id="location"><span id="bearing"></span><span id="zone"></span></div>
   </div>
   <div id="radioCaption" role="status" hidden></div><div id="clock"></div><div id="fpsMeter" hidden></div><div id="boarding" hidden></div><div id="action"></div><div id="controlCue" hidden></div>
+  <div id="extraction" hidden>
+    <b id="exitLetter"></b><span id="exitSite"><span id="exitName"></span><span id="exitDistance"></span></span><span id="exitSeats"></span>
+    <span id="exitAction"></span><span id="exitSeconds"></span>
+  </div>
   <div id="hitMarker" hidden></div><div id="aim"></div><div id="exitMarker" hidden></div>
   <div id="vitals">
     <small id="lives" hidden></small>
@@ -455,10 +476,9 @@ dialog button+button{margin-left:2em}
   <div id="duoStage"></div>
 </div>
 <div id="duoWarning" role="status" hidden>Connection delayed · Waiting for the match</div>
-<div id="hint" role="status">Loading map…</div>
+<div id="mouse"><div id="hint" role="status">Loading map…</div><button id="quit">Back to menu</button></div>
 <a id="crashReport" hidden download="blackwood-crash.txt">Save crash report</a>
 </div>
-<button id="quit">Back to menu</button>
 </section>
 <dialog id="locker" aria-labelledby="lockerTitle">
   <div class="row"><h2 id="lockerTitle">Survivor locker</h2><button id="cancelOutfit">Cancel &nbsp; ×</button></div>
@@ -803,15 +823,17 @@ var Module = {
   },
   onExitMarker(x, y, distance) {
     const el = byId('exitMarker');
-    el.hidden = x === null;
+    const confirmed = !byId('extraction').hidden;
+    el.hidden = x === null || (confirmed && distance < 4);
     if(el.hidden) return;
     const side = Math.abs(x) > .89, vertical = Math.abs(y) > .68;
     el.style.left = 50 + Math.max(-44, Math.min(44, x*50)) + '%';
     // Lift the label clear of the physical gate sign and the aiming dot.
     const lift = side || vertical ? 0 : 9;
-    el.style.top = 50 - Math.max(-34, Math.min(34, y*50 + lift)) + '%';
+    const ceiling = confirmed && Math.abs(x)<.38 ? 27 : 34;
+    el.style.top = 50 - Math.max(-34, Math.min(ceiling, y*50 + lift)) + '%';
     el.style.setProperty('--turn', (side ? -90*Math.sign(x) : vertical && y > 0 ? 180 : 0) + 'deg');
-    const label = distance + ' u';
+    const label = confirmed ? '' : distance + ' u';
     if(el.textContent !== label) el.textContent = label;
   },
   onSolo(round, action, cpus, ours, total, x, y, yaw, time, health, armour, weapon, magazine, reserve, alive, slots = 0, equipped = 0, first = 0, second = 1, grenades = 0, lives = -1, spread = 0) {

@@ -82,6 +82,8 @@ TEXTURES.extend(['makke/11-Brick.jpg', 'makke/wood_01.jpg', 'makke/tiles.jpg',
 SHOPS = ('SCHOOL', 'CLINIC', 'MARKET', 'GARAGE', 'DAIRY', 'DEPOT', 'RANGER', 'FRUIT')
 SHOP = len(TEXTURES)
 TEXTURES.extend(f'outbreak/shop{i}.png' for i in range(len(SHOPS)))
+POST, BARRIER = len(TEXTURES), len(TEXTURES)+1
+TEXTURES.extend(['outbreak/gantry.png', 'outbreak/barrier.png'])
 SIZE = 1024
 BORDER = bytes((0, SKY, 0))
 ENTITY = struct.Struct('<hhhhBBBBhbB')
@@ -109,6 +111,29 @@ def markings(folder):
     tile('paint', 64, 64, lambda x, y: gold)
     tile('white', 64, 64, lambda x, y: white)
     tile('hazard', 128, 128, lambda x, y: gold if (x+y) % 64 < 32 else dark)
+
+    # Two-unit steel uprights, with reflective sleeves near the feet. Keep
+    # the hazard paint below eye level so it doesn't obscure silhouettes.
+    def gantry(x, y):
+        if (x-10)**2 + (y%64-12)**2 < 10 or (x-53)**2 + (y%64-12)**2 < 10:
+            return (147, 157, 147)
+        if 408 <= y < 462:
+            return gold if (x+y) % 64 < 30 else dark
+        if 354 <= y < 365 or 44 <= y < 55:
+            return white if 10 <= x < 54 else dark
+        if y >= 476 or y%128 < 4 or x < 4 or x >= 60:
+            return dark
+        return (108, 119, 115) if x < 9 or x >= 55 else (61, 73, 72)
+    tile('gantry', 64, 512, gantry)
+
+    def barrier(x, y):
+        if 49 <= y < 78:
+            return gold if (x+y) % 64 < 32 else dark
+        if y > 113 or x < 3:
+            return (77, 79, 71)
+        return (157, 155, 137) if y < 84 else (124, 125, 115)
+    tile('barrier', 128, 128, barrier)
+
     glyphs = ['000010111010000', '111100111100111', '101101010101101',
               '111010010010111', '111010010010010', '000000000000000', '010101111101101']
     def panel(x, y):
@@ -269,7 +294,7 @@ class Site:
                 self.rect(x+dx*9//7-1, y+dy, 1, 3, BLACK, 3)
 
     def barrier(self, x, y, width):
-        self.rect(x, y, width, 3, CONCRETE, 3, STRIPE)
+        self.rect(x, y, width, 3, CONCRETE, 3, BARRIER)
         self.model(x+width+1, y+3, 173)
 
     def district(self, left, width, surface):
@@ -286,7 +311,23 @@ class Site:
         self.rect(x-9, y-1, 18, 4, ROAD, ceiling=16, upper=SKY)
         self.rect(x-8, y, 16, 2, ROAD, 0, TIN, 12, TIN, material)
         for dx in (-10, 8):
-            self.rect(x+dx, y, 2, 2, TIN, 15, STRIPE, 16, SKY, SKY)
+            self.rect(x+dx, y, 2, 2, TIN, 15, POST, 16, SKY, SKY)
+
+    def loading_bay(self, x, y, rail=False):
+        # Flat corner paint leaves the center clear for the live boarding ring.
+        # The road runs north/south, the railway platform runs east/west.
+        for dx in (-7, 6):
+            for dy in (-7, 6):
+                paint = YELLOW if rail else WHITE
+                self.rect(x+dx, y+(-7 if dy < 0 else 3), 1, 4, paint)
+                self.rect(x+(-7 if dx < 0 else 3), y+dy, 4, 1, paint)
+        for side in (-1, 1):
+            if rail:
+                self.rect(x+side*9-1, y-6, 2, 12, STRIPE)
+            else:
+                for dy in (-5, -1, 3):
+                    self.rect(x+side*10-1, y+dy, 2, 2, YELLOW)
+                self.rect(x-5, y+side*9, 10, 1, WHITE)
 
     def helipad(self):
         self.district(248, 144, GRASS)
@@ -347,8 +388,7 @@ class Site:
         self.rect(656, 492, 104, 20, CONCRETE)
         for sy in (492, 511):
             self.rect(656, sy, 104, 1, YELLOW)
-        self.rect(x-5, y-5, 10, 10, STRIPE)
-        self.rect(x-4, y-4, 8, 8, CONCRETE)
+        self.loading_bay(x, y, rail=True)
         self.sign(x, 492, SIGN_C)
         self.light(x, y, 6, 16, (85, 153, 119))
         # The freight shed has a drive-through loading bay and two side aisles.
@@ -842,9 +882,8 @@ class Site:
         # Extraction center and overhead gantry. The road remains passable below.
         x, y, _ = EXITS[0]
         self.sign(x, y+12, SIGN)
-        self.rect(x-5, y-5, 10, 10, YELLOW)
-        self.rect(x-4, y-4, 8, 8, CONCRETE)
-        self.light(x, y, 6, 16, (91, 216, 149))
+        self.loading_bay(x, y)
+        self.light(x, y, 6, 16, (82, 139, 116))
         for x in (500, 524):
             for y in (463, 486, 552):
                 self.model(x, y, 7, 90 if x < 512 else 270)

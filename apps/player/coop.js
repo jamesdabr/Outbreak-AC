@@ -360,12 +360,7 @@
     if(m.time%500===0 || !initialized || lastHorde!==m.me.hordeAt) soundscape(m,self);
     Module.onRun(m.run);
     Module.onExitOptions(m.mask,m.sites,m.me.known);
-    if(m.seats && m.me.known && !(m.me.known & (m.me.known-1))) {
-      const label=byId('boarding');
-      label.hidden=false;
-      const objective=m.open?'Board now':(m.paused?'Return to the exit':'Defend the exit')+' · '+Math.ceil(m.defense/1000)+'s';
-      setText(label,objective+'\n'+(m.seats-m.winners)+' / '+m.seats+' seats left');
-    }
+    if(m.seats) Field.extraction(m.defense,m.paused,m.open,m.seats-m.winners,m.seats,self.life===3);
     for(const [time,id,sequence,gun,x,y] of m.shots) {
       const p=m.players[id];
       if(p.sequence!==sequence || p.x===undefined)continue;

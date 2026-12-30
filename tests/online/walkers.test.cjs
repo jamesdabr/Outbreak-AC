@@ -35,10 +35,12 @@ for(const dodge of [false,true]) test(dodge ? 'sidestepping evades a Walker swip
       const w=infected.find(w=>w[5]===0 && w[9]>0 && gap(w)<13);
       if(!w) continue;
       slot=w[0];
-      yaw=Math.atan2(w[1]-p.x,p.y-w[2])*180/Math.PI;
     }
     const w=infected.find(w=>w[0]===slot);
     assert.ok(w && w[9]>0);
+    // Track the approach while the Walker steers around its neighbors.
+    // Lock the same heading for both choices once the swing begins.
+    if(!swing) yaw=Math.atan2(w[1]-p.x,p.y-w[2])*180/Math.PI;
     // Survivor and Walker radii are 1.1 and 1.0. Allow for float rounding.
     assert.ok(gap(w)>=2.1-.01,'survivor crossed into the Walker body');
     const strafe=dodge && swing>0;
@@ -48,4 +50,8 @@ for(const dodge of [false,true]) test(dodge ? 'sidestepping evades a Walker swip
   assert.equal(now-swing,400);
   assert.deepEqual(hits,dodge ? [] : [[swing+400,14]]);
   assert.equal(game.world.players[0].hp,dodge ? 100 : 86);
+  if(!dodge){
+    const p=game.world.players[0],w=game.world.infected.find(w=>w[0]===slot);
+    assert.ok(Math.hypot(p.x-w[1],p.y-w[2])<2.15,'head-on run stopped at contact');
+  }
 });

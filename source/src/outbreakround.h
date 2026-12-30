@@ -31,7 +31,8 @@ namespace outbreak_round
     {
         return winners == 0 ? "EVERYONE LOST - nobody extracted" : extracted ? "YOU WIN - extracted" : "YOU LOSE - did not extract";
     }
-    inline bool inside(float dx, float dy, float dz) { return dx*dx + dy*dy <= 16.0f && dz >= -2.0f && dz <= 2.0f; }
+    constexpr float BOARD_RADIUS = 4.f;
+    inline bool inside(float dx, float dy, float dz) { return dx*dx + dy*dy <= BOARD_RADIUS*BOARD_RADIUS && dz >= -2.0f && dz <= 2.0f; }
 }
 
 #endif

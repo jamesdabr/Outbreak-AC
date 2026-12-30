@@ -3,8 +3,8 @@ const Field = (() => {
   const el = id => document.getElementById(id);
   const mates = new Map(), shots = new Map(), exits = new Map();
   const bearings = ['N','NE','E','SE','S','SW','W','NW'];
-  const exitNames = ['Gate','Helipad','Rail yard'];
-  let viewerX, viewerY, confirmedExit;
+  const exitNames = ['Highway Gate','Helipad','Rail Yard'];
+  let viewerX, viewerY, confirmedExit, boardingAction;
   const zones = {
     NW:'Cedar Heights', N:'School & clinic', NE:'North Orchard',
     W:'Pine Trail', Central:'Highway approach', E:'Freight Road',
@@ -89,11 +89,39 @@ const Field = (() => {
       }
     });
     // Only hint at candidates. The final in-world waypoint comes from the server.
+    el('boarding').hidden=confirmed || !names.length;
     if(!confirmed) {
-      el('boarding').hidden = !names.length;
+      el('extraction').hidden=true;
+      Module.boardingOpen=false;
       const prompt=early?'Early intel':'Possible exits';
       el('boarding').textContent = names.length ? prompt+' · '+names.join(' / ')+'\nHold Caps Lock for map'+(brief?' & tasks':'') : '';
     }
+  }
+  // One presentation for the embedded round and the filtered online view.
+  // Only the server can advance the clock or open the smaller boarding area.
+  function extraction(remainingMs,paused,open,left,seats,escaped) {
+    if(!confirmedExit) return;
+    const panel=el('extraction');
+    panel.hidden=false;
+    Module.boardingOpen=open;
+    for(const dot of [confirmedExit.full,confirmedExit.mini]) dot.classList.toggle('open',open);
+    panel.dataset.phase=open?'open':paused?'paused':'defend';
+    const progress=1-remainingMs/60000;
+    panel.style.setProperty('--progress',Math.max(0,Math.min(1,progress))*100+'%');
+    setText(el('exitLetter'),confirmedExit.full.textContent);
+    setText(el('exitName'),confirmedExit.full.dataset.name);
+    setText(el('exitSeats'),left+' / '+seats+' seats left');
+    setText(el('exitSeconds'),open?(escaped?'':'Center ring'):(paused?'Paused · ':'')+Math.ceil(remainingMs/1000)+'s');
+    boardingAction=escaped?'Extracted':open?'Board now':paused?'Return to ring':'';
+    exitAction();
+  }
+  function exitAction() {
+    const panel=el('extraction');
+    if(!confirmedExit || panel.hidden) return;
+    const [x,y]=confirmedExit.pos;
+    const distance=Math.hypot(viewerX-x,viewerY-y);
+    setText(el('exitDistance'),Number.isFinite(distance)?' · '+Math.round(distance)+' u':'');
+    setText(el('exitAction'),boardingAction || (distance<=32?'Defend the ring':'Enter defense ring'));
   }
   // Test the listener when the shot arrives and again while moving. A shot
   // outside earshot must never pop up later when walking into its radius.
@@ -233,6 +261,7 @@ const Field = (() => {
     if(el('zone').textContent!==name) el('zone').textContent=name;
     for(const p of exits.values()) place(p,x,y,p===confirmedExit ? 0 : 6);
     guideExit(x,y);
+    if(confirmedExit) exitAction();
     for(const p of jobs.values()) place(p,x,y,7);
     const pins=[{x:50,y:50}], radar=[{x:50,y:50}], map=[{x:x/10.24,y:y/10.24}];
     for(const p of mates.values()) locate(p,x,y,pins,radar,map);
@@ -357,11 +386,8 @@ const Field = (() => {
     if(arc) details.push(arc.beat+(arc.mode?' / '+arc.mode:'')+' · '+arc.left+' remaining in '+arc.teams+' groups');
     if(offer) {
       const left=offer.seats-winners.length;
-      const seconds=Math.max(0,Math.ceil((offer.remainingMs ?? (offer.boarding-state.timeMs))/1000));
-      const instruction=escaped?'Extracted':offer.paused?'Return to exit · '+seconds+'s':
-        !offer.boarding?'Enter defense area':seconds?'Defend exit · '+seconds+'s':'Board now';
-      el('boarding').hidden=state.phase==='Results';
-      el('boarding').textContent=instruction+'\n'+left+' / '+offer.seats+' seats left';
+      if(state.phase==='Results') el('extraction').hidden=true;
+      else extraction(offer.remainingMs,offer.paused,offer.remainingMs===0,left,offer.seats,escaped);
       if(!match.offer) {
         match.offer=offer;
         details.push('Capacity set for '+offer.alive+' survivors in '+offer.teams+' groups');
@@ -455,5 +481,5 @@ const Field = (() => {
     };
     el('history').showModal();
   }
-  return {buildInfo,renderFrame,update,trimSquad,mate,shot,report,history,options,run,runEvent,cpu:telemetry.cpu,event:telemetry.event,loadout:telemetry.loadout};
+  return {buildInfo,renderFrame,update,trimSquad,mate,shot,report,history,options,extraction,run,runEvent,cpu:telemetry.cpu,event:telemetry.event,loadout:telemetry.loadout};
 })();

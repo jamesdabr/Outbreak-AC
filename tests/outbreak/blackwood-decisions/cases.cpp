@@ -159,6 +159,7 @@ void reset(int n,int style,int seed){
     }
     for(int i=0;i<infectedCount;i++)zombie(i)=infected();
     infectedCount=0;
+    walker_grid::dirty=true;
     for(auto& p:plans)p={CAUTIOUS,352000,0};
     // Use production departure times, including style delays and seeded jitter.
     // The common rank holds the candidate site constant.
@@ -563,6 +564,45 @@ void checkWalkerContacts(){
     players.clear();
 }
 
+void checkWalkerSpacing(){
+    using namespace walker_grid;
+    reset(T01,OBJECTIVE,0);
+    // A follower can round a stopped attacker without cutting through it.
+    walker(-4,0);walker(0,0);
+    auto &follower=zombie(0), &front=zombie(1);
+    for(int i=0;i<60;i++){
+        const vec before=follower.o;
+        vec toward=vec(origin.x+7,origin.y,follower.o.z).sub(before).normalize();
+        assert(step(follower,toward,.2f,clockMs+i*25,true)==MOVED);
+        assert(follower.o.dist(front.o)>=2.f && follower.o.dist(before)<=.201f);
+    }
+    assert(follower.o.x>front.o.x+3 && front.o.x==origin.x);
+
+    // Index the new cell immediately. A same-frame idle step must yield
+    // even when the approaching Walker's query excludes the old cell.
+    reset(T01,OBJECTIVE,0);
+    walker(3.9f,0);walker(6.2f,0);
+    assert(step(follower,vec(1,0,0),.2f,clockMs,false)==MOVED);
+    assert(step(front,vec(-1,0,0),.15f,clockMs,false)==QUEUED);
+    follower.hp=0;
+    assert(step(front,vec(-1,0,0),.15f,clockMs,false)==MOVED);
+
+    // Neither shoulder is free. Wait until a side opens, then resume.
+    reset(T01,OBJECTIVE,0);
+    walker(0,0);walker(0,-2);walker(2,0);walker(-2,0);
+    assert(step(follower,vec(0,-1,0),.2f,clockMs,true)==QUEUED);
+    assert(follower.o.x==origin.x && follower.o.y==origin.y);
+    zombie(2).kind=CRAWLER;
+    assert(step(follower,vec(0,-1,0),.2f,clockMs+50,true)==MOVED);
+    assert(follower.o.x>origin.x);
+
+    // A clear shoulder in the crowd can still be blocked by a wall.
+    reset(S06,OBJECTIVE,0);
+    walker(8,0);walker(8,2);
+    assert(step(follower,vec(0,1,0),.2f,clockMs,true)==MOVED);
+    assert(!blocked(follower.o) && follower.o.x<origin.x+8);
+}
+
 void checkMovement(int style){
     for(bool rogue:{false,true}){
         reset(rogue?I01:T01,style,0);
@@ -860,6 +900,7 @@ int main(int argc, char **argv){
     checkHandling();
     checkContacts();
     checkWalkerContacts();
+    checkWalkerSpacing();
     checkPvP();
     for(int style=AGGRESSIVE;style<=OBJECTIVE;style++){
         checkCommitment(style);

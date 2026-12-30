@@ -59,6 +59,34 @@ async function run(url) {
       pose(640,504,90);
       check(edge.hidden && document.querySelector('#radar .confirmed:not([hidden])'),'On-map exit');
 
+      // A private shortlist cannot light the final zone. The same field
+      // callbacks serve both network snapshots and the embedded Director.
+      Module.onExitOptions(7,sites,6);
+      Field.extraction(60000,false,false,8,8,false);
+      check(byId('extraction').hidden && !byId('boarding').hidden,'Early defense cue');
+      Module.onExitOptions(1,sites);
+      Field.extraction(46000,false,false,8,8,false);
+      const panel=byId('extraction');
+      check(!panel.hidden && byId('boarding').hidden,'Missing confirmed exit');
+      check(byId('exitName').textContent==='Highway Gate' && byId('exitSeconds').textContent==='46s','Defense status');
+      check(byId('exitSeats').textContent==='8 / 8 seats left','Capacity');
+      pose(512,489,0);
+      check(byId('exitAction').textContent==='Enter defense ring','Outside defense');
+      pose(512,488,0);
+      check(byId('exitAction').textContent==='Defend the ring','On defense boundary');
+      capture();
+      Module.onExitMarker(0,1,32);
+      for(const id of ['quit','exitMarker']) {
+        check(byId(id).getBoundingClientRect().top>=panel.getBoundingClientRect().bottom,id+' overlaps the timer');
+      }
+      Field.extraction(46000,true,false,8,8,false);
+      check(panel.dataset.phase==='paused' && byId('exitSeconds').textContent.includes('Paused'),'Empty zone');
+      Field.extraction(0,false,true,6,8,false);
+      check(Module.boardingOpen && byId('exitAction').textContent==='Board now','Open boarding');
+      check(document.querySelectorAll('.confirmed.open').length===2,'Boarding markers on both maps');
+      Module.onExitOptions(0,sites);
+      check(!Module.boardingOpen && panel.hidden && byId('boarding').hidden,'Stale exit');
+
       const run={time:240000,recon:[440,234],reconSite:0,secured:false,publicAt:360000,
         siren:[452,792],sirenSite:1,sounding:0,ready:0,cache:[512,818],cacheSite:1,
         opens:270000,expiry:0,stock:0};
