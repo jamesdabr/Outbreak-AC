@@ -151,8 +151,14 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #hint{top:65%;left:50%;transform:translateX(-50%);background:#0a1012ed;padding:10px 20px;text-align:center}
 #crashReport{position:absolute;top:80%;left:50%;transform:translateX(-50%);padding:8px 14px;background:#101819;color:var(--lime)}
 #quit{position:absolute;left:50%;transform:translateX(-50%);top:2%;background:#101819e8;padding:9px 14px}
-#world{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:94%;aspect-ratio:1;background:center/contain no-repeat url(blackwood.svg);box-shadow:0 5px 40px #000a;pointer-events:none}
-#marker{position:absolute;transform:translate(-50%,-50%);width:2.6%;aspect-ratio:1;border-radius:50%;background:#ff694f;border:2px solid white;box-shadow:0 0 0 3px #25140f}
+#world{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:94%;aspect-ratio:1;background:center/contain no-repeat url(blackwood.svg#tactical);box-shadow:0 5px 40px #000a;pointer-events:none}
+.mapPlayer{position:absolute;top:50%;left:50%;width:clamp(17px,10cqw,30px);aspect-ratio:1;z-index:3;
+  transform:translate(-50%,-50%) rotate(var(--yaw,0deg));filter:drop-shadow(0 1px 2px #041416)}
+.mapPlayer:before,.mapPlayer:after{content:"";position:absolute}
+.mapPlayer:before{inset:-145% -90% 50%;background:linear-gradient(transparent,#9bf7ff85);clip-path:polygon(0 0,100% 0,50% 100%)}
+.mapPlayer:after{inset:0;clip-path:polygon(50% 0,96% 100%,50% 78%,4% 100%);background:white}
+#marker{width:clamp(17px,3.2cqw,36px);background:#0b353a;border-radius:50%;box-shadow:0 0 0 2px #a2f5ff,0 0 0 4px #081e20}
+#marker:after{inset:6% 9% 14%}
 #roster{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);background:#0a1012e0;text-align:center;padding:1em 2em;pointer-events:none;font:1.2cqw monospace;text-transform:uppercase}
 #personalScore{display:block;margin-top:1em;color:var(--lime)}
 #results{width:min(480px,92vw);max-height:92dvh;overflow:auto}
@@ -163,9 +169,14 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #counts{display:block;font-size:3em;color:var(--lime)}
 #field{right:2.4%;top:10%;width:15cqw;text-align:right;font-size:.85em;text-transform:uppercase}
 #radar{position:relative;overflow:hidden;aspect-ratio:1;background:#111b19dc;border:1px solid #bcc89b88}
-#terrain{position:absolute;width:426.6667%;height:auto;will-change:transform;top:50%;left:50%;opacity:.76}
-#radar #heading{position:absolute;left:calc(50% - .45em);top:calc(50% - .55em);width:.9em;height:1.1em;background:white;clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%);z-index:1}
-#radar:after{content:'N';position:absolute;left:48%;top:0}
+#terrain{position:absolute;width:426.6667%;height:auto;will-change:transform;top:50%;left:50%;opacity:.9}
+#radar:after{content:'N';position:absolute;left:50%;transform:translateX(-50%);top:0;background:#0a1616ce;padding:0 .25em;font:bold .85em/1.2 monospace}
+#location{display:flex;justify-content:space-between;align-items:center;gap:.3em;padding:.2em .4em;background:#0c1515d9;font-size:.87em}
+#bearing{color:var(--lime);font-weight:bold}
+#exitBearing{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:1.5em;aspect-ratio:1;
+  border:1px solid;border-radius:50%;color:var(--lime);background:#101811ee;font:bold clamp(10px,6cqw,17px)/1 monospace;z-index:2}
+#exitBearing:after{content:"";position:absolute;inset:0;transform:rotate(var(--turn)) translateY(-88%);
+  clip-path:polygon(50% 45%,78% 80%,22% 80%);background:currentColor}
 .pip{position:absolute;transform:translate(-50%,-50%);width:.65em;aspect-ratio:1;border-radius:50%;background:#c9ff81;box-shadow:0 0 0 1px #101a13}
 #radar,#world{container-type:inline-size}
 .pip.friend{font-size:clamp(10px,.6em,15px);z-index:2}
@@ -175,11 +186,14 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 .pip.shifted.above:before{top:100%;bottom:auto}
 .pip.shifted.above:after{top:calc(50% + var(--line) - 1.5px);bottom:auto}
 .pip.candidate{font:700 1em/1.5 monospace;text-align:center;width:1.5em;background:#171912ee;color:#ffdb8d;border:1px dashed currentColor;border-radius:2px}
+#radar .candidate:not(.confirmed){font-size:clamp(10px,6.4cqw,20px)}
 /* The defense circle spans 64 units on the 240-unit radar and 1024-unit map. */
 .pip.confirmed{display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;background:#c5ee5d15;color:#d5fa6b;box-shadow:0 0 2px #111}
 #radar .confirmed{width:26.6667%}
 #world .confirmed{width:6.25%}
 #world .candidate{font-size:clamp(12px,1.7cqw,24px)}
+#world .candidate:after{content:attr(data-name);position:absolute;top:calc(100% + .22em);left:50%;transform:translateX(-50%);
+  white-space:nowrap;padding:.12em .45em;background:#0d1c20eb;font:600 1em/1.2 system-ui,sans-serif}
 .pip.job{display:grid;place-items:center;font:800 1em/1 monospace;width:1.55em;background:#101715f5;border:1px solid;color:var(--inkColor)}
 #world .job{font-size:clamp(12px,2cqw,23px)}
 .recon{--inkColor:#89e2fa}.siren{--inkColor:#ffa579}.cache{--inkColor:#cff888}
@@ -189,8 +203,7 @@ canvas{width:100%;height:100%;display:block;outline:0;cursor:crosshair}
 #dispatch strong{font-size:.86em;letter-spacing:.14em;color:#b8beb1}
 #dispatch div{border-top:1px solid #ffffff30;padding-top:.7em;margin-top:.7em}
 #dispatch b{display:block;color:var(--inkColor);text-transform:uppercase;margin-bottom:.15em}
-#world[hidden] + #dispatch,#stage:has(#dispatch:not([hidden])):has(#world:not([hidden])) #field{display:none}
-#marker,#heading{z-index:1}
+#world[hidden] + #dispatch,#stage:has(#world:not([hidden])) #field{display:none}
 .pip.down{background:white;outline:2px solid #da643b}
 .pip.shot{background:#ff683d;outline:1px solid #ff744e;outline-offset:3px}
 #history{width:min(760px,90vw)}
@@ -368,7 +381,10 @@ dialog button+button{margin-left:2em}
   <div id="duoTeam" hidden></div>
   <div id="pactOffer" hidden></div>
   <div id="squadPins" aria-hidden="true"></div><div id="squadColumn"><span id="rogueStatus" hidden>ROGUE</span><div id="squad"></div><div id="combatFeed"></div></div>
-  <div id="field" hidden><div id="radar"><img id="terrain" src="blackwood.svg" alt=""><i id="heading"></i></div><span id="zone"></span></div>
+  <div id="field" hidden>
+    <div id="radar"><img id="terrain" src="blackwood.svg#radar" alt=""><span class="mapPlayer" id="radarPlayer"></span><b id="exitBearing" hidden></b></div>
+    <div id="location"><span id="bearing"></span><span id="zone"></span></div>
+  </div>
   <div id="radioCaption" role="status" hidden></div><div id="clock"></div><div id="fpsMeter" hidden></div><div id="boarding" hidden></div><div id="action"></div><div id="controlCue" hidden></div>
   <div id="hitMarker" hidden></div><div id="aim"></div><div id="exitMarker" hidden></div>
   <div id="vitals">
@@ -385,7 +401,7 @@ dialog button+button{margin-left:2em}
   </div>
   <div id="bar" hidden></div>
 </div>
-<div id="world" role="img" aria-label="Blackwood map. Your position is marked in red." hidden><i id="marker"></i></div>
+<div id="world" role="img" aria-label="Blackwood map. North is up. The white arrow shows your position and heading." hidden><span class="mapPlayer" id="marker"></span></div>
 <div id="dispatch" hidden><strong>OPTIONAL / COMMAND</strong>
   <div class="recon"><b>R · Recon</b><span></span></div>
   <div class="siren"><b>! · Siren</b><span></span></div>
@@ -475,24 +491,25 @@ function menuMap(blob) {
   const url = blob ? URL.createObjectURL(blob) : 'blackwood.svg';
   byId('menu').style.setProperty('--map-art', 'url(' + url + ')');
 }
+const overview = new Image();
+overview.src='blackwood.svg';
+overview.decode().then(()=>{
+  const surface=document.createElement('canvas');
+  surface.width=surface.height=1024;
+  surface.getContext('2d', {willReadFrequently:true}).drawImage(overview,0,0,1024,1024);
+  surface.toBlob(menuMap);
+}).catch(()=>menuMap(null));
 terrain.decode().then(()=>{
   const surface=document.createElement('canvas');
   surface.width=surface.height=1024;
-  surface.getContext('2d', {willReadFrequently:true}).drawImage(terrain,0,0,1024,1024);
-  surface.toBlob(menuMap);
+  surface.getContext('2d').drawImage(terrain,0,0,1024,1024);
   surface.id=terrain.id;
   surface.setAttribute('aria-hidden','true');
   surface.style.transform=terrain.style.transform;
   terrain.replaceWith(surface);
-}).catch(()=>menuMap(null));
+}).catch(()=>{}); // Keep the original radar image if rasterization fails.
 const roster = byId('roster');
 const world = byId('world'), marker = byId('marker');
-function showPosition() {
-  const pos = window.OUTBREAK_DIAGNOSTICS?.player_position;
-  if(!pos) return;
-  marker.style.left = (pos[0] / 1024 * 100) + '%';
-  marker.style.top = (pos[1] / 1024 * 100) + '%';
-}
 function toggleOverlay(e) {
   if(!ready || failed || document.pointerLockElement !== canvas) return;
   if(Module.rogues && e.code==='KeyT') {
@@ -524,7 +541,6 @@ function toggleOverlay(e) {
     if(!e.repeat) {
       world.hidden = e.type !== 'keydown';
       roster.hidden = true;
-      showPosition();
     }
     return;
   }
@@ -733,7 +749,11 @@ var Module = {
   },
   onSolo(round, action, cpus, ours, total, x, y, yaw, time, health, armour, weapon, magazine, reserve, alive, slots = 0, equipped = 0, first = 0, second = 1, grenades = 0, lives = -1, spread = 0) {
     if(failed) return;
-    if(!world.hidden) showPosition();
+    if(Module.checkpoint) {
+      marker.style.left = x/10.24+'%';
+      marker.style.top = y/10.24+'%';
+      marker.style.setProperty('--yaw',yaw+'deg');
+    }
     if(!ready && ((Module.coop || Module.walkthrough) ? total > 0 : cpus + 1 === BlackwoodDirector.rosterSize(Module.rogues))) { ready = true; capture(); }
     const counts = ours+' | '+total;
     if(byId('counts').textContent !== counts) byId('counts').textContent = counts;
@@ -826,6 +846,7 @@ function launch(walkthrough) {
   Gunfire.init(music.unlock());
   Module.checkpoint = map.value === 'checkpoint';
   Module.walkthrough = walkthrough;
+  if(walkthrough && !Module.coop) world.style.backgroundImage='url(blackwood.svg)';
   Module.rogues=Module.checkpoint && !walkthrough && rogues;
   if(Module.rogues) byId('aliveLabel').textContent='Your group alive | Total alive';
   byId('fpsMeter').hidden=!Module.checkpoint || !showFps?.checked;

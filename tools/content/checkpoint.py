@@ -901,8 +901,12 @@ class Site:
 
     def overview(self):
         """Sample the built terrain so the map stays aligned with player coordinates."""
-        parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">',
+        # The menu and standalone overview retain the complete legend. In a
+        # match the HUD supplies live exit markers, and the radar needs roads
+        # and buildings without the large district labels on top of them.
+        parts = ['<svg xmlns="http://www.w3.org/2000/svg" id="radar" viewBox="0 0 1024 1024">',
                  '<title>Blackwood • North up • 1,024 units</title>',
+                 '<style>#radar:target #tactical, #tactical:target .overview {display:none}</style>',
                  '<rect width="1024" height="1024" fill="#11252a"/>']
         palette = {ROAD: '#737f83', WHITE: '#c6c9b6', YELLOW: '#efba5c',
                    GRASS: '#294b40', MOSS: '#1f4034', DIRT: '#827055',
@@ -931,19 +935,22 @@ class Site:
         parts.append('<g fill="none" stroke="#d8f6dc" stroke-opacity=".13">')
         for k in range(64, SIZE, 64):
             parts.append(f'<path d="M{k} 16V1008M16 {k}H1008"/>')
-        parts.append('</g><g font-family="system-ui,sans-serif" text-anchor="middle" font-weight="bold">')
+        parts.append('</g><g id="tactical" font-family="system-ui,sans-serif" text-anchor="middle" font-weight="bold">')
 
         def label(x, y, text, color='#f3f4db'):
             w = len(text)*13+24
             parts.append(f'<rect x="{x-w/2}" y="{y-22}" width="{w}" height="34" rx="5" fill="#0d1c20" opacity=".92"/>'
                          f'<text x="{x}" y="{y+3}" fill="{color}" font-size="21">{text}</text>')
 
-        for (x, y, _), name in zip(SQUADS, DISTRICTS):
+        parts.append('<g class="overview">')
+        for x, y, _ in SQUADS:
             parts.append(f'<path d="M{x} {y-12}l12 12 -12 12 -12 -12Z" fill="#8fdafa" stroke="#142a34" stroke-width="3"/>')
-            label(x, y-38 if y < 512 else y+50, name, '#8fdafa')
         for (x, y, _), name in zip(EXITS, ('A · Gate', 'B · Helipad', 'C · Rail yard')):
             parts.append(f'<circle cx="{x}" cy="{y}" r="12" fill="#c8fb76" stroke="#183f2b" stroke-width="4"/>')
             label(x, y+53, name, '#c8fb76')
+        parts.append('</g>')
+        for (x, y, _), name in zip(SQUADS, DISTRICTS):
+            label(x, y-38 if y < 512 else y+50, name, '#8fdafa')
         for x, y, text in [(512, 154, 'School + clinic'), (512, 872, 'Market square'),
                            (124, 471, 'Pine trail'), (892, 471, 'Freight road'),
                            (512, 64, 'North ridge'), (512, 963, 'South woods')]:

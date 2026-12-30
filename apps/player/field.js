@@ -2,6 +2,9 @@
 const Field = (() => {
   const el = id => document.getElementById(id);
   const mates = new Map(), shots = new Map(), exits = new Map();
+  const bearings = ['N','NE','E','SE','S','SW','W','NW'];
+  const exitNames = ['Gate','Helipad','Rail yard'];
+  let viewerX, viewerY, confirmedExit;
   const zones = {
     NW:'Cedar Heights', N:'School & clinic', NE:'North Orchard',
     W:'Pine Trail', Central:'Highway approach', E:'Freight Road',
@@ -16,6 +19,7 @@ const Field = (() => {
     if(!group.has(id)) {
       const mini = document.createElement('b');
       mini.className = 'pip '+type;
+      mini.hidden = true;
       const full = mini.cloneNode();
       el('radar').append(mini);
       el('world').append(full);
@@ -64,12 +68,15 @@ const Field = (() => {
   }
   function options(mask, sites, early=false) {
     const confirmed = mask && !(mask & (mask-1));
+    confirmedExit = null;
     const names = [];
     sites.forEach(([x,y],i)=>{
       const p = point(exits,i,'candidate');
       const shown = !!(mask & (1 << i));
       p.pos = shown ? [x,y] : null;
       const label = String.fromCharCode(65+i);
+      if(shown && confirmed) confirmedExit = p;
+      if(!p.full.dataset.name) p.full.dataset.name = exitNames[i];
       if(shown) names.push(label);
       for(const mark of [p.mini,p.full]) {
         mark.hidden = !shown;
@@ -84,8 +91,16 @@ const Field = (() => {
       el('boarding').textContent = names.length ? prompt+' · '+names.join(' / ')+'\nHold Caps Lock for map'+(brief?' & tasks':'') : '';
     }
   }
-  function shot(time,x,y,id) {
-    Object.assign(point(shots,id,'shot'),{time,pos:[x,y]});
+  // Test the listener when the shot arrives and again while moving. A shot
+  // outside earshot must never pop up later when walking into its radius.
+  function inEarshot(x,y,listenerX,listenerY) {
+    return Math.hypot(x-listenerX,y-listenerY)<Gunfire.range;
+  }
+  function shot(time,x,y,id,listenerX=viewerX,listenerY=viewerY) {
+    if(!inEarshot(x,y,listenerX,listenerY)) return;
+    const p = point(shots,id,'shot');
+    p.time=time;
+    p.pos=[x,y];
   }
   function trimSquad(count) {
     const list=el('squad');
@@ -108,15 +123,31 @@ const Field = (() => {
     }
     Object.assign(p,{pos,state,cx,cy,w,blocked});
   }
-  function place(p,x,y) {
+  function place(p,x,y,inset=0) {
     p.full.hidden = !p.pos;
     if(!p.pos) { p.mini.hidden=true; return; }
     const [a,b] = p.pos, dx=a-x, dy=b-y;
     p.mini.hidden = Math.abs(dx)>120 || Math.abs(dy)>120;
-    p.mini.style.left = (50+dx*100/240)+'%';
-    p.mini.style.top = (50+dy*100/240)+'%';
+    // Keep letter badges legible at the rim. Preserve exact positions for
+    // the defense circle, shot origins and squad badge leaders.
+    p.mini.style.left = Math.max(inset,Math.min(100-inset,50+dx/2.4))+'%';
+    p.mini.style.top = Math.max(inset,Math.min(100-inset,50+dy/2.4))+'%';
     p.full.style.left = a*100/1024+'%';
     p.full.style.top = b*100/1024+'%';
+  }
+
+  function guideExit(x,y) {
+    const edge=el('exitBearing');
+    edge.hidden=!confirmedExit || !confirmedExit.mini.hidden;
+    if(edge.hidden) return;
+    const dx=confirmedExit.pos[0]-x, dy=confirmedExit.pos[1]-y;
+    // Leave extra room for the north label when the exit is straight ahead on the map.
+    const radius=dy<0 && Math.abs(dx)<.34*Math.abs(dy) ? 31 : 39;
+    const scale=radius/Math.max(Math.abs(dx),Math.abs(dy));
+    edge.style.left=(50+dx*scale)+'%';
+    edge.style.top=(50+dy*scale)+'%';
+    edge.style.setProperty('--turn',Math.atan2(dx,-dy)+'rad');
+    if(edge.textContent!==confirmedExit.mini.textContent) edge.textContent=confirmedExit.mini.textContent;
   }
 
   // Keep the three small identifiers separate, including when the squad
@@ -151,8 +182,8 @@ const Field = (() => {
     const down=state==='Down';
     for(const dot of [p.mini,p.full,pin]) dot.classList.toggle('down',down);
     const dx=pos[0]-x, dy=pos[1]-y;
-    if(!p.mini.hidden) badge(p.mini,radar,50+dx/2.4,50+dy/2.4,8,50);
-    badge(p.full,map,pos[0]/10.24,pos[1]/10.24,2.6,y/10.24);
+    if(!p.mini.hidden) badge(p.mini,radar,50+dx/2.4,50+dy/2.4,9.5,50);
+    badge(p.full,map,pos[0]/10.24,pos[1]/10.24,3.6,y/10.24);
 
     const front=w>.01, nx=front?cx/w:0, ny=front?cy/w:0;
     const edge=!front || Math.abs(nx)>.93 || Math.abs(ny)>.89;
@@ -185,19 +216,24 @@ const Field = (() => {
     pin.style.top=top+'%';
   }
   function update(x,y,yaw,time) {
+    viewerX=x;
+    viewerY=y;
     roundTime=time;
     if(match?.outcome==='Interrupted') telemetry.frame(document.hidden ? null : performance.now());
     el('field').hidden=false;
     el('terrain').style.transform='translate('+(-x*100/1024)+'%,'+(-y*100/1024)+'%)';
-    el('heading').style.transform='rotate('+yaw+'deg)';
+    el('radarPlayer').style.setProperty('--yaw',yaw+'deg');
+    const heading=bearings[(Math.round(yaw/45)%8+8)%8];
+    if(el('bearing').textContent!==heading) el('bearing').textContent=heading;
     const name=zone(x,y);
     if(el('zone').textContent!==name) el('zone').textContent=name;
-    for(const p of exits.values()) place(p,x,y);
-    for(const p of jobs.values()) place(p,x,y);
+    for(const p of exits.values()) place(p,x,y,p===confirmedExit ? 0 : 6);
+    guideExit(x,y);
+    for(const p of jobs.values()) place(p,x,y,7);
     const pins=[{x:50,y:50}], radar=[{x:50,y:50}], map=[{x:x/10.24,y:y/10.24}];
     for(const p of mates.values()) locate(p,x,y,pins,radar,map);
     for(const [id,p] of shots) {
-      if(time-p.time>=4000) {
+      if(time-p.time>=4000 || !inEarshot(p.pos[0],p.pos[1],x,y)) {
         p.full.remove();
         p.mini.remove();
         shots.delete(id);

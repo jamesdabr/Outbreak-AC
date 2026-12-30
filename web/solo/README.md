@@ -142,7 +142,15 @@ The defense milestones are **40 and 20 seconds remaining** on the shared hold. P
 
 ## Blackwood map and match review
 
-The north-up minimap shows your current district and heading. Match the numbers beside squad names to the minimap and in-world badges. Markers fade behind cover. Edge arrows point toward teammates outside your view. A coral cross and distance in map units appear for a downed teammate. Returning teammates show a countdown in the list until they redeploy. Hold **Caps Lock** for the full map. Orange rings show the last place an opponent fired for four seconds. A silent opponent leaves no marker. Each round assigns one squad each of four approaches to combat and movement. Aggressive and opportunistic CPUs can investigate gunfire, cautious squads tend to avoid it, and objective-focused squads prioritize the route. CPUs remember rival shots within 120 units for four seconds and need line of sight to shoot. Your CPU teammates follow you when you are standing, with room to scavenge, fight and revive.
+Hold **Caps Lock** for the full map. Both maps keep north at the top. The white arrow and pale cone show which way you face. The minimap lists your compass direction and district below the roads. The full map labels districts and shows the exit candidates you know about. Once Command confirms the exit, a green letter and arrow point toward it whenever it lies outside the minimap.
+
+An orange ring marks the last place you heard an opponent fire. Both maps use the gunfire audio radius of **less than 120 map units** from your player, including diagonally. The ring disappears after four seconds or when you move out of range, whichever happens first. Walking closer cannot reveal an earlier distant shot. Muting the audio leaves the same distance rule in effect.
+
+Match the numbers beside squad names to the minimap and in-world badges. Markers fade behind cover. Edge arrows point toward teammates outside your view. A coral cross and distance in map units appear for a downed teammate. Returning teammates show a countdown in the list until they redeploy.
+
+Each round assigns one squad each of four approaches to combat and movement. Aggressive and opportunistic CPUs can investigate gunfire, cautious squads tend to avoid it, and objective-focused squads prioritize the route. CPUs remember rival shots within 120 units for four seconds and need line of sight to shoot. Your CPU teammates follow you when you are standing, with room to scavenge, fight and revive.
+
+With Playwright and Chromium available, run `node tests/solo/map-smoke.cjs <player-url>` to check the HUD with controlled positions, headings, exit announcements and gunfire.
 
 Open **Settings → Director logs** from the menu, choose a round and select the complete report, round review, Director decisions or an individual survivor before pressing **Copy log**. The round review shows squad tactics, damage, finishes, revives, redeployments, extraction, horde contacts and visible frame intervals. Compare attack attempts with hits and HP lost to see whether zombies reached players.
 

@@ -202,8 +202,9 @@ namespace solo_director
         if(!down) { solo::hearshot(c); solo_event("roundFired",c.clientnum,-1,1,c.state.gunselect); }
         EM_ASM({
             if(Module.director) Module.director.activity($0, $1, $2, $3, $5);
-            if(!$3 && $4 && Module.onGunfire) Module.onGunfire($0, $1, $2, $5);
-        }, sg->gamemillis, c.state.o.x, c.state.o.y, int(down), int(c.clientnum && !rescueteam(c,*clients[0])), c.clientnum);
+            if(!$3 && $4 && Module.onGunfire) Module.onGunfire($0, $1, $2, $5, $6, $7);
+        }, sg->gamemillis, c.state.o.x, c.state.o.y, int(down), int(c.clientnum && !rescueteam(c,*clients[0])), c.clientnum,
+           clients[0]->state.o.x, clients[0]->state.o.y);
     }
 
     static void publish(int phase)

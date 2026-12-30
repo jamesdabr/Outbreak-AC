@@ -1,5 +1,6 @@
 // Short one-shots share the music context but have their own volume and limiter.
 const Gunfire = (() => {
+  const range = 120;
   const samples = new Map();
   let context, output, remoteVoices = 0;
   const volume = document.getElementById('gunVolume');
@@ -39,12 +40,12 @@ const Gunfire = (() => {
     const buffer = samples.get(name);
     if(!buffer || !level() || context.state!=='running') return;
     const distance = Math.hypot(dx,dy);
-    if(!local && (distance>=120 || remoteVoices>=16)) return;
+    if(!local && (distance>=range || remoteVoices>=16)) return;
     const source = context.createBufferSource(), gain = context.createGain();
     source.buffer = buffer;
     // Reserve headroom for overlapping automatic fire and the score.
     gain.gain.value = (name==='usp' ? .27 : .34) *
-      (local ? 1 : .62*(1-distance/120)**2);
+      (local ? 1 : .62*(1-distance/range)**2);
     source.connect(gain);
     if(local) gain.connect(output);
     else {
@@ -57,5 +58,5 @@ const Gunfire = (() => {
     }
     source.start();
   }
-  return {init,play};
+  return {init,play,range};
 })();

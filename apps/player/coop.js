@@ -369,7 +369,7 @@
       remoteShots.add(id);
       if(!sounds[gun])continue;
       Gunfire.play(sounds[gun],false,x-self.x,y-self.y,yaw);
-      if(self.team!==p.team)Module.onGunfire(time,x,y,id);
+      if(self.team!==p.team)Module.onGunfire(time,x,y,id,self.x,self.y);
     }
     let count=0;
     for(const p of m.players) {
