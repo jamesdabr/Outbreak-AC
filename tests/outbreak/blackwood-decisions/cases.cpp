@@ -376,6 +376,37 @@ void checkCoordination(int style){
     assert(!retreatSupport(bot,trapped,clockMs));
 }
 
+void checkCrossing(){
+    reset(S01,AGGRESSIVE,3);
+    walker(-96,0,-1);
+    infected& w=zombie(0);
+    assert(gait(w).speed==5.2f);
+    const int end=nearest(at(90,0));
+    investigate(w,at(-96,0),clockMs);
+    w.marchGoal=end;
+    w.waveUntil=w.forget=clockMs+90000;
+    assert(gait(w).speed==9.36f);
+    ob_browser_map::rogues=true;
+    assert(gait(w).speed==8.32f);
+    ob_browser_map::rogues=false;
+    w.hp=10;
+    assert(gait(w).speed==10.4f);
+    w.hp=WALKER_HP;
+    track(w,clockMs);
+    assert(w.focus<0 && w.marchGoal==end && vec(w.target).sub(nodes[end]).sqrxy()<.01f);
+    w.o=at(-30,0);
+    track(w,clockMs+240);
+    assert(w.focus==subject && w.marchGoal<0 && w.waveUntil==clockMs+30240);
+    w.marchGoal=end;
+    investigate(w,at(18,0),clockMs+300);
+    assert(w.marchGoal<0);
+    w.marchGoal=end;
+    w.o=nodes[end];
+    w.target=w.o;
+    track(w,clockMs+600);
+    assert(w.marchGoal<0 && w.forget<=clockMs+600);
+}
+
 void checkHandling(){
     using namespace sololoot;
     reset(T01,CAUTIOUS,0);
@@ -781,6 +812,7 @@ int main(int argc, char **argv){
         lab::runEncounters();
         return 0;
     }
+    checkCrossing();
     checkHandling();
     checkContacts();
     checkPvP();

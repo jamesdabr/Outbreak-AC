@@ -215,6 +215,60 @@
     return beat('Steady','Patrol');
   }
 
+  // Roaming is on its own seeded clock. A fight across the map must never
+  // consume a quiet district's turn. Only committed crossings advance it.
+  function roamingHorde(state,world,space) {
+    const plan=world.roam;
+    if(!plan || state.rogues || space<8 || state.match?.beat==='Boarding') return;
+    const candidates=state.players.filter(p=>p.life==='active' && p.position && p.exits && p.region!=='Exit');
+    const order=p=>((p.id-plan.offset+rosterSize(false))%rosterSize(false));
+    candidates.sort((a,b)=>(plan.visited[a.region]||0)-(plan.visited[b.region]||0) || order(a)-order(b));
+    const goal=Math.min(space,[20,24,28][phases.indexOf(state.phase)]);
+    const point=s=>[s.x,s.y];
+    const along=(a,b,d)=>{
+      const scale=d/Math.max(1,distance(a,b));
+      return a.slice(0,2).map((v,i)=>Math.round(v+(b[i]-v)*scale));
+    };
+    for(const p of candidates) {
+      const from=p.position;
+      const others=candidates.filter(q=>q.region!==p.region)
+        .sort((a,b)=>distance(from,a.position)-distance(from,b.position));
+      const intercept=state.exit && plan.intercept && distance(from,state.exit)>110;
+      const offers=plan.sites.filter(s=>s.owner===p.id && s.hidden && s.safeDistance && s.reachable &&
+        s.id!=null && s.route<=204 && s.lane>=0 && s.lane<4);
+      if(offers.length<8) continue;
+      // Keep a verified exit open, including any lane already reserved for
+      // a gunfire response. Start together on one side of the crossing.
+      const prior=world.responses[p.region];
+      const escape=formation(p,offers.map(s=>({...s,score:s.route})),
+        prior?.until>state.timeMs ? prior.approach : null).escape;
+      const sites=offers.filter(s=>s.lane!==escape);
+      if(sites.length<8) continue;
+      const toward=intercept ? state.exit : others[0]?.position;
+      const ahead=intercept ? along(from,state.exit,Math.min(80,distance(from,state.exit)-70)) :
+        p.heading ? along(from,[from[0]+p.heading[0],from[1]+p.heading[1]],36) : from;
+      const loot=plan.loot.filter(pos=>distance(pos,ahead)<=48)
+        .sort((a,b)=>distance(a,ahead)-distance(b,ahead))[0];
+      const via=(intercept ? ahead : loot || ahead).slice(0,2);
+      // Favor a start across the route from the destination. With one
+      // occupied district, continue past the crossing to its far side.
+      if(toward) sites.sort((a,b)=>distance(point(b),toward)-distance(point(a),toward));
+      let pack=[],start;
+      for(const lead of sites) {
+        const group=sites.filter(s=>(s.x-lead.x)**2+(s.y-lead.y)**2<=48*48);
+        if(group.length<=pack.length) continue;
+        start=point(lead);
+        pack=group.sort((a,b)=>distance(start,point(a))-distance(start,point(b))).slice(0,goal);
+        if(pack.length===goal) break;
+      }
+      if(pack.length<8) continue;
+      const end=intercept || !toward ? along(start,via,distance(start,via)+96) : toward.slice(0,2).map(Math.round);
+      return {region:p.region,event:'ROAMING HORDE',reason:intercept ? 'Exit interception' :
+        loot ? 'Scavenging route' : 'District crossing',goal,startsHorde:true,
+        march:{via,end,escape,until:state.timeMs+90000},commands:[{type:'SPAWN',kind:'Walker',sites:pack.map(s=>s.id)}]};
+    }
+  }
+
   // The caller supplies confirmed population, reservations and spawn checks.
   // A live frame uses the same budget as the standalone scenarios.
   function evaluate(state, world) {
@@ -256,7 +310,15 @@
       .sort(([,a,pa],[,b,pb]) => b.nearExit-a.nearExit || pressure(b).level-pressure(a).level || b.shots15s-a.shots15s ||
         (pb?.goalDelta||0)-(pa?.goalDelta||0) || b.squads.length-a.squads.length || b.active.length-a.active.length);
     if(!active.length) return [hold('No active players with fresh positions')];
-    return active.map(([key,r,pace]) => {
+    const pack=roamingHorde(state,world,Math.min(spawnBudget,free-reserved));
+    if(pack) {
+      const claimed=pack.commands[0].sites;
+      for(const id of claimed) usedSites.add(id);
+      free-=claimed.length;
+      population+=claimed.length;
+      spawnBudget-=claimed.length;
+    }
+    const decisions=active.map(([key,r,pace]) => {
       const commands = [];
       // The review log shows the bias in the same units as the final target.
       const decision = (event, reason) => ({region:key, event, reason, commands,
@@ -355,7 +417,8 @@
         // Escalating a fight can add a flank without closing the route
         // left by the preceding wave. Start fresh lane counts for a new wave.
         const previous=sameFight && prior.until>now && prior.approach;
-        approach=formation(anchor,valid,continuing ? previous : {escape:previous?.escape});
+        approach=formation(anchor,valid,continuing ? previous :
+          {escape:pack?.region===key ? pack.march.escape : previous?.escape});
         ranked=valid.filter(o=>o.lane!==approach.escape).sort((a,b)=>a.score-b.score);
       }
       function spawn(kind, count) {
@@ -487,6 +550,8 @@
       }
       return result;
     });
+    if(pack) decisions.push(pack);
+    return decisions;
   }
 
   // Favor a cache that two surviving groups can reach. During regroup,
@@ -539,7 +604,8 @@
   function observe(publish, newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0], rogues=false) {
     let events, frame, seed, extraction, nextHorde, world, recoveryUntil, responses, apexUsed, overrunUsed, orders, report;
     let fights, movement, reliefUntil, calls, anchors, returns;
-    let plan, recent=loadRotation();
+    let plan, recent=loadRotation(), nextRoam, visits, roll, lastCue, traveling;
+    const nextRoll=()=>roll=(Math.imul(roll,1664525)+1013904223)>>>0;
     const kinds = ['Walker','Stalker','Screamer','Brute','Apex','Crawler'];
     return {
       reset() {
@@ -558,6 +624,11 @@
         events = [];
         frame = null;
         seed = newSeed();
+        roll=seed^0x6d2b79f5;
+        visits={};
+        lastCue=new Map();
+        traveling=new Map();
+        nextRoam=60000+nextRoll()%30001;
         plan = undefined;
         publish(null);
       },
@@ -640,6 +711,15 @@
       site(id,x,y,owner,route,lane) {
         world.sites.push({id,x,y,owner,route,lane,hidden:true,safeDistance:true,reachable:true});
       },
+      crossingDue() {
+        return !rogues && frame.time>=nextRoam && frame.phase<3 && extraction?.remainingMs!==0;
+      },
+      stage(id,x,y,owner,route,lane) {
+        if(!this.crossingDue()) return;
+        world.roam ??= {visited:{...visits},offset:roll>>>28,intercept:!!(roll&1),
+          loot:frame.supplies.map(s=>s.position),sites:[]};
+        world.roam.sites.push({id,x,y,owner,route,lane,hidden:true,safeDistance:true,reachable:true});
+      },
       plan() {
         const state = snapshot(frame);
         const active = state.players.filter(p=>p.position && p.life==='active');
@@ -670,12 +750,14 @@
           site.region = active.find(p=>p.id===site.owner)?.region;
         world.calls=calls.map(c=>state.exit && distance(c.position,state.exit)<=80?'Exit':region(c.position));
         const decisions = evaluate(state,world);
+        for(const {id} of world.retired) traveling.delete(id);
         orders = [];
         for(const d of decisions) {
           const hunt = d.commands.find(c => c.type === 'HUNT');
           for(const c of d.commands) {
             if(c.type === 'SPAWN') for(const id of c.sites) {
-              const site = world.sites.find(s => s.id === id && s.region === d.region);
+              const site = d.march ? world.roam.sites.find(s=>s.id===id) :
+                world.sites.find(s => s.id === id && s.region === d.region);
               orders.push({d,kind:kinds.indexOf(c.kind),id,lane:site.lane,wave:common(c.kind) && /HORDE|OVERRUN/.test(d.event),owner:c.kind==='Stalker' && hunt ? hunt.initialTarget : site.owner});
             }
             if(c.walkers) for(const id of c.walkers) {
@@ -684,7 +766,7 @@
             }
           }
         }
-        report = {dryRun:false,caps,state,world,decisions,accepted:[]};
+        report = {dryRun:false,caps,state,world,decisions,accepted:[],alerts:[]};
         return orders.length;
       },
       rebuilding() { return report.state.match.beat==='Regroup'; },
@@ -695,6 +777,16 @@
       order(i) { return orders[i]; },
       accept(i,slot) {
         const {d,kind,id,owner,lane} = orders[i];
+        traveling.delete(slot);
+        report.accepted.push({region:d.region,event:d.event,kind:kinds[kind] || 'Redirect',id,owner,slot,lane});
+        if(d.march) {
+          if(!d.acceptedWalkers) {
+            visits[d.region]=frame.time;
+            nextRoam=frame.time+65000+nextRoll()%25001;
+          }
+          d.acceptedWalkers=(d.acceptedWalkers||0)+1;
+          return;
+        }
         if(d.approach && orders[i].wave) d.approach.counts[lane]++;
         // The server may reject individual sites after planning. Carry only
         // the unfilled part of a committed wave and never extend its lifetime.
@@ -710,9 +802,43 @@
           nextHorde = frame.time + 75000;
           reliefUntil[d.region] = frame.time + 32000;
         }
-        report.accepted.push({region:d.region,event:d.event,kind:kinds[kind] || 'Redirect',id,owner,slot,lane});
       },
-      finish() { publish(report); }
+      finish() {
+        if(!rogues && report.state.phase!=='Results') {
+          const listeners=report.state.players.filter(p=>p.position && (p.life==='active' || p.life==='downed'));
+          function warn(pos,heard) {
+            for(const p of listeners) {
+              if(heard?.has(p.id) || distance(pos,p.position)>96) continue;
+              heard?.add(p.id);
+              if(frame.time-(lastCue.get(p.id)??-Infinity)<30000) continue;
+              lastCue.set(p.id,frame.time);
+              report.alerts.push(p.id);
+            }
+          }
+          // A distant crossing can reach another squad later. Follow the
+          // accepted engine slots only until death, reassignment or expiry.
+          if(traveling.size) {
+            const live=new Map(world.actors.map(a=>[a.id,a]));
+            for(const [slot,pack] of traveling) {
+              const a=live.get(slot);
+              if(!a || frame.time>=pack.until) traveling.delete(slot);
+              else warn([a.x,a.y],pack.heard);
+            }
+          }
+          for(const d of report.decisions) {
+            if(!d.acceptedWalkers || !(d.startsHorde || d.event==='EXIT HORDE')) continue;
+            const pack=d.march && {until:d.march.until,heard:new Set()};
+            if(pack) warn(d.march.via,pack.heard);
+            for(const a of report.accepted) {
+              if(a.region!==d.region || a.event!==d.event || !(common(a.kind) || a.kind==='Redirect')) continue;
+              if(pack) { traveling.set(a.slot,pack); continue; }
+              const source=(a.kind==='Redirect' ? world.actors : world.sites).find(s=>s.id===a.id);
+              if(source) warn([source.x,source.y],pack?.heard);
+            }
+          }
+        }
+        publish(report);
+      }
     };
   }
   const api = {caps, rosterSize, capacity, snapshot, evaluate, observe, region, runPlan};

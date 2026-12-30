@@ -2,7 +2,7 @@
 const BlackwoodMusic = (() => {
   const titles = {
     menu:'Dead Air', gather:'The Empty Houses', pursuit:'Second Pulse',
-    horde:'Chain Reaction', stalker:'In the Rafters', screamer:'Glass Throat',
+    horde:'Chain Reaction', surge:'Dead Run', stalker:'In the Rafters', screamer:'Glass Throat',
     brute:'Foundry', run:'The Road In', exit:'Last Seats', apex:'The Ground Shifts',
     death:'Still Warm'
   };
@@ -58,7 +58,7 @@ const BlackwoodMusic = (() => {
           buffers.set(id,audio);
         }
         const now=ctx.currentTime;
-        const fade = id==='apex' ? .18 : id==='death' ? .45 : 1.25;
+        const fade = id==='apex' || id==='surge' ? .18 : id==='death' ? .45 : 1.25;
         if(source) {
           const gain=source.gain.gain;
           if(gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now);
@@ -74,7 +74,7 @@ const BlackwoodMusic = (() => {
         if(!id) return;
         const node=ctx.createBufferSource(), gain=ctx.createGain();
         node.buffer=buffers.get(id);
-        node.loop=id!=='death';
+        node.loop=id!=='death' && id!=='surge';
         node.connect(gain).connect(master);
         const start=now+(id==='apex'?1.05:0);
         gain.gain.value=0;
@@ -93,6 +93,16 @@ const BlackwoodMusic = (() => {
     function update(report) {
       if(!ctx) return;
       const id=select(report), time=report.state.timeMs;
+      // The one-shot announces a committed local wave. Let the score
+      // follow the actual threat again as its tail dies away.
+      if(id && id!=='death' && id!=='apex') {
+        if(report.alerts?.includes(0)) {
+          until=time+8000;
+          play('surge');
+          return;
+        }
+        if(requested==='surge' && time<until) return;
+      }
       // Debounce proximity changes. Escalation and round outcomes take priority.
       const priority={gather:0,run:0,exit:1,pursuit:2,horde:3,brute:4,screamer:4,stalker:4,apex:5};
       if(id && time<until && priority[id]<priority[requested]) return;

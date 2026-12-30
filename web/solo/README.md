@@ -79,11 +79,13 @@ The recordings in `radio/` were synthesized offline using Kokoro v1.0 with a ble
 
 **Settings → Gunfire volume** controls gunshots and grenade sounds independently of music. Your shots play in the center. Nearby CPU shots pan with your facing direction and fade with distance, reaching silence at 120 map units. The browser remembers both volume settings.
 
-In the local launcher, open **Settings → Preview soundtrack** and choose any of the eleven tracks. The menu theme begins on your first click or key press. Set **Music volume** to zero for silence. The browser saves that setting separately from Predator encounter sounds.
+In the local launcher, open **Settings → Preview soundtrack** and choose any of the twelve tracks. The menu theme begins on your first click or key press. Set **Music volume** to zero for silence. The browser saves that setting separately from Predator encounter sounds.
 
 The score follows your survivor in Blackwood Solo. Nearby active Walkers bring in a heartbeat. Six or more within 46 units trigger the horde rhythm. A Predator within 55 units takes priority, with a brief silence before the Apex. The extraction area has its own theme. Elimination plays a final heartbeat once, while successful extraction fades the score out.
 
-The tracks are original stereo recordings synthesized from the arrangements in [render.cjs](../../apps/player/score/render.cjs). The launcher serves the included Ogg files directly. Regeneration is optional and uses Node and FFmpeg with libvorbis via `node apps/player/score/render.cjs`.
+In Squads, **Dead Run** plays once when the Director commits a nearby horde or overrun. For a roaming pack, listeners within 96 units of its planned crossing hear the warning at launch. Other survivors can hear it as the pack approaches. Each survivor has a 30-second warning cooldown. Radio calls lower the music volume, and the Apex and round outcomes take priority.
+
+The launcher serves the included Ogg files directly. The original ten-second **Dead Run** cue was created with Sound and mastered for the game as `score/surge.ogg`. The other eleven tracks come from [render.cjs](../../apps/player/score/render.cjs). Regeneration of those arrangements is optional and uses Node and FFmpeg with libvorbis via `node apps/player/score/render.cjs`.
 
 ## Optional tasks during Make the Run
 
@@ -157,6 +159,18 @@ The Director listens for shots within 60 units of a standing survivor. It consid
 | 101+ | 30 seconds | Overrun | 280–400 |
 
 Periodic hordes aim for 72–100. A seeded surprise can escalate a firefight during Make the run. The Director chooses an open escape direction on the navigation grid and keeps that lane out of the new wave. It aims for 60% of assignments along the main approach, 25% on one flank and 15% on the other. If an approach lacks safe sites, the other attack lanes can take more. Existing infected can still cross the escape lane.
+
+**Roaming hordes in Squads** use an independent timer, even if nobody shoots. The first crossing becomes eligible 60–90 seconds into the round. Each accepted pack schedules the next attempt 65–90 seconds later. The Director rotates through occupied districts, favors routes past available loot and can cut across the approach to the publicly confirmed exit. It stops starting crossings when boarding opens.
+
+| Phase | Target Walkers per roaming pack |
+| --- | ---: |
+| Gather | 20 |
+| Make the run | 24 |
+| Attempt to exit | 28 |
+
+The Director needs at least eight hidden, connected candidate sites clustered together. It looks 105–170 units from the selected survivor and keeps every spawn at least 105 units from all survivors. The engine rechecks each placement. Rejected attempts leave the timer due. These packs share the usual scan budget, population ceiling and exit reserve.
+
+Each pack follows a fixed crossing and destination for up to 90 seconds. Sightings, shots, wounds and sirens can divert individual Walkers. You can leave the route, break line of sight or lure them away. In **Director decisions**, look for `ROAMING HORDE` to see the route, reason and number of accepted Walkers.
 
 One pass can request up to 64 new infected and 64 redirects. The Director reserves up to 200 common slots for extraction starting at 05:30 remaining. The engine validates hidden sites, clearance and routes. Accepted orders count toward the split, and partially filled waves can continue for up to 30 seconds. Available routes and the 1,536 common slots can leave a wave below target. Downs and revives do not suspend reinforcements. The Director still considers ammunition, health, armour, return eligibility, movement, nearby supplies and PvP when adjusting routine patrols.
 
@@ -232,7 +246,7 @@ When infected lose a target, they investigate its last known position and then w
 - With both slots full, select a firearm and hold **E** for 0.75 seconds to exchange it with the nearby gun. Releasing early or leaving the pickup cancels the swap. **G** drops the equipped firearm and returns you to the knife. Dropped weapons keep their magazine and spare ammo. The oldest drop is removed if there are more than 96 loose guns.
 - Firing the last round starts a reload immediately if you have spare ammo. Press **R** to reload early. A pistol takes 1.8 seconds, an AD-81 takes 1.95 seconds, a V-19 takes 2.4 seconds and an assault rifle takes 2.5 seconds. You cannot fire while reloading. Switching before the reload finishes cancels it without transferring rounds. Empty firearms stay in their slot.
 - Health packs immediately restore up to 33 health. Helmets add 25 armour and vests add 50. Both bars cap at 100. There is no stored medical inventory.
-- Ambient Walkers start at **5.2 map units per second**. Wave Walkers run at **8.32** for up to 30 seconds. They follow sightings and loud shots, remember the last sighting for 14 seconds and can lose the trail. A siren can divert Walkers that have lost sight of a target. Wounded Walkers run at **8.32** with 19–53 HP and sprint at **10.4** with 1–18 HP. A knife hit leaves a healthy Walker at 4 HP.
+- Ambient Walkers start at **5.2 map units per second**. Active Squads waves run at **9.36**, including roaming packs on the march. Regular wave assignments last up to 30 seconds. Rogues retains **8.32**. Wave Walkers follow sightings and loud shots, remember the last sighting for 14 seconds and can lose the trail. A siren can divert Walkers that have lost sight of a target. Outside waves, wounded Walkers run at **8.32** with 19–53 HP. At 1–18 HP they sprint at **10.4** even in a wave. A knife hit leaves a healthy Walker at 4 HP.
 - A Walker that hears **two different Walkers** take damage within four seconds runs at **8.32** for six seconds. Each hit must be within 48 units of the listener. Lethal hits count. More hits on different Walkers can extend the run. Walkers with no visible target investigate the disturbance. Those already attacking keep their target and swing timing. Wound speed persists after the alarm ends.
 - A Walker starts a swipe within **2.85 units**. After **0.4 seconds**, it needs a clear line to you within **3.2 units** to deal **14 damage before armour**. Hit or miss, it waits **1.05 seconds** before starting another swipe. A swipe does not restrain you. Eight hits down an unarmoured survivor at 100 HP and four more can finish them.
 - Keep moving during an infected windup. Walkers swipe, Stalkers close quickly, Screamers attack a ranged spot, Brutes charge and slam and the rare Apex can strike multiple survivors nearby. The separate showcase encounters below use their own tuning.
@@ -328,6 +342,7 @@ Run the generated scenarios from the repository root with Node.js. No package in
 
 ```sh
 node tests/solo/horde-scenarios.cjs
+node tests/solo/roaming-scenarios.cjs
 node tests/solo/director-scenarios.cjs
 node tests/solo/director-scenarios.cjs --json > /tmp/blackwood-director.json
 ```

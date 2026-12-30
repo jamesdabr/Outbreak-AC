@@ -333,13 +333,14 @@ const Field = (() => {
       const context=r ? d.region+' '+r.active.length+' active/'+r.squads.length+' groups/'+r.shots15s+' shots/'+r.downed+' down/'+r.reviving+' reviving/'+(world.local[d.region]||0)+' threatening/'+(world.inbound?.[d.region]||0)+' inbound '+
         (r.fire ? (r.fire.ms/1000).toFixed(1)+'s sustained fire ' : '') : '';
       const plan=d.commands.map(c=>c.type+' '+(c.kind||'')+' '+(c.sites?.length??c.walkers?.length??c.initialTarget)).join(', ');
-      const done=accepted.filter(a=>a.region===d.region).map(a=>a.kind);
+      const done=accepted.filter(a=>a.region===d.region && a.event===d.event).map(a=>a.kind);
       const counts=[...new Set(done)].map(k=>k+' '+done.filter(v=>v===k).length);
       const p=d.pace;
       const pace=p ? p.beat+' ('+p.reason+') '+p.armed+'/'+p.total+' armed, '+p.lowAmmo+' low ammo, '+
         p.moving+' moving, '+p.caches+' pickups, '+p.pvp+' PvP damage, target bias '+p.goalDelta+' · ' : '';
       const lane=['E','S','W','N'], a=d.approach;
-      const approach=a ? 'main '+lane[a.primary]+', escape '+lane[a.escape]+', E/S/W/N '+a.counts.join('/')+' · ' : '';
+      const approach=d.march ? 'via '+d.march.via.map(Math.round)+' to '+d.march.end.map(Math.round)+', escape '+lane[d.march.escape]+' · ' :
+        a ? 'main '+lane[a.primary]+', escape '+lane[a.escape]+', E/S/W/N '+a.counts.join('/')+' · ' : '';
       return context+pace+approach+(d.tactic?d.tactic+' · ':'')+(d.goal ? 'target '+d.goal+' ' : '')+d.event+' ('+d.reason+')'+(plan?' planned '+plan+' accepted '+(counts.join(', ')||'none'):'');
     });
     append(state.timeMs+'ms '+state.phase+' | '+world.walkers+' walkers, '+world.predators+' predators | '+details.concat(lines).join(' | '));

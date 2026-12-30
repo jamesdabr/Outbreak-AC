@@ -163,6 +163,7 @@
   const display=id=>names[id] || 'CPU '+String(id).padStart(2,'0');
   const pins=[], shots=[], sounds={1:'usp',3:'shotgun',5:'sniper',6:'auto'};
   function pin(id,x,y,w) { pins[id]=[x,y,w]; }
+  let lastHorde;
   function soundscape(m,self) {
     const species=['Walker','Stalker','Screamer','Brute','Apex','Crawler'];
     const player={id:0,life:['active','downed','eliminated','extracted','waiting'][self.life],
@@ -172,7 +173,10 @@
     } : null};
     const actors=m.infected.filter(w=>w[9]>0).map(w=>({x:w[1],y:w[2],kind:species[w[5]]}));
     radio.report(state,m.mask);
-    music.update({state,world:{actors}});
+    const cue=m.me.hordeAt;
+    const incoming=cue!=null && cue!==lastHorde && m.time-cue<=2500;
+    lastHorde=cue;
+    music.update({state,world:{actors},alerts:incoming?[0]:[]});
   }
   function update(m) {
     const self=m.players[slot];
@@ -181,7 +185,7 @@
       combat.event(time,kind,local(actor),local(target),value,detail);
     Module.onControl(...m.me.control);
     if(rogues) Module.onPact(m.me.offer,m.me.partner);
-    if(m.time%500===0 || !initialized) soundscape(m,self);
+    if(m.time%500===0 || !initialized || lastHorde!==m.me.hordeAt) soundscape(m,self);
     Module.onRun(m.run);
     Module.onExitOptions(m.mask,m.sites,m.me.known);
     if(m.seats && m.me.known && !(m.me.known & (m.me.known-1))) {

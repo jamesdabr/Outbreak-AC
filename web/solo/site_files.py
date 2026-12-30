@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT / 'apps/player'
 PACKAGES = HERE.parents[1] / 'packages'
 SCORE = ('apex', 'brute', 'death', 'exit', 'gather', 'horde', 'menu', 'pursuit',
-         'run', 'screamer', 'stalker')
+         'run', 'screamer', 'stalker', 'surge')
 RADIO = ('betrayal', 'board', 'cache', 'confirmed', 'defend', 'gather', 'intel',
          'minute', 'ops', 'rogue', 'salvage', 'ten', 'threatBlue', 'threatGold',
          'threatGreen', 'threatRed', 'three', 'two')

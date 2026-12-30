@@ -9,7 +9,7 @@ struct infected : farmhand_actor
     float travel = 0;
     int hp = 0, kind = WALKER, variant = 0, focus = -1;
     int think = 0, strike = 0, cooldown = 0, forget = 0, distantSince = 0;
-    int waveUntil = 0, heardAt = 0, lureUntil = 0, stalledUntil = 0;
+    int waveUntil = 0, marchGoal = -1, heardAt = 0, lureUntil = 0, stalledUntil = 0;
     int roamUntil = 0, roamAgain = 0;
     int removeAt = 0, flinchUntil = 0, dodgeUntil = 0, nextDodge = 0;
     enum { HUNT, BRACE, RUSH, RECOVER };
@@ -99,18 +99,18 @@ static vec bodypoint(const client &c)
     return body;
 }
 
-static bool safesite(int node, int owner, float height)
+static bool safesite(int node, int owner, float height, bool marching = false)
 {
     if(node < 0 || node >= nodecount || !clients.inrange(owner) || !available(clients[owner])) return false;
     vec point(nodes[node]);
     point.z = height;
-    if(point.dist(clients[owner]->state.o) > 95) return false;
+    if(point.dist(clients[owner]->state.o) > (marching ? 170 : 95)) return false;
     loopv(clients)
     {
         client *c = clients[i];
         if(!outbreakfreshposition(c) || c->outbreakextracted) continue;
         vec eye(c->state.o); eye.z += 4.2f;
-        if(eye.dist(point) < 32 || visible(eye, point)) return false;
+        if(eye.dist(point) < (marching ? 105 : 32) || visible(eye, point)) return false;
     }
     if(camera1 && visible(camera1->o, point)) return false;
     loopi(POOL) if(zombie(i).hp && zombie(i).o.squareddist(point) < 5*5) return false;
@@ -121,6 +121,9 @@ static bool safesite(int node, int owner, float height)
 
 static void investigate(infected &w, const vec &foot, int now)
 {
+    // A shot, siren or injury can draw a Walker off the fixed crossing.
+    if(w.marchGoal >= 0) w.waveUntil = min(w.waveUntil,now+30000);
+    w.marchGoal = -1;
     w.roamUntil = w.roamAgain = 0;
     w.turns = w.retry = w.movingSince = 0;
     w.target = foot;
@@ -152,7 +155,7 @@ static void hearfire(const vec &foot, int now)
 
 // Return the pool slot for attribution. Spawn orders carry a map node ID,
 // which cannot be used to join a later hit to the accepted wave.
-static int deploy(int kind, int id, int owner, int now, bool wave = false)
+static int deploy(int kind, int id, int owner, int now, bool wave = false, bool marching = false)
 {
     if(!clients.inrange(owner) || !available(clients[owner])) return -1;
     if(kind == -1)
@@ -175,7 +178,7 @@ static int deploy(int kind, int id, int owner, int now, bool wave = false)
     w.aboveeye = kind == CRAWLER ? .65f : 1.45f;
     w.eyeheight = w.maxeyeheight = kind == CRAWLER ? 1.1f : kind == APEX ? 8 : kind == BRUTE ? 6.1f : 4.5f;
     w.radius = kind == APEX ? 1.65f : kind == BRUTE ? 1.4f : kind == CRAWLER ? 1.3f : 1.f;
-    if(!safesite(id, owner, w.eyeheight + w.aboveeye)) return -1;
+    if(!safesite(id, owner, w.eyeheight + w.aboveeye, marching)) return -1;
     w.o = nodes[id]; w.o.z = w.eyeheight;
     w.vel = vec(0,0,0);
     if(collide(&w, true) || pathstep(id, nearest(clients[owner]->state.o)) < 0) return -1;
@@ -223,7 +226,7 @@ static bool abandoned(const infected &w, int now)
 
 static bool reclaim(infected &w, int id, int now)
 {
-    if(w.held >= 0 || w.strike || w.focus >= 0 || (!abandoned(w,now) && !EM_ASM_INT({
+    if((w.marchGoal >= 0 && w.forget > now) || w.held >= 0 || w.strike || w.focus >= 0 || (!abandoned(w,now) && !EM_ASM_INT({
         return Module.director.distant($0,$1);
     }, w.o.x, w.o.y)))
     {
@@ -273,6 +276,8 @@ void directinfected()
         loopi(SLOTS) if(horde_routes::origins[i]>=0) ++anchors[sectorOf(clients[i]->state.o)];
         static bool proposed[MAX_NODES];
         memset(proposed, 0, nodecount*sizeof(bool));
+        const bool crossingDue = !ob_browser_map::rogues && EM_ASM_INT({return +Module.director.crossingDue();});
+        bool sampled[9] = {};
         // Rotate the first anchor instead of always using the human.
         loopv(clients)
         {
@@ -281,7 +286,28 @@ void directinfected()
             const vec &foot = clients[owner]->state.o;
             const int sector = sectorOf(foot), remaining = anchors[sector]--;
             const int limit = offered[sector]+(perArea-offered[sector]+remaining-1)/remaining;
-            const auto &path = horde_routes::paths[owner];
+            auto &path = horde_routes::paths[owner];
+            // Only on a crossing scan, sample a second ring around one
+            // survivor per district. Never offer these sites to local waves.
+            if(crossingDue && sector!=9 && !sampled[sector] && path.exits)
+            {
+                sampled[sector] = true;
+                path.sample(horde_routes::origins[owner],34);
+                int tested = 0, found = 0;
+                for(int j = 0; j < nodecount && tested<384 && found<160; ++j)
+                {
+                    const int n = (now/1000*137 + j*97) % nodecount;
+                    if(proposed[n] || path.hops[n]>34) continue;
+                    const float gap = nodes[n].squareddist(foot);
+                    if(gap<105*105 || gap>170*170) continue;
+                    ++tested;
+                    if(!safesite(n,owner,6,true)) continue;
+                    proposed[n] = true;
+                    ++found;
+                    EM_ASM({ Module.director.stage($0,$1,$2,$3,$4,$5); },
+                        n,nodes[n].x,nodes[n].y,owner,int(path.hops[n])*horde_routes::STEP,int(path.lane[n]));
+                }
+            }
             if(offered[sector] >= limit) continue;
             int start = (now/1000*137 + i*739) % nodecount;
             int tested = 0;
@@ -302,13 +328,37 @@ void directinfected()
     const int orders = EM_ASM_INT({ return Module.director.plan(); });
     solo_director::rebuilding = EM_ASM_INT({ return +Module.director.rebuilding(); });
     interceptExit = EM_ASM_INT({ return +Module.director.intercepting(); });
+    int crossing = -1, destination = -1;
     if(now < outbreak_round::DURATION_MS) loopi(min(orders, int(POOL)))
     {
         int kind = EM_ASM_INT({ return Module.director.order($0).kind; }, i);
         int id = EM_ASM_INT({ return Module.director.order($0).id; }, i);
         int owner = EM_ASM_INT({ return Module.director.order($0).owner; }, i);
         const bool wave = EM_ASM_INT({ return +Module.director.order($0).wave; }, i);
-        const int slot = deploy(kind, id, owner, now, wave);
+        const bool marching = wave && !ob_browser_map::rogues && EM_ASM_INT({
+            return +!!Module.director.order($0).d.march;
+        }, i);
+        // At most one traveling pack per scan. Resolve both fixed points
+        // once and share the reverse route tables across the whole pack.
+        if(marching)
+        {
+            if(crossing < 0)
+            {
+                crossing = nearest(vec(EM_ASM_INT({return Module.director.order($0).d.march.via[0];}, i),
+                                       EM_ASM_INT({return Module.director.order($0).d.march.via[1];}, i), 0));
+                destination = nearest(vec(EM_ASM_INT({return Module.director.order($0).d.march.end[0];}, i),
+                                          EM_ASM_INT({return Module.director.order($0).d.march.end[1];}, i), 0));
+            }
+            if(kind != WALKER || id<0 || id>=nodecount || pathstep(id,crossing)<0 || pathstep(crossing,destination)<0) continue;
+        }
+        const int slot = deploy(kind, id, owner, now, wave, marching);
+        if(slot >= 0 && marching)
+        {
+            infected &w = zombie(slot);
+            investigate(w,nodes[crossing],now);
+            w.marchGoal = destination;
+            w.waveUntil = w.forget = now+90000;
+        }
         if(slot >= 0) EM_ASM({ Module.director.accept($0,$1); }, i, slot);
     }
     EM_ASM({ Module.director.finish(); });
@@ -527,6 +577,32 @@ static void track(infected &w, int now)
         w.target = eye;
         w.forget = now + (wave ? 14000 : 7000);
     }
+    if(w.marchGoal >= 0)
+    {
+        // Normal sight and sound take precedence. A lost target cannot
+        // send the Walker back to a survivor's updated position.
+        if(w.focus >= 0 || now >= w.forget)
+        {
+            w.marchGoal = -1;
+            w.waveUntil = min(w.waveUntil, now+30000);
+        }
+        else if(vec(w.o).sub(w.target).sqrxy() <= 3*3)
+        {
+            const vec &end = nodes[w.marchGoal];
+            if(vec(w.o).sub(end).sqrxy() <= 3*3)
+            {
+                w.marchGoal = -1;
+                w.forget = w.waveUntil = now;
+            }
+            else
+            {
+                w.target = end;
+                w.target.z += 3;
+                w.waypoint = -1;
+                w.turns = w.retry = 0;
+            }
+        }
+    }
     w.aim = w.target;
     // Some Walkers cut across a visible defender's route. Use consecutive
     // sightings only, give up at cover and close normally at striking range.
@@ -587,6 +663,7 @@ static pursuit gait(const infected &w)
     if(w.kind == APEX && w.rampage > sg->gamemillis) return {10.f,ANIM_RUN};
     if(w.kind != WALKER) return {w.kind == STALKER ? 12.f : 7.f, ANIM_RUN};
     if(w.hp <= WALKER_HP/3) return {10.4f, ANIM_JUMP};
+    if(!ob_browser_map::rogues && sg->gamemillis < w.waveUntil) return {9.36f, ANIM_PAIN};
     if(w.hp < WALKER_HP || w.alarm.running(sg->gamemillis) || sg->gamemillis < w.waveUntil) return {8.32f, ANIM_PAIN};
     return {5.2f, ANIM_RUN};
 }
@@ -847,7 +924,7 @@ static void moveinfected(int now)
         }
         if(now >= w.think) track(w,now);
         // Reaching an old sighting or sound can precede its timeout.
-        if(w.focus < 0 && w.lureUntil <= now && w.lurkUntil <= now &&
+        if(w.focus < 0 && w.marchGoal < 0 && w.lureUntil <= now && w.lurkUntil <= now &&
            w.forget > now && vec(w.o).sub(w.target).sqrxy() < .16f) w.forget = now;
         if(now >= w.forget)
         {

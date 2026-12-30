@@ -25,6 +25,7 @@ class Match {
       onLoadout:match.telemetry.loadout,
       director:observe(report=>{
         if(!report) return;
+        for(const id of report.alerts) if(match.stats[id]) match.hordeAt[id]=report.state.timeMs;
         match.telemetry.report(report);
         match.scores=match.telemetry.scores().rows;
       },()=>randomInt(0x100000000),rogues),
@@ -51,6 +52,7 @@ class Match {
 
   constructor() {
     this.stats=[stats(),stats()];
+    this.hordeAt=[];
     this.telemetry=telemetry.create();
     this.scores=[];
     this.positions=[];
@@ -122,7 +124,7 @@ class Match {
       return {...common,...p,x:round(p.x),y:round(p.y),z:round(p.z),yaw:round(p.yaw),eye:round(p.eye)};
     });
     return {type:'state',...roundState,mode:this.mode,left:Math.max(0,DURATION-this.time),
-      players:roster,me:{...me,offer:this.offers[id],score:this.scores.find(row=>row.id===id)},sites:this.sites,mask:this.mask,
+      players:roster,me:{...me,hordeAt:this.hordeAt[id],offer:this.offers[id],score:this.scores.find(row=>row.id===id)},sites:this.sites,mask:this.mask,
       run:this.run && {...this.run,secured:me.secured},
       infected:infected.filter(w=>near(w[1],w[2])).map(w=>w.map(round)),
       props:props.filter(p=>near(p[0],p[1])).map(p=>p.map(round)),

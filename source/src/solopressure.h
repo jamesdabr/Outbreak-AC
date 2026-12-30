@@ -8,7 +8,7 @@ namespace horde_routes
     {
         uchar hops[MAX_NODES], lane[MAX_NODES];
         int exits;
-        void sample(int origin)
+        void sample(int origin, int limit = LIMIT)
         {
             exits = 0;
             memset(hops,255,nodecount);
@@ -17,7 +17,7 @@ namespace horde_routes
             for(int head = 0, tail = 1; head < tail; ++head)
             {
                 int at = queue[head];
-                if(hops[at] >= LIMIT) continue;
+                if(hops[at] >= limit) continue;
                 for(int j = offsets[at]; j < offsets[at+1]; ++j)
                 {
                     int n = incoming[j];

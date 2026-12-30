@@ -526,12 +526,13 @@ const BlackwoodTelemetry = (() => {
         // until its next accepted assignment, removal or death.
         slots.delete(a.slot);
         if(!/HORDE|OVERRUN/.test(a.event)) continue;
-        const decision=decisions.find(d=>d.region===a.region);
-        const until=decision?.response?.until ?? time;
-        let wave=regions.get(a.region);
+        const decision=decisions.find(d=>d.region===a.region && (!d.event || d.event===a.event));
+        const until=decision?.march?.until ?? decision?.response?.until ?? time;
+        const key=decision?.march ? a.region+'/roaming' : a.region;
+        let wave=regions.get(key);
         if(!wave || wave.until!==until || wave.event!==a.event) {
           wave={time,until,tracks:new Map(),victims:new Set(),peak15:0,pursuit:0,rounds:0,event:a.event,region:a.region,orders:0,contacted:0,attempts:0,hits:0,damage:0,downs:0,stalls:0};
-          regions.set(a.region,wave);
+          regions.set(key,wave);
           waveCount++;
           if(waves.length===100) waves.shift();
           waves.push(wave);
