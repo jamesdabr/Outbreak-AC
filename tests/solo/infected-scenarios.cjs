@@ -50,8 +50,8 @@ assert.equal(frame.world.predators,1);
 assert.deepEqual(frame.world.calls,[]);
 director.reset();
 scan(605000,2,group,{commit:true});
-assert.equal(frame.accepted.filter(a=>a.kind==='Crawler').length,2);
-assert(frame.accepted.length<=16);
+assert.equal(frame.accepted.filter(a=>a.kind==='Crawler').length,3);
+assert(frame.accepted.length<=64);
 telemetry.report(frame);
 telemetry.event(605010,'crawl',0,-1,30,5);
 telemetry.event(605020,'restrained',-1,0,2000,5);
@@ -66,4 +66,21 @@ assert.equal(scores.find(r=>r.id===1).assists,0);
 assert.match(telemetry.summary().text,/1 ankle grab \(0.5s completed\)/);
 assert.match(telemetry.summary().text,/1 acid entry/);
 assert.match(telemetry.summary().text,/1 call redirected 4/);
+// Distant actors consume global slots without filling the local target.
+// Even a large population must leave room for Walkers when Crawlers hit
+// their engine limit. Crawler slots count against the shared cap.
+for(const [phase,limit] of [20,40,56].entries()) for(const remaining of [0,1]) {
+  director.reset();
+  const crawlers=limit-remaining;
+  director.begin(phase*300000+6000,phase,phase===2?[144,144,0]:null);
+  director.player(0,0,0,100,-1,[144,144,0],90,20,3);
+  director.routes(0,15);
+  for(let i=0;i<caps.walkers-16;i++) director.actor(i,i<crawlers?5:0,880,880,54,true,-1,999,-1,false,false);
+  for(let i=0;i<32;i++) director.site(i,180+i,144,0,36+i,0);
+  const orders=director.plan();
+  for(let i=0;i<orders;i++) director.accept(i,i);
+  director.finish();
+  assert.equal(frame.accepted.filter(a=>a.kind==='Crawler').length,remaining);
+  assert.equal(frame.accepted.filter(a=>a.kind==='Walker').length,16-remaining);
+}
 console.log('Infected tactics, protection, Crawler quotas, scoring and control reports passed.');

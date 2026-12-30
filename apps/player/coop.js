@@ -211,7 +211,9 @@
 
   // Layout mirrors onlineview::snapshot. Network IDs remain stable when an
   // infected leaves the viewer's area. Never blend a return across the map.
-  const horde=32*16, objects=horde+387*10, end=objects+112*4;
+  const {walkers,predators}=BlackwoodDirector.caps;
+  const infectedSlots=walkers+predators;
+  const horde=32*16, objects=horde+infectedSlots*10, end=objects+112*4;
   const poses=new Float32Array(end+3), lastShot=[];
   function place(k,x,y,z,snap,blend) {
     if(snap || !poses[k] || Math.abs(poses[k+1]-x)+Math.abs(poses[k+2]-y)>12) blend=1;
@@ -248,7 +250,7 @@
       place(k,x,y,z,poses[k+5]!==kind,blend);
       poses.set([angle,kind,variant,clip,once,hp],k+4);
     }
-    for(let i=0;i<387;i++) if(!visible.has(i)) poses[horde+i*10]=0;
+    for(let i=0;i<infectedSlots;i++) if(!visible.has(i)) poses[horde+i*10]=0;
     let count=0;
     const prop=p=>{ if(count<112) poses.set(p,objects+4*count++); };
     if(state.run) {

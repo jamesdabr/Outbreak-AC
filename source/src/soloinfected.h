@@ -1,5 +1,6 @@
 // Included in namespace solo after the Blackwood navigation helpers.
-enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, CRAWLER, WALKER_HP = 54, WALKER_CAP = 384, PREDATOR_CAP = 3, POOL = WALKER_CAP+PREDATOR_CAP };
+enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, CRAWLER, WALKER_HP = 54,
+       WALKER_CAP = solo_population::COMMON, PREDATOR_CAP = solo_population::PREDATORS, POOL = solo_population::TOTAL };
 struct infected : farmhand_actor
 {
     int retreatUntil = 0, lurkUntil = 0;
@@ -65,7 +66,7 @@ static bool belowLimit(int kind, int now)
     const int limits[][3] = {{WALKER_CAP,WALKER_CAP,WALKER_CAP},{1,2,2},{1,2,2},{0,1,2},{0,0,1},{5,10,14}};
     int count = 0;
     loopi(POOL) if(zombie(i).hp && zombie(i).kind == kind) ++count;
-    return count < limits[kind][phase];
+    return count < limits[kind][phase]*(kind == CRAWLER ? solo_population::SCALE : 1);
 }
 
 void resetinfected()
@@ -112,7 +113,7 @@ static bool safesite(int node, int owner, float height)
         if(eye.dist(point) < 32 || visible(eye, point)) return false;
     }
     if(camera1 && visible(camera1->o, point)) return false;
-    loopi(POOL) if(zombie(i).hp && zombie(i).o.dist(point) < 5) return false;
+    loopi(POOL) if(zombie(i).hp && zombie(i).o.squareddist(point) < 5*5) return false;
     return true;
 }
 
@@ -260,9 +261,8 @@ void directinfected()
     if(ready && now >= 6000 && now >= nextscan && now < outbreak_round::DURATION_MS && count < POOL)
     {
         nextscan = now + 3000;
-        // The Director can accept 16 new spawns at once. Include a few
-        // spare candidates and keep exit defenders separate from patrols.
-        const int perArea = 40;
+        // Leave spare candidates for rejected sites and the open escape lane.
+        const int perArea = 40*solo_population::SCALE;
         int offered[10] = {}, anchors[10] = {};
         auto sectorOf = [](const vec &foot)
         {
@@ -285,7 +285,7 @@ void directinfected()
             if(offered[sector] >= limit) continue;
             int start = (now/1000*137 + i*739) % nodecount;
             int tested = 0;
-            for(int j = 0; j < nodecount && tested < 96 && offered[sector] < limit; ++j)
+            for(int j = 0; j < nodecount && tested < 96*solo_population::SCALE && offered[sector] < limit; ++j)
             {
                 int node = (start + j*97) % nodecount;
                 const vec &p = nodes[node];

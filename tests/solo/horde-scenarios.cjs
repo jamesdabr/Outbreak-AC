@@ -4,7 +4,7 @@ const {observe,caps}=require('../../apps/player/director.js');
 const {create}=require('../../apps/player/telemetry.js');
 let frame;
 const d=observe(r=>frame=r,()=>1);
-function scan(time,{x=144,exits=15,actors=[],sites=20,commit=0,teams=1}={}) {
+function scan(time,{x=144,exits=15,actors=[],sites=80,commit=0,teams=1}={}) {
   d.begin(time,0,null);
   for(let id=0;id<teams;id++) {
     d.player(id,id,0,100,-1,[x,144,0]);
@@ -32,7 +32,7 @@ for(const [seconds,event,lo,hi,teams] of [
   [20,'LARGE HORDE',45,65,2],[30,'OVERRUN',70,100,2]]) {
   const wave=firing(seconds,teams);
   assert.equal(wave.event,event);
-  assert(wave.goal>=lo && wave.goal<=hi);
+  assert(wave.goal>=4*lo && wave.goal<=4*hi);
 }
 assert.equal(scan(43000,{teams:2,commit:16}).event,'OVERRUN');
 assert.equal(scan(46000,{teams:2}).event,'HORDE');
@@ -46,15 +46,15 @@ assert.equal(scan(21000).event,'PATROL');
 
 // Two passes, including an engine rejection. Count only accepted lanes.
 firing(10);
-let result=scan(20000,{exits:4,commit:13});
+let result=scan(20000,{exits:4,commit:52});
 assert.equal(result.approach.escape,2);
 assert.equal(result.approach.primary,0);
-assert.equal(result.approach.counts.reduce((a,b)=>a+b),13);
+assert.equal(result.approach.counts.reduce((a,b)=>a+b),52);
 assert(d.order(0).wave);
 d.activity(22500,144,144,false,0);
-result=scan(23000,{commit:16});
-assert.deepEqual(result.approach.counts,[12,5,0,3]);
-assert.equal(frame.accepted.length,7);
+result=scan(23000,{commit:64});
+assert.deepEqual(result.approach.counts,[48,20,0,12]);
+assert.equal(frame.accepted.length,28);
 assert.equal(frame.accepted.some(a=>a.lane===2),false);
 firing(10);
 assert.equal(scan(20000,{exits:0}).reason,'No verified escape route');
@@ -63,16 +63,16 @@ assert.equal(scan(20000,{exits:0}).reason,'No verified escape route');
 // one is inbound and only one of the two nearby idle bodies is reachable.
 const actors=[[0,12,0,true,false,true],[1,60,0,false,false,true],
   [2,96,1,false,false,false],[3,42,0,false,true,false],[4,43,1,false,true,false]];
-result=scan(20000,{actors,exits:4,commit:32});
+result=scan(20000,{actors,exits:4,commit:80});
 assert.equal(result.pressing,1);
 assert.equal(result.inbound,1);
 assert.deepEqual(frame.world.available,[3]);
 assert.deepEqual(frame.accepted.filter(a=>a.kind==='Redirect').map(a=>a.id),[3]);
-assert.equal(frame.accepted.length,17);
+assert.equal(frame.accepted.length,65);
 firing(10);
 const full=Array.from({length:caps.walkers},(_,i)=>[i,36,i%4,false,true,false]);
-scan(20000,{actors:full,exits:4,commit:32});
-assert.equal(frame.accepted.length,16);
+scan(20000,{actors:full,exits:4,commit:80});
+assert.equal(frame.accepted.length,64);
 assert(frame.accepted.every(a=>a.kind==='Redirect' && a.lane!==2));
 
 // A clean withdrawal after an exchange, with two infected pressing one player.

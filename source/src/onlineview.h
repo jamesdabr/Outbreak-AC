@@ -4,9 +4,10 @@
 // Browser presentation only. No local Director, loot simulation or AI runs
 // during an online round. The first row always belongs to the viewer.
 #include "farmhand.h"
+#include "solopopulation.h"
 namespace onlineview
 {
-    enum { SURVIVORS=32, INFECTED=387, PROPS=112 };
+    enum { SURVIVORS=32, INFECTED=solo_population::TOTAL, PROPS=112 };
     struct survivor
     {
         float present,x,y,z,yaw,moving,hp,shot,life,team,eye,gun,first,second,slot,sequence;

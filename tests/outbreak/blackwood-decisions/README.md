@@ -26,7 +26,7 @@ The [PvP checks](cases.cpp) hold positions fixed while changing the candidate li
 
 ### Matched Blackwood rounds
 
-We ran the same six seeds per mode on `fb3a1a15` and the P4 build. The exit matched in every pair. Use the [pressure study commands](#reproduce) with the current recorder and each version of the engine to compare builds. The earlier [retreat study](COMPARISON.md) used a different baseline.
+We ran the same six seeds per mode on `fb3a1a15` and the P4 build `5fe876bc`. The exit matched in every pair. Use the [pressure study commands](#reproduce) with the current recorder and each version of the engine to compare builds. The earlier [retreat study](COMPARISON.md) used a different baseline.
 
 | Across 12 rooms | Before | P4 |
 | --- | ---: | ---: |
@@ -129,7 +129,7 @@ The runner also checks close-range spacing, teammate and pact eligibility, idle 
 
 ## Pressure study
 
-[Measured decisions, approaches and full rooms](PRESSURE.md) record the current behavior. The [comparison](COMPARISON.md) uses the collision fix at `b75dba70` as the baseline. The study separates a CPU’s first order, its subsequent movement and the outcome of a full match.
+[Measured decisions, approaches and full rooms](PRESSURE.md) record P4 at `5fe876bc`, with the previous 384 common infected limit. Use that revision to reproduce the report. Running the same commands on the larger population shows changes from that baseline. The [comparison](COMPARISON.md) uses the collision fix at `b75dba70` as the baseline. The study separates a CPU’s first order, its subsequent movement and the outcome of a full match.
 
 ### Reproduce
 

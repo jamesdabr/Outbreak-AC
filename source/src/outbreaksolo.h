@@ -1,6 +1,7 @@
 #include "solocombat.h"
 #include "solosupply.h"
 #include "solowalker.h"
+#include "solopopulation.h"
 // Included only by the browser solo build's embedded mode 22 server.
 // Slot zero is the local browser. CPU slots share its map and physics, but have
 // their own server weapons, team membership, life timers and extraction state.

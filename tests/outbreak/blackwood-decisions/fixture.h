@@ -43,6 +43,7 @@ template<typename... T> void publish(T...){}
 #include "solocombat.h"
 #include "solosupply.h"
 #include "solowalker.h"
+#include "solopopulation.h"
 #include "soloextraction.h"
 static const char* behindpath(const char *s){return s;}
 #include "outbreaklayout.h"

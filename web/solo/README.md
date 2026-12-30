@@ -126,11 +126,11 @@ The Director groups survivors within 80 units of the final site across district 
 
 | Remaining competition | Exit defense |
 | --- | --- |
-| Contested | Multiple groups remain. Each additional squad on the approach adds three to the target. |
-| Squad | A single group has multiple survivors left. The Director can pair a Brute with a Screamer and raise the target by five at each defense milestone. |
-| Solo | One survivor remains. The Director favors approaches ahead of a moving runner, can send a Stalker to intercept, and raises the target by five per milestone. |
+| Contested | Multiple groups remain. Each additional squad on the approach adds 12 to the target. |
+| Squad | A single group has multiple survivors left. The Director can pair a Brute with a Screamer and raise the target by 20 at each defense milestone. |
+| Solo | One survivor remains. The Director favors approaches ahead of a moving runner, can send a Stalker to intercept, and raises the target by 20 per milestone. |
 
-The defense milestones are **40 and 20 seconds remaining** on the shared hold. Progress can decay back across a milestone. All three scenarios target 50–80 common infected. Each additional defender adds two to the target, each noise tier adds two, and each milestone adds five. Some Walkers anticipate a visible defender’s movement. Stopping, changing direction or breaking sight can foil them. The Director reassesses surviving groups without changing the locked seats. New exit waves stop at boarding. Existing infected keep attacking.
+The defense milestones are **40 and 20 seconds remaining** on the shared hold. Progress can decay back across a milestone. All three scenarios target 200–320 common infected. Each additional defender adds eight to the target, each noise tier adds eight, and each milestone adds 20. Some Walkers anticipate a visible defender’s movement. Stopping, changing direction or breaking sight can foil them. The Director reassesses surviving groups without changing the locked seats. New exit waves stop at boarding. Existing infected keep attacking.
 
 ## Blackwood map and match review
 
@@ -148,17 +148,17 @@ The Director listens for shots within 60 units of a standing survivor. It consid
 
 | Shots in the exchange | Sustained fire | Response | Common infected target |
 |---|---|---|---|
-| 0–5 | Under 5 seconds | Patrol and local investigation | 6–10 |
-| 6–15 | 5 seconds | Investigate | 8–12 |
-| 16–30 | — | Reinforce | 18–25 |
-| 31–60 | 10 seconds | Horde | 18–25 |
-| 61–100 | 20 seconds | Large horde | 30–45 |
-| Same large horde trigger | Multiple squads firing | Major engagement | 45–65 |
-| 101+ | 30 seconds | Overrun | 70–100 |
+| 0–5 | Under 5 seconds | Patrol and local investigation | 24–40 |
+| 6–15 | 5 seconds | Investigate | 32–48 |
+| 16–30 | — | Reinforce | 72–100 |
+| 31–60 | 10 seconds | Horde | 72–100 |
+| 61–100 | 20 seconds | Large horde | 120–180 |
+| Same large horde trigger | Multiple squads firing | Major engagement | 180–260 |
+| 101+ | 30 seconds | Overrun | 280–400 |
 
-Periodic hordes aim for 18–25. A seeded surprise can escalate a firefight during Make the run. The Director chooses an open escape direction on the navigation grid and keeps that lane out of the new wave. It aims for 60% of assignments along the main approach, 25% on one flank and 15% on the other. If an approach lacks safe sites, the other attack lanes can take more. Existing infected can still cross the escape lane.
+Periodic hordes aim for 72–100. A seeded surprise can escalate a firefight during Make the run. The Director chooses an open escape direction on the navigation grid and keeps that lane out of the new wave. It aims for 60% of assignments along the main approach, 25% on one flank and 15% on the other. If an approach lacks safe sites, the other attack lanes can take more. Existing infected can still cross the escape lane.
 
-One pass can request up to 16 new infected and 16 redirects. The engine validates hidden sites, clearance and routes. Accepted orders count toward the split, and partially filled waves can continue for up to 30 seconds. Available routes and the 384 common slots can leave a wave below target. Downs and revives do not suspend reinforcements. The Director still considers ammunition, health, armour, return eligibility, movement, nearby supplies and PvP when adjusting routine patrols.
+One pass can request up to 64 new infected and 64 redirects. The Director reserves up to 200 common slots for extraction starting at 05:30 remaining. The engine validates hidden sites, clearance and routes. Accepted orders count toward the split, and partially filled waves can continue for up to 30 seconds. Available routes and the 1,536 common slots can leave a wave below target. Downs and revives do not suspend reinforcements. The Director still considers ammunition, health, armour, return eligibility, movement, nearby supplies and PvP when adjusting routine patrols.
 
 **Reading a horde report.** Under **Settings → Director logs → Round review**, the first approach is the first sampled threat within 30 units or an earlier hit. Pursuit adds up consecutive samples of close pressure. Peak counts assigned infected within 15 units. A survivor moving at least 35 units after an approach counts as displaced. The CPU retreat count identifies displaced bots that actually chose to withdraw. Movement alone cannot establish why someone moved.
 
@@ -176,7 +176,7 @@ The Director counts everyone still in contention, including downed players and t
 
 The Director favors Stalkers against isolated runners, Screamers against stationary survivors and Brutes against clustered squads after Gather. It can direct the first approach. Each infected then tracks survivors independently. The Apex has a 20% chance to be eligible at extraction and needs a free Predator slot and a safe spawn site.
 
-Crawlers share the 384 common slots with Walkers. The Director aims for about 5%, 10% and 15% Crawlers across the three phases, favoring hidden sites ahead of moving survivors. The engine caps them at 5, 10 and 14 respectively. Only three Predators can be active in total. Check **Settings → Director logs** for movement restrictions, conversions, interrupts and how many infected responded to calls.
+Crawlers share the 1,536 common slots with Walkers. The Director aims for about 5%, 10% and 15% Crawlers across the three phases, favoring hidden sites ahead of moving survivors. The engine caps them at 20, 40 and 56 respectively. Only three Predators can be active in total. Check **Settings → Director logs** for movement restrictions, conversions, interrupts and how many infected responded to calls.
 
 ### Squad decisions and rivalries in Squads
 
@@ -322,7 +322,7 @@ Start a normal **Blackwood** solo round with `./play-browser.sh`. In the browser
 
 - `state` includes time in milliseconds, phase, revealed exit or null, team and life records, and a 3 × 3 regional summary. Positions are server foot coordinates. Missing or stale positions are null. Shots and downs cover the previous 15 seconds. Reloads do not count.
 - `world` describes the population used for this evaluation. Its actor list is captured before each decision. The embedded server checks distance, visibility, collision, route and population before committing a spawn.
-- `decisions` records recommendations and reasons by region. Check `accepted` for orders the engine actually executed. The 384 combined Walker and Crawler slots and three Predator slots apply across all regions, including pending allocations. The Apex uses one Predator slot and can appear at most once per round. These are provisional policy limits, not measured browser capacity.
+- `decisions` records recommendations and reasons by region. Check `accepted` for orders the engine actually executed. The 1,536 combined Walker and Crawler slots and three Predator slots apply across all regions, including pending allocations. The Apex uses one Predator slot and can appear at most once per round. These are provisional policy limits, not measured browser capacity.
 
 Run the generated scenarios from the repository root with Node.js. No package installation is needed.
 
@@ -331,5 +331,7 @@ node tests/solo/horde-scenarios.cjs
 node tests/solo/director-scenarios.cjs
 node tests/solo/director-scenarios.cjs --json > /tmp/blackwood-director.json
 ```
+
+The default Director test covers every slot occupancy from zero to 1,536 with empty, partial and full reservations. Add `--exhaustive` to check every split between active and pending slots.
 
 The JSON includes the generated snapshots, simulated population and placement checks, and every proposed command. The simulator supplies regional occupants separately from idle Walkers available to move. Each spawn site represents a distinct prevalidated slot. These generated cases run independently of live matches.

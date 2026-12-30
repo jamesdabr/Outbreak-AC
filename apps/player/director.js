@@ -1,7 +1,10 @@
 // Blackwood solo policy. The embedded server validates and commits each order.
 (function () {
   'use strict';
-  const caps = Object.freeze({walkers: 384, predators: 3, apexPerRound: 1});
+  // Common infected only. Keep the trigger thresholds, timing and special
+  // infected independent of the number of bodies in each response.
+  const commonScale = 4;
+  const caps = Object.freeze({walkers: 384*commonScale, predators: 3, apexPerRound: 1});
   const seats = typeof module !== 'undefined' && module.exports
     ? require('../../assets/manifests/rosters.json') : globalThis.outbreakRosters;
   const rosterSize = rogues => rogues ? seats.rogues : seats.squads;
@@ -242,9 +245,9 @@
     let population=walkers, crawlers=used.Crawler||0;
     // Keep the cost of a single server update bounded even during an overrun.
     // Large waves continue across subsequent scans until filled or expired.
-    let spawnBudget = 16, redirectBudget = 16;
+    let spawnBudget = 16*commonScale, redirectBudget = 16*commonScale;
     const reserveExit = world.live && now >= 570000;
-    let reserved = reserveExit ? Math.max(0,50-(world.local.Exit || 0)) : 0;
+    let reserved = reserveExit ? Math.max(0,50*commonScale-(world.local.Exit || 0)) : 0;
     let specialReserve = reserveExit && !world.localPredators?.Exit ? 1 : 0;
     let hordeDue = world.live && now >= world.nextHorde;
     let surge = !overrunUsed && state.rolls.overrun <= 10 && state.phase !== 'Gather';
@@ -255,7 +258,9 @@
     if(!active.length) return [hold('No active players with fresh positions')];
     return active.map(([key,r,pace]) => {
       const commands = [];
-      const decision = (event, reason) => ({region:key, event, reason, commands,...(pace ? {pace} : {})});
+      // The review log shows the bias in the same units as the final target.
+      const decision = (event, reason) => ({region:key, event, reason, commands,
+        ...(pace ? {pace:{...pace,goalDelta:pace.goalDelta*commonScale}} : {})});
       const atExit = key === 'Exit';
       const finale=atExit && match?.mode ? match : null;
       if(finale?.beat==='Boarding') return decision('HOLD','Boarding open');
@@ -273,7 +278,7 @@
       const sameFight=prior && (!prior.center || distance(center,prior.center)<=60) &&
         (!prior.gunfire || noise.level>=prior.level);
       const continuing = sameFight && prior.event !== 'HUNT' && prior.until > now && prior.remaining > 0 &&
-        nearby < prior.goal && (!rising || noise.goal < prior.goal);
+        nearby < prior.goal && (!rising || noise.goal*commonScale < prior.goal);
       if(pace && !atExit && !continuing && noise.level<3) {
         if(regroup && !pace.rearming) Object.assign(pace,{beat:'Relief',reason:'Early losses',goalDelta:Math.min(-2,pace.goalDelta)});
         else if(match?.beat==='Build' && pace.goalDelta>=0)
@@ -282,7 +287,7 @@
           Object.assign(pace,{beat:'Build',reason:match.beat,goalDelta:2});
       }
       const build = !pace || pace.goalDelta>=0;
-      const periodic = !continuing && hordeDue && build && !atExit && noise.level < 3 && r.active.length >= 2 && nearby < 15;
+      const periodic = !continuing && hordeDue && build && !atExit && noise.level < 3 && r.active.length >= 2 && nearby < 15*commonScale;
       const target = r.active.length === 1 && state.players.find(p => p.id === r.active[0]);
       const isolated = state.phase === 'Make the run' && target && !target.restrained &&
         state.players.every(p => p.id === r.active[0] || p.life !== 'active' ||
@@ -295,7 +300,7 @@
           if(pace) pace.reason=finale.mode+' · '+['Approach','Pressure','Last push'][finale.step];
         }
       } else if(continuing) {
-        ({level,event,goal} = prior);
+        ({level,event} = prior);
       } else if(periodic) {
         event = 'HORDE';
         goal = Math.min(25,Math.max(18,15+2*(r.active.length-1)+2*(r.squads.length-1)));
@@ -320,6 +325,9 @@
       const blocked = [];
       if(!atExit && event==='INVESTIGATE') goal=Math.max(8,Math.min(12,goal));
       if(!atExit && event==='REINFORCE') goal=Math.max(18,Math.min(25,goal));
+      // Stored responses, inbound actors and reservations use real headcounts.
+      // Continue an existing wave without multiplying its remaining target again.
+      goal = continuing && !atExit ? prior.goal : goal*commonScale;
       const wave=/HORDE|OVERRUN/.test(event);
       const directed=wave && world.routed;
       const offers=[];
@@ -376,7 +384,9 @@
         if(!selected.length) return;
         if(kind==='Walker' && world.live) {
           population+=selected.length;
-          const quota=Math.round(population*[.05,.10,.15][phase]);
+          // Match the per-phase engine limits so a full Crawler quota
+          // leaves the remaining safe sites available to Walkers.
+          const quota=Math.min([5,10,14][phase]*commonScale,Math.round(population*[.05,.10,.15][phase]));
           const count=Math.min(selected.length,Math.max(0,quota-crawlers));
           if(count) {
             // Favor safe sites ahead of moving survivors. The engine checks
