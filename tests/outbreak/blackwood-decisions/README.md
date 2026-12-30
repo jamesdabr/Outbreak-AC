@@ -12,7 +12,34 @@ The tests exercise the Blackwood Solo decision tree for Squads and Rogues. The f
 - In T06, at 79 HP, three profiles leave the nearby kit for a teammate at 11 HP. Opportunistic pursues it. An unarmed bot can now seek a visible dropped gun before it comes into pickup range.
 - In E09, the bot defends the exit once the pursuers are gone. Previously, a retreat could outlast the match.
 
-All four styles agreed on a full tactical decision in 25 of 40 cases, up from 20 after the collision fix. This measure includes timers. Looking only at the action name, agreement rose from 31 to 33 cases.
+All four styles now agree on a full tactical decision in 26 of 40 cases, including timers. They agree on the action name in 35 cases. In I05 the unarmed Aggressive CPU looks for a gun. In E05 every profile defends without firing at a neutral rival when both can leave.
+
+## P4 CPU PvP
+
+[Encounter rules](../../../source/src/solorelations.h) run after [the visibility scan](../../../source/src/solofactions.h). Only trusted teammates or pact partners within 32 units who can see the CPU and are ready to fire count as backup. The CPU groups visible rivals by squad or pact and counts nearby drawn weapons. A direct attacker has target priority for four seconds. The existing one-minute grudge still applies, and an imminent infected attack can interrupt the exchange.
+
+- **Gather** allows neutral survivors to pass. An aggressive CPU may open fire within 12 units of a rival when both are at the same supply hub.
+- **Make the Run** gives the four profiles different reasons to contest a supply hub, live cache, usable terminal or publicly announced candidate. An outnumbered CPU can step away. A CPU engaging a rival can approach diagonally, strafe or open a gap while facing its target.
+- **Extraction** compares remaining seats with standing survivors. Local numbers, reputation and proximity to the ring influence who shoots first. With one seat left, even a cautious CPU contests a rival in the ring. Boarding still takes priority and restricts fire to rivals within eight units.
+
+The [PvP checks](cases.cpp) hold positions fixed while changing the candidate list, a cache, terminal availability, backup, sightlines, time since damage, seat count and pact status. The [room results](PRESSURE.md#cpu-firefights) count distinct pairs and exchanges across the full match.
+
+### Matched Blackwood rounds
+
+We ran the same six seeds per mode on `fb3a1a15` and the P4 build. The exit matched in every pair. Use the [pressure study commands](#reproduce) with the current recorder and each version of the engine to compare builds. The earlier [retreat study](COMPARISON.md) used a different baseline.
+
+| Across 12 rooms | Before | P4 |
+| --- | ---: | ---: |
+| Rival pairs during Gather | 329 | 81 |
+| Rival pairs during Make the Run | 668 | 728 |
+| Midgame pairs first engaging near a site | 85 | 209 |
+| Midgame pairs firing both ways | 514 | 546 |
+| Rival pairs during Extraction | 417 | 338 |
+| Entered the ring | 207/260 | 236/260 |
+| Escaped in Squads | 9/80 | 13/80 |
+| Escaped in Rogues | 30/180 | 62/180 |
+
+Boarding opened in all 12 rooms on both builds. More Rogues reached the ring and escaped, while Squads ring entries were almost unchanged (67 to 66). The next human playtest should check whether the extra survivors make the defense feel contested or fewer firefights make boarding too easy. The sample includes CPU opponents only. Each pair counts once per room and phase, even after redeployment. See [the measurement definition](PRESSURE.md#cpu-firefights) for how location and fire attempts are counted.
 
 ## Retreats and extraction
 
@@ -38,7 +65,7 @@ The optional `--encounters` run adds 40 short situations in [encounters.h](encou
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Standard | 72.9% | 87.8% | 96.9% | 62.6% | 98.1% |
 | Faster Walkers | 76.5% | 25.9% | 96.9% | 46.2% | 78.0% |
-| Lower accuracy | 57.1% | 88.1% | 96.9% | 53.5% | 97.5% |
+| Lower accuracy | 57.0% | 88.1% | 96.9% | 53.5% | 97.5% |
 | Slower survivors | 75.2% | 68.1% | 96.4% | 63.0% | 89.0% |
 | Six starting rounds | 14.5% | 86.0% | 96.9% | 58.0% | 97.5% |
 
@@ -157,7 +184,7 @@ Each room JSON has the seed, Director seed, site, capacity, winners and four ord
 | --- | --- |
 | `decisions` | time, CPU, action, visible infected within 25, chasing, nearest distance, ammo, leader gap |
 | `moments` | time, defense remaining, boarding open, CPU list. Each CPU has ID, faction, life, HP, gun, X, Y and movement input |
-| `events` | time, kind, actor, target, value, detail. Presence events carry occupancy and remaining defense time |
+| `events` | time, kind, actor, target, value, detail. Presence events carry occupancy and remaining defense time. `cpuAim` records target distance and a return-fire flag. `stance` and `reputation` track squad decisions |
 | `waves` | time, common infected, special infected, accepted orders, accepted horde or overrun orders |
 
-Life codes are 0 standing, 1 downed, 2 eliminated, 3 extracted and 4 returning. The movement flag records a command. Use successive coordinates to measure progress. [study.py](study.py) validates coverage and room consistency, writes `rooms.csv` and `bots.csv` beside the native traces, and prints the report. The stalled-bot check uses horizontal positions rounded to hundredths. It cannot resolve a particular obstacle or a height mismatch.
+Life codes are 0 standing, 1 downed, 2 eliminated, 3 extracted and 4 returning. The movement flag records a command. Use successive coordinates to measure progress. [study.py](study.py) validates coverage and room consistency, writes `rooms.csv`, `bots.csv` and `pvp.csv` beside the native traces, and prints the report. The stalled-bot check uses horizontal positions rounded to hundredths. It cannot resolve a particular obstacle or a height mismatch.

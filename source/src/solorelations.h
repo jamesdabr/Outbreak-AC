@@ -37,23 +37,56 @@ namespace solo_relations
         }
     };
 
-    inline reason assess(const pair &memory, int now, float distance, bool aggressive,
-                         bool opportunist, bool contested, bool scarce, bool nearExit,
-                         bool downed, bool vulnerable, int threat = UNKNOWN)
+    enum approach { AGGRESSIVE, CAUTIOUS, OPPORTUNIST, OBJECTIVE };
+    struct encounter
     {
-        if(now < memory.until) return RETALIATE;
-        if(downed) return PASS;
-        if(outbreak_round::exit_open(now) && scarce && nearExit) return SEATS;
-        if(threat >= HOSTILE && distance < (threat == RUTHLESS ? 40 : 28))
+        int style = CAUTIOUS, threat = UNKNOWN;
+        int friendly = 1, opposing = 1;
+        int standing = 0, seats = 0;
+        bool retaliation = false, downed = false, vulnerable = false;
+        bool rebuilding = false, contested = false, nearExit = false, inRing = false;
+    };
+
+    inline reason assess(const encounter &e, int now, float distance)
+    {
+        if(e.retaliation) return RETALIATE;
+        if(e.downed) return PASS;
+        const bool aggressive = e.style == AGGRESSIVE;
+        const bool outnumbered = e.friendly < e.opposing;
+        const bool advantage = e.friendly > e.opposing;
+        const bool exit = outbreak_round::exit_open(now);
+        // Pressure on the approach depends on the actual shortage. Inside
+        // the ring even a cautious survivor will contest the last seat.
+        if(exit && e.nearExit && e.seats > 0 && e.standing > e.seats)
         {
-            if(vulnerable || (threat == RUTHLESS && !aggressive && distance > 12)) return AVOID;
+            const bool critical = e.seats == 1 || e.seats < e.friendly + e.opposing;
+            if(e.inRing && (critical || distance < 8)) return SEATS;
+            if(!e.vulnerable && (!outnumbered || critical) &&
+               (e.threat >= HOSTILE || (aggressive && distance < 36) ||
+                (e.style == OBJECTIVE && (e.inRing || critical)) ||
+                (e.style == OPPORTUNIST && (advantage || critical)) ||
+                (e.inRing && advantage))) return SEATS;
+        }
+        if(e.threat >= HOSTILE && distance < (e.threat == RUTHLESS ? 40 : 28))
+        {
+            if(e.vulnerable || (outnumbered && distance > 10) ||
+               (e.threat == RUTHLESS && !aggressive && !advantage && distance > 12)) return AVOID;
             return THREAT;
         }
-        if(vulnerable) return PASS;
-        if(threat == SUSPICIOUS && !aggressive && distance > 10) return PASS;
-        if(contested && ((aggressive && distance < 24) || (opportunist && distance < 12))) return SUPPLIES;
-        if(now >= outbreak_round::PHASE_MS && ((aggressive && distance < 36) ||
-           (opportunist && distance < 20))) return ENCOUNTER;
+        if(e.vulnerable || exit) return PASS;
+        if(outnumbered) return distance < 24 ? AVOID : PASS;
+        if(e.rebuilding && distance > 10) return PASS;
+        if(now < outbreak_round::PHASE_MS)
+            return e.contested && aggressive && distance < 12 ? SUPPLIES : PASS;
+
+        // During the run, contest a shared destination more readily than
+        // a passing stranger. Cautious groups need backup or a warning.
+        if(e.contested && (aggressive || e.style == OBJECTIVE ||
+           (e.style == OPPORTUNIST && (advantage || distance < 22)) ||
+           (e.style == CAUTIOUS && (advantage || e.threat == SUSPICIOUS) && distance < 14)))
+            return SUPPLIES;
+        if((aggressive && distance < 26) ||
+           (e.style == OPPORTUNIST && advantage && distance < 16)) return ENCOUNTER;
         return PASS;
     }
 }

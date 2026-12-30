@@ -397,6 +397,7 @@ namespace solo
         client *frienddown = NULL, *enemy = NULL, *finish = NULL, *avoid = NULL;
         bool returning = false;
         client *distrusted = NULL;
+        contacts rivals;
         int allies = 0, opponents = 0;
         float rescue = 36, danger = 49, finishRange = plan.style == OPPORTUNIST ? 26 : 14;
         loopv(clients)
@@ -419,18 +420,34 @@ namespace solo
             }
             else if(blackwood && other->life.bleedend)
             {
-                if(distance < finishRange && visible(d.o,bodypoint(*other)) && hostile(c,*other,distance,now,avoid)) { finish = other; finishRange = distance; }
+                if(distance < finishRange && visible(d.o,bodypoint(*other))) rivals.observe(*other,distance);
             }
-            else if(!other->life.locked() && distance < 49 && getclient(i) &&
-                    (blackwood || distance < danger) &&
-                    visible(d.o, getclient(i)->o) &&
-                    (!blackwood || hostile(c,*other,distance,now,avoid)))
+            else if(!other->life.locked() && distance < danger && getclient(i) && visible(d.o,getclient(i)->o))
             {
+                if(blackwood) rivals.observe(*other,distance);
+                else { enemy = other; danger = distance; }
+            }
+        }
+        if(rivals.count)
+        {
+            rivals.exit.checkSeats(c,now);
+            loopv(clients) if(readyToCover(c,*clients[i],now)) ++rivals.backup;
+            loopi(rivals.count)
+            {
+                client *other = rivals.seen[i].other;
+                const float distance = rivals.seen[i].distance;
+                if(!hostile(c,*other,distance,now,avoid,rivals)) continue;
+                if(other->life.bleedend)
+                {
+                    if(distance < finishRange) { finish = other; finishRange = distance; }
+                    continue;
+                }
                 ++opponents;
-                if((returning || distance >= danger) && !(blackwood && b.incoming.recent(i,now))) continue;
+                const bool direct = b.incoming.recent(other->clientnum,now);
+                if(!direct && (returning || distance >= danger)) continue;
                 enemy = other;
                 danger = distance;
-                returning = blackwood && b.incoming.recent(i,now);
+                returning = direct;
             }
         }
         pressure local;
@@ -537,9 +554,23 @@ namespace solo
             }
             if(!board && !push && !threat && !retreat && b.guard < 0 && (!blackwood || control[c.clientnum].acid<0))
             {
-                if(blackwood) decide(c,b,now,"PvP",local,ammo);
-                if(!defending && danger > 15) d.move = 1;
-                else if(!defending && gun != GUN_KNIFE) d.strafe = (now/1300 + c.clientnum)%2 ? 1 : -1;
+                if(blackwood)
+                {
+                    decide(c,b,now,"PvP",local,ammo);
+                    if(!knife && !finishing)
+                    {
+                        // Approach obliquely, then move across the firing lane.
+                        // Split adjacent squad slots onto opposite sides.
+                        const int slot = ob_browser_map::rogues ? c.clientnum : c.clientnum/OUTBREAK_TEAM_COUNT;
+                        vec lane(-delta.y,delta.x,0);
+                        if(slot%2) lane.mul(-1);
+                        if(danger > 20) lane.add(delta);
+                        else if(danger < 10) lane.sub(delta);
+                        evade(d,b,local,lane,false,now,NULL,defending ? DEFEND_RING : FREE_MOVE);
+                    }
+                }
+                else if(danger > 15) d.move = 1;
+                else if(!knife) d.strafe = (now/1300 + c.clientnum)%2 ? 1 : -1;
                 return;
             }
         }
@@ -567,9 +598,8 @@ namespace solo
             vec away = vec(c.state.o).sub(avoid->state.o);
             d.yaw = atan2f(away.y,away.x)/RAD + 90;
             d.pitch = 0;
-            d.move = 1;
-            d.strafe = (c.clientnum & 1) ? 1 : -1;
             decide(c,b,now,"avoid squad",local,ammo);
+            evade(d,b,local,away,true,now);
             return;
         }
         int here = nearest(c.state.o);

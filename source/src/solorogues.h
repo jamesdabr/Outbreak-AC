@@ -72,13 +72,15 @@ static void updatePacts(int now)
         {
             const float yaw=(getclient(j)->yaw-90)*RAD;
             const vec forward(cosf(yaw),sinf(yaw),0);
+            seatContest local;
+            local.checkSeats(*clients[j],now);
             float best=.82f;
             loopv(clients) if(i!=j && (i<humanPlayers || independentPlans[i].style!=AGGRESSIVE) &&
                               canPact(j,i,now,solo_pacts::RANGE))
             {
                 vec delta=vec(clients[i]->state.o).sub(clients[j]->state.o);
-                client *avoid=NULL;
-                if(i>=humanPlayers && hostile(*clients[i],*clients[j],delta.magnitude(),now,avoid)) continue;
+                // Keep CPU offers consistent with the truce in hostile().
+                if(i>=humanPlayers && local.scarce(*clients[i])) continue;
                 float score=forward.dot(delta)/max(.01f,sqrtf(delta.sqrxy()));
                 if(score>best) { best=score; offer=i; }
             }

@@ -145,6 +145,8 @@ void reset(int n,int style,int seed){
     solo_run::state=solo_run::roundstate();
     solo_director::defense=solo_director::defenseClock();
     solo_director::seats=8;
+    solo_director::rebuilding=false;
+    solo_director::alternate=0;
     for(auto& line:solo_director::relations)for(auto& v:line)v={};
     for(auto& v:solo_director::standings)v={};
     sololoot::loose.clear();
@@ -584,6 +586,115 @@ void checkCommitment(int style){
     }
 }
 
+// Use the live scan, targeting, fire and movement path. A pose near the
+// first candidate stays fixed while its public status changes.
+void checkPvP(){
+    using namespace solo_director;
+    auto sighting=[](int style,int time){
+        reset(E05,style,0);
+        setClock(time);
+        sg->outbreakexit=vec(320,504,0); // B and C remain at 07:00
+        add(2,16,0,TEAM_GREEN);
+    };
+    sighting(OBJECTIVE,299999);thinkNow();
+    assert(aimed<0);
+    sighting(OBJECTIVE,300000);thinkNow();
+    assert(aimed==2 && body.strafe);
+    sighting(OBJECTIVE,480000);thinkNow();
+    assert(aimed<0);
+    sighting(OBJECTIVE,500000);solo_run::state.cache=4;thinkNow();
+    assert(aimed==2);
+    sighting(OBJECTIVE,500000);solo_run::state.cache=5;thinkNow();
+    assert(aimed<0);
+    sighting(OBJECTIVE,400000);rebuilding=true;thinkNow();
+    assert(aimed<0);
+
+    // Sharing a terminal matters only while the CPU can still use it.
+    reset(S01,OBJECTIVE,0);setClock(400000);
+    solo_run::state.hub=0;solo_run::state.recon=2;
+    const vec terminal=solo_run::position(solo_run::RECON);
+    auto& rival=add(2,16,0,TEAM_GREEN);
+    bot.state.o=terminal;rival.state.o=vec(terminal).add(vec(16,0,0));
+    assert(contestedSite(bot,rival,clockMs));
+    solo_run::state.secured[solo_run::intelOwner(bot)]=true;
+    assert(!contestedSite(bot,rival,clockMs));
+    bot.state.o=solo_run::position(solo_run::SIREN);
+    rival.state.o=vec(bot.state.o).add(vec(16,0,0));
+    assert(contestedSite(bot,rival,clockMs));
+    solo_run::state.ready=clockMs+5000;
+    assert(!contestedSite(bot,rival,clockMs));
+
+    // A healthy shooter moves diagonally to close a long gap, then
+    // opens space at close range without turning away from the rival.
+    for(int gap : {8,25}){
+        reset(E05,AGGRESSIVE,0);setClock(400000);add(2,gap,0,TEAM_GREEN);thinkNow();
+        assert(aimed==2 && body.strafe && body.move==(gap==8 ? -1 : 1));
+        assert(fabsf(body.yaw-90)<.01f);
+    }
+
+    // A second armed rival changes the first decision even when scanned
+    // last. A trusted, ready teammate can restore parity.
+    sighting(AGGRESSIVE,400000);add(3,18,7,TEAM_GREEN);thinkNow();
+    assert(aimed<0 && !std::strcmp(mind.action,"avoid squad"));
+    sighting(AGGRESSIVE,400000);add(3,18,7,TEAM_GREEN);add(4,0,12);thinkNow();
+    assert(aimed==2);
+    sighting(AGGRESSIVE,400000);add(3,18,7,TEAM_GREEN);add(4,0,12);
+    arm(4,GUN_KNIFE,1,0);thinkNow();
+    assert(aimed<0);
+    sighting(AGGRESSIVE,400000);add(3,18,7,TEAM_GREEN);add(4,0,12);
+    conduct[4].death(clockMs);thinkNow();
+    assert(aimed<0);
+    sighting(AGGRESSIVE,400000);add(3,18,7,TEAM_GREEN);add(4,0,40);thinkNow();
+    assert(aimed<0);
+    sighting(AGGRESSIVE,400000);add(3,18,7,TEAM_GREEN);
+    opponentHit(bot,roster[3],10);thinkNow();
+    assert(aimed==3); // the attacker, even though 2 is closer
+    sighting(AGGRESSIVE,400000);roster[2].life.bleedend=clockMs+5000;thinkNow();
+    assert(aimed<0);
+    sighting(AGGRESSIVE,400000);bot.state.health=30;thinkNow();
+    assert(aimed<0);
+    sighting(AGGRESSIVE,400000);walker(4,0);thinkNow();
+    assert(aimed<0);
+    reset(S06,AGGRESSIVE,0);setClock(400000);add(2,16,0,TEAM_GREEN);
+    opponentHit(bot,roster[2],10);thinkNow();
+    assert(aimed<0); // wall between us, even after being hit
+
+    // Active contact takes priority for four seconds, squad memory for
+    // one minute. A neutral encounter after expiry is safe again.
+    for(int age : {59999,60000}){
+        reset(S01,CAUTIOUS,0);add(2,16,0,TEAM_GREEN);
+        opponentHit(bot,roster[2],10);setClock(clockMs+age);thinkNow();
+        assert((aimed==2)==(age<60000));
+    }
+    for(int style=AGGRESSIVE;style<=OBJECTIVE;style++){
+        reset(E05,style,0);scene(E05,0);seats=2;thinkNow();
+        assert(aimed<0);
+        reset(E05,style,0);scene(E05,0);seats=2;sg->outbreakwinners=1;thinkNow();
+        assert(aimed==2 && (body.move || body.strafe));
+        reset(E04,style,0);scene(E04,1);thinkNow();
+        assert(aimed<0 && !std::strcmp(mind.action,"board"));
+        reset(E04,style,0);scene(E04,0);thinkNow();
+        assert(aimed==2 && !std::strcmp(mind.action,"board"));
+    }
+
+    // In Rogues only a pact joins survivors. Shared colors grant neither
+    // support nor hostility. Breaking the pact overrides the normal truce.
+    reset(I01,AGGRESSIVE,0);add(2,16,0,TEAM_RVSF);add(3,18,7,TEAM_RVSF);thinkNow();
+    assert(aimed==2);
+    reset(I01,AGGRESSIVE,0);add(2,16,0,TEAM_RVSF);add(3,18,7,TEAM_RVSF);
+    assert(pacts.join(2,3,clockMs));thinkNow();
+    assert(aimed<0);
+    reset(I01,OBJECTIVE,0);add(0,16,0,TEAM_CLA);
+    bot.state.o=vec(500,456,0);roster[0].state.o=vec(516,456,0);
+    body.o=vec(500,456,4.5f);bodies[0].o=vec(516,456,4.5f);
+    thinkNow();assert(offerSeen==subject && aimed<0);
+    seats=1;setClock(600000);thinkNow();assert(offerSeen<0 && aimed==0);
+    reset(I01,CAUTIOUS,0);add(0,16,0,TEAM_CLA);assert(pacts.join(subject,0,clockMs));
+    thinkNow();assert(aimed<0);
+    opponentHit(bot,roster[0],1);thinkNow();
+    assert(aimed==0 && solopartner(subject)<0);
+}
+
 // These invariants run even when intentionally recording a new snapshot.
 void checkJudgement(int style){
     using namespace solo_director;
@@ -672,6 +783,7 @@ int main(int argc, char **argv){
     }
     checkHandling();
     checkContacts();
+    checkPvP();
     for(int style=AGGRESSIVE;style<=OBJECTIVE;style++){
         checkCommitment(style);
         checkMovement(style);

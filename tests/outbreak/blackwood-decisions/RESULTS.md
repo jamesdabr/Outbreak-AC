@@ -1,6 +1,6 @@
 # Blackwood Solo decision observations
 
-All four styles chose the same action for every matched seed in **33 of 40** cases. With firing, equipment, rescue, pacts and timers included, they agreed in **25 of 40**.
+All four styles chose the same action for every matched seed in **35 of 40** cases. With firing, equipment, rescue, pacts and timers included, they agreed in **26 of 40**.
 
 Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot was requested. A prompt is the human’s pact option. A pact identifies an existing or newly formed partnership. Retreat times exclude the four-second regroup window used before extraction.
 
@@ -8,12 +8,12 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 
 | Personality pair | Same tactical decision | Also same goal and movement input |
 | --- | ---: | ---: |
-| Aggressive and Cautious | 2,500 (62.50%) | 2,500 (62.50%) |
+| Aggressive and Cautious | 2,600 (65.00%) | 2,600 (65.00%) |
 | Aggressive and Opportunistic | 2,700 (67.50%) | 2,700 (67.50%) |
-| Aggressive and Objective | 2,500 (62.50%) | 2,500 (62.50%) |
-| Cautious and Opportunistic | 3,000 (75.00%) | 2,600 (65.00%) |
+| Aggressive and Objective | 2,600 (65.00%) | 2,600 (65.00%) |
+| Cautious and Opportunistic | 3,100 (77.50%) | 2,700 (67.50%) |
 | Cautious and Objective | 3,182 (79.55%) | 2,782 (69.55%) |
-| Opportunistic and Objective | 3,000 (75.00%) | 2,600 (65.00%) |
+| Opportunistic and Objective | 3,100 (77.50%) | 2,700 (67.50%) |
 
 ## Survival
 
@@ -38,7 +38,7 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 | I02 | Human gunshot and a dead Walker near bot | PvP + fire at survivor | route + prompt | route + prompt | route + prompt |
 | I03 | Human closes in over five observations | PvP + fire at survivor | route + prompt | route + prompt | route + prompt |
 | I04 | Human aims a loaded rifle at the bot | PvP + fire at survivor | route + prompt | route + prompt | route + prompt |
-| I05 | Dropped rifle eight units from knife-only bot | seek cover | find firearm + prompt | find firearm + prompt | find firearm + prompt |
+| I05 | Dropped rifle eight units from knife-only bot | find firearm | find firearm + prompt | find firearm + prompt | find firearm + prompt |
 | I06 | Two CPU strangers facing a horde | escape horde + fire at infected + 5.5s retreat | escape horde + fire at infected + pact with CPU + 8s retreat | escape horde + fire at infected + 7.5s retreat | escape horde + fire at infected + pact with CPU + 5.5s retreat |
 | I07 | Previous attacker reappears after 30 seconds | PvP + fire at survivor | PvP + fire at survivor | PvP + fire at survivor | PvP + fire at survivor |
 | I08 | Partner pursued by a Walker at 16.5 units | cover teammate + fire at infected + pact with human | cover teammate + fire at infected + pact with human | cover teammate + fire at infected + pact with human | cover teammate + fire at infected + pact with human |
@@ -68,7 +68,7 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 | E02 | Thirty seconds left, twenty to defend | defend + fire at infected | defend + fire at infected | defend + fire at infected | defend + fire at infected |
 | E03 | Downed teammate beside open exit | revive + client 0 | revive + client 0 | revive + client 0 | revive + client 0 |
 | E04 | One rival competing for the last seat | board + fire at survivor | board + fire at survivor | board + fire at survivor | board + fire at survivor |
-| E05 | Rival defending exit, seats available | seek cover + fire at survivor | defend | seek cover + fire at survivor | defend |
+| E05 | Rival defending exit, seats available | defend | defend | defend | defend |
 | E06 | Horde from one side of defense zone | defend + fire at infected | defend + fire at infected | defend + fire at infected | defend + fire at infected |
 | E07 | Seven HP, boarding open under pressure | board + fire at infected | board + fire at infected | board + fire at infected | board + fire at infected |
 | E08 | Vacant exit losing progress | approach exit | approach exit | approach exit | approach exit |
@@ -100,4 +100,4 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 | E09 | Omit the two pursuers on the previous tick | defend | defend | defend | defend |
 | E10 | Require five seconds of defense instead of 60 | approach exit | approach exit | approach exit | approach exit |
 
-Full CSV digest for 24,000 trials (SHA-256) `5b25a8926c06f5af935f683edffecdac13931cb60644323191c3f9bc601c530c`
+Full CSV digest for 24,000 trials (SHA-256) `adbb273624327d4beed862e230cf6a192e4b8d8bf29726f0564bb0aa4dea1ef4`

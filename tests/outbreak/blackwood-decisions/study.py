@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import runpy
 from collections import Counter, defaultdict
 from itertools import product
 from math import dist
@@ -14,6 +15,8 @@ PROFILES = ('Aggressive', 'Cautious', 'Opportunistic', 'Objective')
 LOADS = (0, 1, 2, 3, 5, 10, 15, 25, 50, 100)
 CLOCKS = (840, 660, 540, 420, 300, 180, 60, 30)
 EXITS = {(512, 456): 'Highway Gate', (320, 504): 'Helipad', (704, 504): 'Rail Yard'}
+layout = runpy.run_path(str(Path(__file__).resolve().parents[3]/'tools/content/checkpoint.py'))
+LANDMARKS = [p[:2] for key in ('HUBS', 'TERMINALS', 'EXITS') for p in layout[key]]
 
 
 def rows(filename):
@@ -260,15 +263,56 @@ def order_summary(groups, progress):
     table(['Starting order', 'Seconds', 'Closer', 'Within ±1', 'Farther', 'Mean gain (units)'], movement)
 
 
+def pvp(d):
+    # Count each pair once per phase and room, even across redeployments.
+    # Return fire within four seconds of damage is a separate, stricter signal.
+    positions = {t: {p[0]: p[5:7] for p in players} for t, _, _, players in d['moments']}
+    for start, phase in enumerate(('Gather', 'Make the Run', 'Extraction')):
+        shots = [e for e in d['events'] if e[1] == 'cpuAim' and e[0] // 300000 == start]
+        directed = {(a, b) for _, _, a, b, _, _ in shots}
+        assert all(a != b and min(a, b) >= 2 for a, b in directed)
+        pairs = set()
+        nearby = 0
+        for t, _, a, b, _, _ in shots:
+            pair = tuple(sorted((a, b)))
+            if pair in pairs:
+                continue
+            pairs.add(pair)
+            # Use the preceding sample in case boarding ends the match early.
+            pos = positions[max(1000, t//1000*1000)]
+            nearby += any(dist(pos[a], p) <= 40 and dist(pos[b], p) <= 40 for p in LANDMARKS)
+        yield dict(mode=d['mode'], seed=d['seed'], phase=phase, pairs=len(pairs), nearby=nearby,
+                   exchanged=len(directed)-len(pairs), attempts=len(shots),
+                   returns=sum(e[5] for e in shots))
+
+
+def pvp_summary(records):
+    totals = defaultdict(Counter)
+    for r in records:
+        totals[r['mode'], r['phase']].update({k: r[k] for k in ('pairs', 'nearby', 'exchanged', 'attempts', 'returns')})
+    print('\n## CPU firefights\n')
+    print('A pair counts once per match and phase when one CPU aims a firearm at the other. '
+          'Near a site counts pairs within 40 units of the same hub, terminal or exit at the one-second sample '
+          'preceding their first attempt. This measures location even when a site is inactive. '
+          'Both ways means each aimed at the other at least once that phase. Return fire counts attempts '
+          'against the most recent attacker within four seconds of taking damage. Attempts are recorded '
+          'before accuracy and obstruction checks. Each row combines six rooms.\n')
+    table(['Mode and phase', 'Pairs', 'Near a site', 'Both ways', 'Attempts', 'Return fire'],
+          ([f"{mode.title()} · {phase}", r['pairs'], r['nearby'], r['exchanged'], r['attempts'], r['returns']]
+           for (mode, phase), r in totals.items()))
+
+
 def rooms(folder, logs):
-    results, actors = [], []
+    results, actors, firefights = [], [], []
     groups, progress = defaultdict(Counter), defaultdict(Counter)
     for name in MODES:
         for seed in range(11, 17):
             d = json.loads((logs/f'{name.lower()}-{seed}.json').read_text())
             assert (d['mode'], d['seed']) == (name.lower(), seed)
             results.append(room(d, actors))
+            firefights.extend(pvp(d))
             sample_orders(d, groups, progress)
+    write_csv(folder/'pvp.csv', firefights)
     write_csv(folder/'rooms.csv', results)
     write_csv(folder/'bots.csv', actors)
     print(f"Across 12 matches, {sum(r['approach'] for r in results)} of {len(actors)} eligible bots "
@@ -311,6 +355,7 @@ def rooms(folder, logs):
     print(f"All-round Director samples with at least one accepted horde or overrun order appeared in "
           f"{sum(r['wave_samples'] > 0 for r in results)} of 12 rooms. These include redirects. "
           "An order does not establish that a horde reached a particular player.")
+    pvp_summary(firefights)
     order_summary(groups, progress)
 
 

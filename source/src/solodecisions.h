@@ -1,5 +1,8 @@
 // Blackwood Solo. Profiles change choices, never damage, movement or perception.
-enum approach { AGGRESSIVE, CAUTIOUS, OPPORTUNIST, OBJECTIVE };
+using solo_relations::AGGRESSIVE;
+using solo_relations::CAUTIOUS;
+using solo_relations::OPPORTUNIST;
+using solo_relations::OBJECTIVE;
 struct squadplan
 {
     int style, departure, rank;

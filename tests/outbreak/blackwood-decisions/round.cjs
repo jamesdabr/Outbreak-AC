@@ -17,7 +17,7 @@ Date.now = () => 1760000000000 + seed*1000000 + elapsed;
 const create = require(path.resolve(enginePath));
 const rolls = (Math.imul(seed+1,2654435761)>>>0);
 const decisions=[], moments=[], events=[], waves=[];
-const tracked=new Set(['presence','damage','down','out','revive','redeploy','board','extract',
+const tracked=new Set(['cpuAim','stance','reputation','presence','damage','down','out','revive','redeploy','board','extract',
   'pact','pactEnd','pactBroken','rogue','death','strategy','recon','siren','cache','queued','stall']);
 let exit=null;
 function report(r) {
