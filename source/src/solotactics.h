@@ -23,13 +23,16 @@ static void assignsquads(int now)
     // Stagger the start of the run. The objective squad departs first and
     // the cautious squad keeps scavenging for up to half of the phase.
     const int delay[] = { 35, 130, 80, 0 };
+    const auto departure = [&](int style) {
+        return outbreak_round::PHASE_MS + (delay[style]+rnd(20))*outbreak_round::PHASE_MS/300;
+    };
     if(ob_browser_map::rogues)
     {
         nextPair=0;
         loopi(SLOTS)
         {
             const int style=styles[roguePads[i]%4];
-            independentPlans[i]={style,outbreak_round::PHASE_MS+1000*(delay[style]+rnd(20)),rnd(3)};
+            independentPlans[i]={style,departure(style),rnd(3)};
         }
         return;
     }
@@ -38,7 +41,7 @@ static void assignsquads(int now)
     {
         squadplan &p = plans[i];
         p.style = styles[i];
-        p.departure = outbreak_round::PHASE_MS + (delay[p.style]+rnd(20))*outbreak_round::PHASE_MS/300;
+        p.departure = departure(p.style);
         p.rank = (p.style + offset) % OUTBREAK_TEAM_COUNT;
         solo_event("strategy", i, -1, p.style, p.departure);
     }

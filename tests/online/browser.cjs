@@ -77,7 +77,7 @@ async function run(rogues) {
     assert.equal(start.mode,rogues?'rogues':'squads');
     assert.equal(start.phase,'Gather');
     assert.equal(start.me.name,'Knife');
-    assert.equal(start.left+start.time,900000);
+    assert.equal(start.left+start.time,720000);
     const moved=()=>Array.from(b.frames.values()).find(f=>{
       const p=f.players[1], before=start.players[1];
       return p.shot && Math.hypot(p.x-before.x,p.y-before.y)>1 && a.frames.has(f.time);

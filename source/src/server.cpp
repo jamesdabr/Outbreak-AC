@@ -5359,7 +5359,7 @@ void serverslice(uint timeout)   // main server update, called from cube main lo
 
         //start next game
         if(sg->nextmapname[0]) startgame(sg->nextmapname, sg->nextgamemode);
-        else if(m_fourteam) { string map; copystring(map, sg->smapname); startgame(map, GMODE_OUTBREAKTEAMS, 15); }
+        else if(m_fourteam) { string map; copystring(map, sg->smapname); startgame(map, GMODE_OUTBREAKTEAMS); }
         else maprot.next();
         sg->nextmapname[0] = '\0';
         map_queued = false;

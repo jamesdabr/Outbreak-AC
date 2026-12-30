@@ -49,7 +49,7 @@ Once the exit is announced the CPU steers around infected while aiming independe
 
 | Time left | Movement and defense |
 | --- | --- |
-| 05:00 | Prefer fallback routes toward the exit. Limit a retreat to 2.5 seconds and keep healthy defenders in the ring. |
+| 04:00 | Prefer fallback routes toward the exit. Limit a retreat to 2.5 seconds and keep healthy defenders in the ring. |
 | 03:00 | Limit retreats to 1.6 seconds and shorten supply detours. |
 | 02:00 | Limit retreats to 0.9 seconds outside the ring. Only unarmed survivors seek supplies. |
 | 01:00 | Stop long retreats and supply detours. Keep dodging and shooting on the way in. |
@@ -129,7 +129,7 @@ The runner also checks close-range spacing, teammate and pact eligibility, idle 
 
 ## Pressure study
 
-[Measured decisions, approaches and full rooms](PRESSURE.md) record P4 at `5fe876bc`, with the previous 384 common infected limit. Use that revision to reproduce the report. Running the same commands on the larger population shows changes from that baseline. The [comparison](COMPARISON.md) uses the collision fix at `b75dba70` as the baseline. The study separates a CPU’s first order, its subsequent movement and the outcome of a full match.
+[Measured decisions, approaches and full rooms](PRESSURE.md) record P4 at `5fe876bc`, with the previous 384 common infected limit. Use that revision to reproduce the report. The current harness uses a 12-minute clock and the larger population. Both changes affect comparisons with that baseline. The [comparison](COMPARISON.md) uses the collision fix at `b75dba70` as the baseline. The study separates a CPU’s first order, its subsequent movement and the outcome of a full match.
 
 ### Reproduce
 
@@ -166,7 +166,7 @@ The focal bot starts with 100 HP, no armor, a 30-round rifle, no reserve and a k
 
 | Time remaining | Defense left | Observation window |
 | --- | --- | --- |
-| 05:00 | 60 seconds | 90 seconds |
+| 04:00 | 60 seconds | 90 seconds |
 | 01:00 | 20 seconds | 60 seconds |
 | 00:30 | Already open | 30 seconds |
 
@@ -178,7 +178,7 @@ Use `progress.csv` to compare time to the ring and retreat behavior. The first 1
 
 [round.cjs](round.cjs) runs the production WebAssembly match authority, generated Blackwood map and routes, Director, physics, damage, player combat, revives and extraction at 50 ms per tick. The two human slots disconnect after one tick, leaving 14 CPUs in Squads and 30 in Rogues. This removes idle human targets and leaves the first squad short. These runs omit live human decisions, browser rendering and networking. Each process starts without saved rotation history.
 
-Each room JSON has the seed, Director seed, site, capacity, winners and four ordered traces. Times are milliseconds elapsed. An early finish can jump directly to the results timestamp. Missing time is never filled with duplicate positions.
+Each room JSON has the seed, Director seed, site, capacity, winners and five ordered traces. Times are milliseconds elapsed. An early finish can jump directly to the results timestamp. Missing time is never filled with duplicate positions.
 
 | Array | Fields |
 | --- | --- |
@@ -186,5 +186,6 @@ Each room JSON has the seed, Director seed, site, capacity, winners and four ord
 | `moments` | time, defense remaining, boarding open, CPU list. Each CPU has ID, faction, life, HP, gun, X, Y and movement input |
 | `events` | time, kind, actor, target, value, detail. Presence events carry occupancy and remaining defense time. `cpuAim` records target distance and a return-fire flag. `stance` and `reputation` track squad decisions |
 | `waves` | time, common infected, special infected, accepted orders, accepted horde or overrun orders |
+| `missions` | time, event, survivor, site, value. The opening `ops` entry gives the recon and supply districts. A `taken` entry at sites 0–3 is a cache claim and 4–6 is salvage. |
 
 Life codes are 0 standing, 1 downed, 2 eliminated, 3 extracted and 4 returning. The movement flag records a command. Use successive coordinates to measure progress. [study.py](study.py) validates coverage and room consistency, writes `rooms.csv`, `bots.csv` and `pvp.csv` beside the native traces, and prints the report. The stalled-bot check uses horizontal positions rounded to hundredths. It cannot resolve a particular obstacle or a height mismatch.

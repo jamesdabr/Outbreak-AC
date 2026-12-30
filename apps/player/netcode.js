@@ -3,6 +3,7 @@
 (function(root) {
   'use strict';
   const VERSION=2, MS=5, SLICES=10, MAX_BATCH=5, HISTORY=128;
+  const {roundClock}=typeof module!=='undefined' && module.exports ? require('./director.js') : root.BlackwoodDirector;
   const FIRE=1, RELOAD=2, AID=4, JUMP=8, CROUCH=16, USE=32, DROP=64, SCOPE=128, TAP=256;
   const HELD=FIRE|AID|CROUCH|USE|SCOPE;
   const integer=(n,min,max)=>Number.isSafeInteger(n) && n>=min && n<=max;
@@ -20,7 +21,7 @@
   const fields=new Set(['type','life','seen','stamp','frames','reset','echo']);
   function validPacket(msg) {
     if(!msg || msg.type!=='controls' || !Object.keys(msg).every(k=>fields.has(k)) ||
-       !integer(msg.life,0,0x7fffffff) || !integer(msg.seen,0,900000) ||
+       !integer(msg.life,0,0x7fffffff) || !integer(msg.seen,0,roundClock.end) ||
        !integer(msg.stamp,0,0x7fffffff) || !Array.isArray(msg.frames) ||
        !integer(msg.frames.length,1,MAX_BATCH) ||
        ('echo' in msg && !integer(msg.echo,0,0x7fffffff)) ||

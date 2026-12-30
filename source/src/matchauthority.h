@@ -225,7 +225,7 @@ namespace match
 void match_start()
 {
     player1->clientnum=0;
-    startgame(ob_browser_map::name(),GMODE_OUTBREAKTEAMS,15,false);
+    startgame(ob_browser_map::name(),GMODE_OUTBREAKTEAMS,-1,false);
     loopi(humanPlayers)
     {
         client &c=addclient();

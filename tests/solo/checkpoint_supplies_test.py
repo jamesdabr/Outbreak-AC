@@ -1,5 +1,6 @@
 """Run with python3 -B -m unittest tests/solo/checkpoint_supplies_test.py."""
-from collections import Counter
+from collections import Counter, deque
+from functools import lru_cache
 from itertools import combinations, product
 from math import dist
 from unittest import TestCase, main
@@ -15,7 +16,7 @@ class BlackwoodSupplies(TestCase):
         site.build()
         # The generator verifies the clearance and connected route to every
         # pickup, spawn, hub and exit, including items inside buildings.
-        site.routes()
+        cls.nodes, cls.edges = site.routes()
         # The server indexes the final seven six-item caches by their position
         # in the pickup list. They are unavailable during ordinary scavenging.
         items = [(x, y, kind, tag) for x, y, _, _, kind, tag, *_ in map(cp.ENTITY.unpack, site.entities)
@@ -23,6 +24,38 @@ class BlackwoodSupplies(TestCase):
         count = len(cp.CACHE_OFFSETS) * len(cp.CACHE_LOAD)
         cls.public, cls.reserved = items[:-count], items[-count:]
         cls.site = site
+
+    def test_task_routes_from_every_pad(self):
+        # Match the engine's nearest node and six-unit walkable graph. Each
+        # pair must offer a first stop even to someone returning at 08:00.
+        @lru_cache(None)
+        def node(p):
+            return min(range(len(self.nodes)), key=lambda i: dist(self.nodes[i][:2], p[:2]))
+
+        def routes(p):
+            start = node(p)
+            distance = {start: 0}
+            queue = deque([start])
+            while queue:
+                here = queue.popleft()
+                for neighbor in self.edges[here]:
+                    if neighbor not in distance:
+                        distance[neighbor] = distance[here] + 6
+                        queue.append(neighbor)
+            return distance
+
+        squad_pads = [pad for group in cp.STARTS for pad in group]
+        for hub, radio in enumerate((1, 0, 3, 2)):
+            supply, intel = routes(cp.HUBS[hub]), routes(cp.TERMINALS[radio])
+            # At 10 units/s allow 54s from squad pads or 78s from Rogue pads.
+            for pads, budget in ((squad_pads, 540), (cp.ROGUE_STARTS, 780)):
+                for pad in pads:
+                    self.assertLessEqual(min(supply[node(pad)], intel[node(pad)]), budget, (hub, pad))
+            self.assertLessEqual(supply[node(cp.TERMINALS[hub])], 120)
+        for lost in cp.EXITS:
+            salvage = routes(lost)
+            for exit_site in cp.EXITS:
+                self.assertLessEqual(salvage[node(exit_site)], 480)
 
     def test_reserved_caches(self):
         centers = cp.HUBS + cp.EXITS

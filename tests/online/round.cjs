@@ -1,5 +1,5 @@
 // Exercise Quick Play through the production proxy. The engine tests advance
-// the entire round without making CI wait fifteen minutes of wall time.
+// the entire round without making CI wait twelve minutes of wall time.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -31,7 +31,7 @@ function survivor(name,mode) {
       assert.equal(msg.type,'state',msg.reason);
       assert.ok(msg.time>previous);
       previous=msg.time;
-      assert.equal(msg.time+msg.left,900000);
+      assert.equal(msg.time+msg.left,720000);
       assert.equal(msg.players.length,mode==='rogues'?32:16);
       const p=msg.players[slot];
       if(!start) {

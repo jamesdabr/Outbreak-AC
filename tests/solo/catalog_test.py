@@ -26,7 +26,7 @@ class CatalogTests(unittest.TestCase):
             self.assertIn(f'packages/textures/skymaps/steini/steini4_{face}.jpg', player)
 
     def test_mission_props_and_credits(self):
-        # These only load when recon and the siren appear, five minutes in.
+        # These only load when recon and the siren appear, four minutes in.
         missions = (ROOT / 'source/src/solomissions.h').read_text()
         names = re.findall(r'rendermodel\(\s*"(mapmodels/[^"]+)"', missions)
         self.assertTrue(names)

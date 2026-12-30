@@ -1,5 +1,7 @@
 // Local Command transmissions. Each recording has a duration and timed captions in ms.
 const BlackwoodRadio = (() => {
+  const {roundClock} = typeof module !== 'undefined' && module.exports
+    ? require('./director.js') : globalThis.BlackwoodDirector;
   const calls = {
     "ops": [8166, [180, "All units. Recon station and emergency siren marked on your map."], [4486, "Work the radio for an early update on evacuation routes."]],
     "cache": [4568, [180, "Emergency supplies located. Check your map. First come, first served."]],
@@ -12,7 +14,7 @@ const BlackwoodRadio = (() => {
   "threatGreen": [5418, [180, "All units, Command here. Green squad has engaged survivors. Approach with caution."]],
   "threatGold": [5347, [180, "All units, Command here. Gold squad has engaged survivors. Approach with caution."]],
     "gather": [9519, [180, "All surviving units, this is Command. Extraction is inbound."], [4106, "Location remains unconfirmed. Scavenge what you can and stay alive. Command out."]],
-    "three": [7128, [180, "All units, be advised. We've identified three possible extraction sites."], [4927, "Check your map. Ten minutes remaining."]],
+    "three": [4850, [180, "All units, be advised. We've identified three possible extraction sites."]],
     "two": [5963, [180, "Update from Command. We've lost one of the extraction sites."], [3803, "Two remain. Start moving, people."]],
     "confirmed": [11209, [180, "All units, evacuation is confirmed. Converge on the marked exit."], [4503, "Redeployment is no longer available. If you go down, your squad is your only way back. Good luck out there."]],
     "defend": [2947, [180, "Hold that position. We need sixty seconds."]],
@@ -96,7 +98,7 @@ const BlackwoodRadio = (() => {
     let lastWarning=-Infinity;
     function warn(team,time) {
       const id='threat'+team;
-      if(ended || !calls[id] || sent.has(id) || time-lastWarning<30000 || time>=840000) return;
+      if(ended || !calls[id] || sent.has(id) || time-lastWarning<30000 || time>=roundClock.end-60000) return;
       lastWarning=time;
       send(id);
     }
@@ -134,24 +136,24 @@ const BlackwoodRadio = (() => {
       clear();
     }
     function clock(time) {
-      if(ended || time>=900000) return;
-      if(time>=890000) send('ten');
-      else if(time>=840000) send('minute');
-      else if(time<300000) send('gather');
+      if(ended || time>=roundClock.end) return;
+      if(time>=roundClock.end-10000) send('ten');
+      else if(time>=roundClock.end-60000) send('minute');
+      else if(time<roundClock.run) send('gather');
     }
     function report(state,mask) {
       if(state.phase==='Results' || state.players.some(p=>p.id===0 && p.life==='extracted')) return stop();
       // Announce only sites the map has actually revealed to the player.
       if(mask===7) {
         send('three');
-        if(state.timeMs>=310000 && state.timeMs<330000) send('ops');
+        if(state.timeMs>=roundClock.run+10000 && state.timeMs<roundClock.run+30000) send('ops');
       }
       else if(mask && (mask & (mask-1))) send('two');
       else if(mask) send('confirmed');
       const offer=state.extraction;
       if(offer?.boarding && !offer.paused) {
         if(offer.remainingMs===0) send('board');
-        else if(!sent.has('minute') && state.timeMs<840000) send('defend');
+        else if(!sent.has('minute') && state.timeMs<roundClock.end-60000) send('defend');
       } else if(queue.includes('defend')) {
         queue.splice(queue.indexOf('defend'),1);
         sent.delete('defend');

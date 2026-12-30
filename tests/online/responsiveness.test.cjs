@@ -11,7 +11,7 @@ test('a timer wakeup on a 5 ms boundary never sends a future sample',()=>{
   log.flush(99.98,{time:50},1,()=>assert.fail('sampled before the event'));
   assert.ok(log.flush(100,{time:50},1,m=>Net.validPacket(m)));
   for(let i=0;i<5;i++)log.capture(120,1,-1,-359.99,89.99,511,3,-1,31);
-  assert.ok(log.flush(121,{time:900000,echo:2147483647},2147483647,m=>{
+  assert.ok(log.flush(121,{time:720000,echo:2147483647},2147483647,m=>{
     assert.ok(Buffer.byteLength(JSON.stringify(m))<=512);
     return Net.validPacket(m);
   }));

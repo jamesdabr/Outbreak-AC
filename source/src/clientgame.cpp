@@ -229,7 +229,7 @@ const char *outbreakroundhud()
 #else
     const int phaseleft = ((phase+1)*outbreak_round::PHASE_MS - elapsed + 999)/1000;
     formatstring(text)("%02d:%02d | %s %02d:%02d | %s", seconds/60, seconds%60, outbreak_round::name(phase), phaseleft/60, phaseleft%60,
-        roundextracted ? "Extracted - wait for results" : !roundexitset ? (outbreak_layout::configured(getclientmap()) ? "Exit revealed at 10:00 remaining" : "Exit not marked") : phase == outbreak_round::EXIT ? "Extraction OPEN" : "Extraction closed");
+        roundextracted ? "Extracted - wait for results" : !roundexitset ? (outbreak_layout::configured(getclientmap()) ? "Exit intel at 08:00 remaining" : "Exit not marked") : phase == outbreak_round::EXIT ? "Extraction OPEN" : "Extraction closed");
 #endif
     return text;
 }

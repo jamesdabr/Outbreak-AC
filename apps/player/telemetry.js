@@ -2,7 +2,7 @@
 // Combat callbacks are synchronous with the embedded server, before its next snapshot.
 const BlackwoodTelemetry = (() => {
   'use strict';
-  const {rosterSize} = typeof module !== 'undefined' && module.exports
+  const {rosterSize,roundClock} = typeof module !== 'undefined' && module.exports
     ? require('./director.js') : globalThis.BlackwoodDirector;
   const species = ['Walker','Stalker','Screamer','Brute','Apex','Crawler'];
   const weapons = ['knife','pistol','carbine','shotgun','SMG','sniper','rifle','grenade','akimbo'];
@@ -41,8 +41,8 @@ const BlackwoodTelemetry = (() => {
     function accountLife(p,time,life) {
       if(p.life==='active') {
         p.activeMs+=Math.max(0,time-p.accounted);
-        if(p.accounted<300000 && time>=300000) p.milestones+=50;
-        if(p.accounted<600000 && time>=600000) p.milestones+=100+(p.deaths===0?150:0);
+        if(p.accounted<roundClock.run && time>=roundClock.run) p.milestones+=50;
+        if(p.accounted<roundClock.exit && time>=roundClock.exit) p.milestones+=100+(p.deaths===0?150:0);
       }
       p.accounted=Math.max(time,p.accounted);
       p.life=life;

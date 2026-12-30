@@ -59,6 +59,22 @@ async function run(url) {
       pose(640,504,90);
       check(edge.hidden && document.querySelector('#radar .confirmed:not([hidden])'),'On-map exit');
 
+      const run={time:240000,recon:[440,234],reconSite:0,secured:false,publicAt:360000,
+        siren:[452,792],sirenSite:1,sounding:0,ready:0,cache:[512,818],cacheSite:1,
+        opens:270000,expiry:0,stock:0};
+      const task=name=>byId('dispatch').querySelector('.'+name);
+      Module.onRun(run,[{recon:384,siren:954,cache:1038}]);
+      check(task('cache').textContent.includes('~1038u · Shared supplies open in 30s'),'Cache preview');
+      check(task('recon').textContent.includes('~384u'),'Walking distance');
+      Module.onRun({...run,time:280000,secured:true,opens:0,stock:4,expiry:360000,
+        walk:{recon:0,siren:642,cache:654}});
+      check(task('recon').textContent.includes('Two exits remain'),'Immediate intel');
+      check(task('cache').textContent.includes('~654u · 4 items left · 80s'),'Online distance and stock');
+      Module.onRun({...run,time:375000,opens:0,cache:sites[2],cacheSite:6,expiry:465000,stock:6});
+      check(task('recon').hidden && task('cache').textContent.includes('Salvage'),'Salvage window');
+      Module.onRun(null);
+      check(byId('dispatch').hidden && !document.querySelector('.job'),'Task cleanup');
+
       const pings=n=>{
         for(const id of ['radar','world']) {
           const dots=byId(id).querySelectorAll('.shot');
@@ -90,7 +106,7 @@ async function run(url) {
       pings(0);
     });
     assert.deepEqual(errors,[]);
-    console.log('PASS Blackwood map headings, exit guidance and local gunfire on both maps');
+    console.log('PASS Blackwood map headings, task routes, exit guidance and local gunfire on both maps');
   } finally {
     await browser.close();
   }

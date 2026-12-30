@@ -3,7 +3,7 @@
 namespace lab::study {
 constexpr int width=101, extent=6*(width/2);
 constexpr int loads[]={0,1,2,3,5,10,15,25,50,100};
-constexpr int clocks[]={840,660,540,420,300,180,60,30}; // seconds left
+constexpr int clocks[]={660,540,420,360,240,180,60,30}; // seconds left
 enum Support { ALONE, NEAR, FAR, WOUNDED, DOWN, RETURNING };
 const char *supportNames[]={"alone","near","far","wounded","down","returning"};
 enum Pack { IDLE, CHASE, WOUNDED_PACK, WAVE };
@@ -108,16 +108,16 @@ void snapshots(){
         sample(f,s,"core");
     }
     // Isolate objective distance and teammate spacing. A single Rogue can
-    // have one partner. A waiting survivor is only possible before 05:00.
+    // have one partner. A waiting survivor is only possible before 04:00.
     for(bool rogue:{false,true})for(int style=0;style<4;style++)for(int n:loads){
-        for(int left:{300,180,60,30})for(int gap:{0,25,100,250,500}){
+        for(int left:{240,180,60,30})for(int gap:{0,25,100,250,500}){
             State s{rogue,style,left,n,ALONE,FRONT,CHASE};
             setupState(s);
             sg->outbreakexit=at(gap,0);
             sample(f,s,"zone",gap);
         }
         for(int left:clocks){
-            if(left>300){
+            if(left>240){
                 State s{rogue,style,left,n,RETURNING,FRONT,CHASE};
                 setupState(s);sample(f,s,"return");
             }
@@ -135,7 +135,7 @@ void snapshots(){
     // Recent hostility is set before the observation, not sent as fresh damage.
     const int guns[][2]={{GUN_KNIFE,1},{GUN_PISTOL,20},{GUN_SHOTGUN,7},{GUN_SNIPER,5},
                         {GUN_ASSAULT,30},{GUN_ASSAULT,12},{GUN_ASSAULT,3},{GUN_ASSAULT,0}};
-    for(bool rogue:{false,true})for(int style=0;style<4;style++)for(int left:{660,420,180,30})
+    for(bool rogue:{false,true})for(int style=0;style<4;style++)for(int left:{540,360,180,30})
     for(int n:{0,2,5})for(int hp:{100,75,50,25,10})for(auto& g:guns)
     for(int rival=0;rival<=2;rival++){
         State s{rogue,style,left,n,ALONE,FRONT,CHASE};
@@ -268,7 +268,7 @@ void run(){
     f<<dimensions<<",first,ring_ms,active_ms,retreat_ms,retreats,travel,best_gap,final_gap,outside_grid,"
         "shots,pair_cover_shots,attempts,hits,damage,revives,open_ms,boarded,mate_boarded,alive,mate_alive\n";
     for(bool rogue:{false,true})for(int style=0;style<4;style++)
-    for(int left:{300,60,30})for(int n:loads)for(auto mate:{ALONE,NEAR,FAR,DOWN})
+    for(int left:{240,60,30})for(int n:loads)for(auto mate:{ALONE,NEAR,FAR,DOWN})
     for(auto side:{FRONT,BACK,SURROUND})for(auto pack:{CHASE,WAVE})for(int seed:{51,52})
         episode(f,{rogue,style,left,n,mate,side,pack,false,seed});
     f.close();assert(f);

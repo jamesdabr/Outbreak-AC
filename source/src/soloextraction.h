@@ -1,7 +1,7 @@
 #ifndef OUTBREAK_SOLO_EXTRACTION_H
 #define OUTBREAK_SOLO_EXTRACTION_H
 
-#include "outbreakround.h"
+#include "solorun.h"
 
 namespace solo_director
 {
@@ -12,7 +12,7 @@ namespace solo_director
         const int phase = outbreak_round::phase(now);
         if(phase == outbreak_round::GATHER || phase == outbreak_round::RESULTS || actual < 0 || actual >= 3) return 0;
         if(phase == outbreak_round::EXIT) return 1 << actual;
-        if(now < outbreak_round::PHASE_MS*8/5) return 7;
+        if(now < solo_run::TWO_SITES) return 7;
         return (1 << actual) | (1 << ((actual+1+alternate)%3));
     }
 

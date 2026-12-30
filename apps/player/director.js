@@ -11,6 +11,9 @@
   const common = kind => kind==='Walker' || kind==='Crawler';
   const limits = {Stalker:[1,2,2],Screamer:[1,2,2],Brute:[0,1,2],Apex:[0,0,1]};
   const phases = ['Gather', 'Make the run', 'Attempt to exit', 'Results'];
+  // Elapsed milliseconds, matching outbreak_round and solo_run on the authority.
+  const phaseMs = 4*60*1000;
+  const roundClock = Object.freeze({run:phaseMs, pair:phaseMs*1.5, exit:phaseMs*2, end:phaseMs*3});
   const lives = ['active', 'downed', 'eliminated', 'extracted', 'waiting'];
   const sectors = ['NW','N','NE','W','Central','E','SW','S','SE'];
   const cell = n => Math.min(2, Math.max(0, Math.floor(n*3/1024)));
@@ -45,11 +48,11 @@
     const match={left,teams,mode,step,beat:'Steady'};
     if(phase===2) match.beat=stage===0 ? 'Boarding' : 'Finale';
     else if(phase<2 && roster.length===rosterSize(rogues) && left) {
-      const [low,high]=time<=180000 ? [13,16] : time<=300000 ? [10,14] :
-        time<=480000 ? [8,12] : [6,10];
+      const [low,high]=time<=phaseMs*3/5 ? [13,16] : time<=roundClock.run ? [10,14] :
+        time<=roundClock.pair ? [8,12] : [6,10];
       const equivalent=left*16/roster.length;
       match.beat=left===1 ? 'Last survivor' : teams===1 ? 'Last squad' :
-        equivalent<low || (time<300000 && teams<3) ? 'Regroup' : equivalent>high ? 'Build' : 'Steady';
+        equivalent<low || (time<roundClock.run && teams<3) ? 'Regroup' : equivalent>high ? 'Build' : 'Steady';
     }
     return match;
   }
@@ -275,7 +278,7 @@
     const {walkers, predators, pendingWalkers, pendingPredators, apexUsed, overrunUsed,
            available, recoveryUntil, sites} = world;
     const hold = reason => ({event: 'HOLD', reason, commands: []});
-    if(state.phase === 'Results' || state.timeMs >= 900000) return [hold('Round over')];
+    if(state.phase === 'Results' || state.timeMs >= roundClock.end) return [hold('Round over')];
     if(![walkers,predators,pendingWalkers,pendingPredators].every(n => Number.isSafeInteger(n) && n >= 0)
        || !Array.isArray(available) || !world.local || !recoveryUntil || typeof apexUsed !== 'boolean' || typeof overrunUsed !== 'boolean')
       return [hold('Missing population or event history')];
@@ -300,7 +303,7 @@
     // Keep the cost of a single server update bounded even during an overrun.
     // Large waves continue across subsequent scans until filled or expired.
     let spawnBudget = 16*commonScale, redirectBudget = 16*commonScale;
-    const reserveExit = world.live && now >= 570000;
+    const reserveExit = world.live && now >= roundClock.exit-30000;
     let reserved = reserveExit ? Math.max(0,50*commonScale-(world.local.Exit || 0)) : 0;
     let specialReserve = reserveExit && !world.localPredators?.Exit ? 1 : 0;
     let hordeDue = world.live && now >= world.nextHorde;
@@ -554,6 +557,9 @@
     return decisions;
   }
 
+  // Opposite districts give every starting corner one nearby route. Keep
+  // this in checkpoint.HUBS order (north, south, west, east).
+  const opposite = [1,0,3,2];
   // Favor a cache that two surviving groups can reach. During regroup,
   // give the nearest group a shorter trip instead. Never consult
   // the selected exit. The siren is in the building beside the first cache.
@@ -570,25 +576,14 @@
       const cost=state?.match?.beat==='Regroup' ? d[0] : d[1] ?? d[0];
       return (cost ?? 0) + (d[0]<35 ? 100 : 0) + ((seed >>> (i*8))&255)*.55;
     });
-    // Each objective visits all four districts before its next cycle.
-    // At a cycle boundary also exclude the last site for each task.
+    // Rotating the hub also rotates the opposite radio through all four sites.
     const previous=recent[recent.length-1];
     const cycle=recent.length===4 ? [] : recent;
     const sites=hubs.map((_,i)=>i);
     const supplies=sites.filter(i=>!cycle.some(p=>p%4===i));
-    const radios=sites.filter(i=>!cycle.some(p=>(p>>2)===i));
     supplies.sort((a,b)=>scores[a]-scores[b]);
-    for(const hub of supplies) {
-      if(previous!==undefined && hub===previous%4) continue;
-      const choices=radios.filter(i=>{
-        if(i===hub || (previous!==undefined && i===(previous>>2))) return false;
-        // Don't leave both stations with the same last district.
-        return supplies.length!==2 || supplies.find(h=>h!==hub)!==radios.find(r=>r!==i);
-      });
-      if(choices.length) return hub+4*choices[(seed>>>0)%choices.length];
-    }
-    // A stale or inconsistent saved cycle cannot stop the round.
-    return runPlan(hubs,state,seed);
+    const hub=supplies.find(i=>previous===undefined || i!==previous%4);
+    return hub+4*opposite[hub];
   }
 
   const rotationKey='blackwood.runSites';
@@ -596,7 +591,7 @@
     try {
       const recent=JSON.parse(globalThis.localStorage.getItem(rotationKey));
       if(Array.isArray(recent) && recent.length<=4 && recent.every(p=>
-        Number.isInteger(p) && p>=0 && p<16 && p%4!==(p>>2))) return recent;
+        Number.isInteger(p) && p>=0 && p<16 && opposite[p%4]===(p>>2))) return recent;
     } catch {} // Storage can be unavailable in a private browser.
     return [];
   }
@@ -841,7 +836,7 @@
       }
     };
   }
-  const api = {caps, rosterSize, capacity, snapshot, evaluate, observe, region, runPlan};
+  const api = {caps, roundClock, rosterSize, capacity, snapshot, evaluate, observe, region, runPlan};
   if(typeof module === 'object' && module.exports) module.exports = api;
   else window.BlackwoodDirector = api;
 })();

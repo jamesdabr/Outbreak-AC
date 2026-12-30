@@ -5,7 +5,7 @@ using namespace outbreak_round;
 int main()
 {
 #ifndef OUTBREAK_TEST_PHASE_MS
-    static_assert(PHASE_MS == 300000 && DURATION_MS == 900000, "standard round must be 15 minutes");
+    static_assert(PHASE_MS == 240000 && DURATION_MS == 720000, "standard round must be 12 minutes");
 #endif
     assert(phase(-1) == GATHER && phase(0) == GATHER);
     assert(phase(PHASE_MS-1) == GATHER && phase(PHASE_MS) == RUN);
@@ -18,5 +18,5 @@ int main()
     assert(inside(0,0,0) && inside(4,0,2) && !inside(4.1f,0,0) && !inside(0,0,2.1f));
     assert(result(false,0)[0] == 'E');
     assert(result(true,1)[4] == 'W' && result(false,1)[4] == 'L');
-    std::puts("PASS: standard 15-minute clock, all exact phase boundaries, exit window, zone and results");
+    std::puts("PASS: standard 12-minute clock, all exact phase boundaries, exit window, zone and results");
 }

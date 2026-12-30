@@ -9,7 +9,7 @@ namespace outbreak_round
     static_assert(OUTBREAK_TEST_PHASE_MS > 0 && OUTBREAK_TEST_PHASE_MS <= 300000, "invalid test timing");
     const int PHASE_MS = OUTBREAK_TEST_PHASE_MS;
 #else
-    const int PHASE_MS = 5 * 60 * 1000;
+    const int PHASE_MS = 4 * 60 * 1000;
 #endif
     const int DURATION_MS = 3 * PHASE_MS;
 #ifdef OUTBREAK_BROWSER_SOLO

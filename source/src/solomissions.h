@@ -199,11 +199,40 @@ namespace solo_run
         divert(now);
     }
 
+    // Reuse the survivor navigation graph. A destination changes at most
+    // twice per run, so all viewers can share the same reverse search.
+    struct walkingRoute
+    {
+        solo::route path;
+        int site = -1;
+        int distance(int from, int destination, const vec &point)
+        {
+            if(from < 0 || destination < 0) return -1;
+            if(site != destination)
+            {
+                site = destination;
+                const int goal = solo::nearest(point);
+                path.step(goal,goal);
+            }
+            int steps = 0;
+            while(from >= 0 && from != path.target)
+            {
+                from = path.next[from];
+                ++steps;
+            }
+            return from < 0 ? -1 : steps*solo::horde_routes::STEP;
+        }
+    };
+
     EM_JS(void, publishRun, (int time, int rx, int ry, int sx, int sy, int cx, int cy, int stock,
                             int expiry, int secured, int sounding, int ready, int early, int publicAt,
-                            int reconSite, int sirenSite, int cacheSite), {
+                            int reconSite, int sirenSite, int cacheSite, int opens, int count, const int *walk), {
+        const routes=Array.from({length:count},(_,i)=>{
+            const at=(walk>>2)+3*i;
+            return {recon:HEAP32[at],siren:HEAP32[at+1],cache:HEAP32[at+2]};
+        });
         if(Module.onRun) Module.onRun({time,recon:[rx,ry],siren:[sx,sy],cache:[cx,cy],stock,
-            expiry,secured:!!secured,sounding,ready,early,publicAt,reconSite,sirenSite,cacheSite});
+            expiry,secured:!!secured,sounding,ready,early,publicAt,reconSite,sirenSite,cacheSite,opens},routes);
     });
 
     static void publish(int now)
@@ -214,10 +243,26 @@ namespace solo_run
             return;
         }
         vec r = position(RECON), s = position(SIREN);
-        vec p = state.cache >= 0 ? position(CACHE) : vec(0,0,0);
+        // Show the first destination while survivors can still choose a route.
+        // Keep the actual items unspawned until the supply window opens.
+        const bool preview = now < SUPPLIES;
+        const int cache = preview ? state.hub : state.cache;
+        const auto &hub = outbreak_layout::checkpoint_hubs[state.hub];
+        vec p = preview ? vec(hub.x,hub.y,hub.z) : state.cache >= 0 ? position(CACHE) : vec(0,0,0);
+        static walkingRoute radio, bell, stash;
+        int walk[MAXCLIENTS][3];
+        loopi(humanPlayers)
+        {
+            int from = clients.inrange(i) && solo::available(clients[i]) ?
+                solo::horde_routes::node(solo::bodypoint(*clients[i])) : -1;
+            walk[i][0] = radio.distance(from,state.recon,r);
+            walk[i][1] = bell.distance(from,state.hub,s);
+            walk[i][2] = stash.distance(from,cache,p);
+        }
         bool secured = clients.length() && team_isactive(clients[0]->team) && informed(*clients[0]);
         publishRun(now,r.x,r.y,s.x,s.y,p.x,p.y,state.stock,deadline(state.window),secured,
-                   state.sounding,state.ready,EARLY,TWO_SITES,state.recon,state.hub,state.cache);
+                   state.sounding,state.ready,PHASE,TWO_SITES,state.recon,state.hub,
+                   cache,preview ? SUPPLIES : 0,humanPlayers,&walk[0][0]);
     }
 
     static void render()

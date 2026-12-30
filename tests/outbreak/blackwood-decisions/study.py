@@ -13,7 +13,7 @@ from statistics import mean
 MODES = ('Squads', 'Rogues')
 PROFILES = ('Aggressive', 'Cautious', 'Opportunistic', 'Objective')
 LOADS = (0, 1, 2, 3, 5, 10, 15, 25, 50, 100)
-CLOCKS = (840, 660, 540, 420, 300, 180, 60, 30)
+CLOCKS = (660, 540, 420, 360, 240, 180, 60, 30)
 EXITS = {(512, 456): 'Highway Gate', (320, 504): 'Helipad', (704, 504): 'Rail Yard'}
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from tools.content.checkpoint import HUBS, TERMINALS, EXITS as EXIT_POINTS
@@ -82,12 +82,12 @@ def snapshots(folder):
           'The table counts horde retreats by eight healthy, lone rifle users across both modes and four profiles. '
           'Each starts in an open lane with the closest pursuer 16 units ahead when present. '
           'The final column uses separate cases with a downed ally five units away, 84 units from the exit, across all eight clocks.\n')
-    table(['Walkers placed', '05:00 at 100', '05:00 at 25', '01:00 at 100', '00:30 at 100', 'Aid attempts / 64'],
+    table(['Walkers placed', '04:00 at 100', '04:00 at 25', '01:00 at 100', '00:30 at 100', 'Aid attempts / 64'],
           ([n, *(approach[n, gap, left]['escape horde'] for gap, left in
-                 [(100, 300), (25, 300), (100, 60), (100, 30)]), aid[n]] for n in LOADS))
+                 [(100, 240), (25, 240), (100, 60), (100, 30)]), aid[n]] for n in LOADS))
     print('With a clear lane and one standing partner, the following counts show how often the CPU chose '
           '“wait for squad” out of eight decisions per cell. Distances are in map units.\n')
-    table(['Partner distance', '14:00', '11:00', '09:00', '07:00', '05:00', '03:00', '01:00', '00:30'],
+    table(['Partner distance', *(f'{t//60:02d}:{t%60:02d}' for t in CLOCKS)],
           ([gap, *(spacing[gap, t]['wait for squad'] for t in CLOCKS)] for gap in (5, 25, 50, 100, 250)))
     print(f"In 3,840 matched loadout cases per condition, bots fired at the rival {shots['neutral']:,} times "
           f"without a prior incident and {shots['hostile']:,} times after a recent hostile hit. "
@@ -95,7 +95,7 @@ def snapshots(folder):
 
 
 def encounters(folder):
-    missing = set(product(MODES, PROFILES, (300, 60, 30), LOADS, ('alone', 'near', 'far', 'down'),
+    missing = set(product(MODES, PROFILES, (240, 60, 30), LOADS, ('alone', 'near', 'far', 'down'),
                           ('front', 'back', 'surround'), ('chase', 'wave'), (51, 52)))
     data = list(rows(folder/'progress.csv'))
     for r in data:
@@ -122,9 +122,9 @@ def encounters(folder):
           'up to 90 seconds. Their later results include out-of-grid movement and are sensitive to graph size.\n')
     columns = ['Trials', 'Ring by 15s', 'Ever in ring', 'Boarded', 'Mean retreat (s)', 'Grid flags']
     table(['Walkers placed', *columns], (summary(n, [r for r in data if r['walkers'] == n]) for n in LOADS))
-    print('The next comparison fixes the start at 05:00 with five or more Walkers and a fresh 60-second hold. '
+    print('The next comparison fixes the start at 04:00 with five or more Walkers and a fresh 60-second hold. '
           'A near partner starts five units to the side. A far partner starts 50 units away.\n')
-    crowded = [r for r in data if r['walkers'] >= 5 and r['left'] == 300]
+    crowded = [r for r in data if r['walkers'] >= 5 and r['left'] == 240]
     table(['Partner', *columns], (summary(k, [r for r in crowded if r['support'] == k])
                                   for k in ('alone', 'near', 'far', 'down')))
     print('The same 2,304 trials grouped by pack direction show how a retreat can take a CPU '
@@ -133,7 +133,7 @@ def encounters(folder):
                                           for k in ('back', 'front', 'surround')))
     print('Starting clock and defense credit vary together. Each row includes all Walker counts and support states.\n')
     table(['Start and defense left', *columns], (summary(label, [r for r in data if r['left'] == t])
-          for t, label in [(300, '05:00 · 60s'), (60, '01:00 · 20s'), (30, '00:30 · open')]))
+          for t, label in [(240, '04:00 · 60s'), (60, '01:00 · 20s'), (30, '00:30 · open')]))
     print(f"The focal bot took {sum(r['hits'] for r in data):,} hits from "
           f"{sum(r['attempts'] for r in data):,} windups. Open ground, instantaneous turns and no body blocking "
           "make dodging unusually easy here. Use the room traces for damage and survival.")
@@ -141,12 +141,12 @@ def encounters(folder):
 
 def room(d, actors):
     mode, seed, site = d['mode'], d['seed'], EXITS[tuple(d['exit'])]
-    frames = [m for m in d['moments'] if m[0] >= 600000]
-    assert frames[0][0] == 600000 and frames[-1][0] == 900000
+    frames = [m for m in d['moments'] if m[0] >= 480000]
+    assert frames[0][0] == 480000 and frames[-1][0] == 720000
     assert len(frames[0][3]) == (14 if mode == 'squads' else 30)
-    events = [e for e in d['events'] if e[0] >= 600000]
+    events = [e for e in d['events'] if e[0] >= 480000]
     entrants = {e[2] for e in events if e[1] == 'presence' and e[4]}
-    early = {e[2] for e in events if e[1] == 'presence' and e[4] and e[0] <= 660000}
+    early = {e[2] for e in events if e[1] == 'presence' and e[4] and e[0] <= 540000}
     escaped = {e[2] for e in events if e[1] == 'extract'}
     assert escaped <= entrants and len(escaped) == d['winners'] <= d['seats']
     boards = [e[0] for e in events if e[1] == 'board']
@@ -157,7 +157,7 @@ def room(d, actors):
     approach, stalled = set(entrants), 0
     decisions = defaultdict(list)
     for decision in d['decisions']:
-        if decision[0] >= 600000:
+        if decision[0] >= 480000:
             decisions[decision[1]].append(decision)
     for idx, bot in enumerate(frames[-1][3]):
         who = bot[0]
@@ -167,8 +167,8 @@ def room(d, actors):
         gaps = [dist(p[5:7], d['exit']) for _, p in active]
         if gaps and min(gaps) <= 80:
             approach.add(who)
-        tail = [p for t, p in active if t >= 840000]
-        orders = [a for a in decisions[who] if a[0] >= 840000]
+        tail = [p for t, p in active if t >= 660000]
+        orders = [a for a in decisions[who] if a[0] >= 660000]
         # Require 61 consecutive standing samples, sustained movement input
         # and regularly refreshed boarding orders. Never fill an early end.
         stuck = (len(tail) == 61 and all(p[7] for p in tail) and
@@ -196,7 +196,7 @@ def sample_orders(d, groups, progress):
     timeline = iter(d['decisions'])
     order, latest = next(timeline, None), {}
     for idx, (t, _, opened, players) in enumerate(d['moments'][:-1]):
-        if t == 900000:
+        if t == 720000:
             continue
         while order and order[0] <= t:
             latest[order[1]] = order
@@ -205,9 +205,9 @@ def sample_orders(d, groups, progress):
             cmd = latest.get(p[0])
             if p[2] or not cmd or t - cmd[0] > 1250:
                 continue
-            if t < 300000:
+            if t < 240000:
                 stage = 'Gather'
-            elif t < 600000:
+            elif t < 480000:
                 stage = 'Make the run'
             elif opened:
                 stage = 'Boarding open'
@@ -221,7 +221,7 @@ def sample_orders(d, groups, progress):
                 nxt, _, _, others = d['moments'][idx+1]
                 after = others[slot]
                 assert after[0] == p[0]
-                if nxt == t+1000 and nxt < 900000 and after[2] == 0:
+                if nxt == t+1000 and nxt < 720000 and after[2] == 0:
                     delta = dist(p[5:7], d['exit']) - dist(after[5:7], d['exit'])
                     progress[cmd[2]]['closer' if delta > 1 else 'farther' if delta < -1 else 'flat'] += 1
                     progress[cmd[2]]['delta'] += delta
@@ -269,7 +269,7 @@ def pvp(d):
     # Return fire within four seconds of damage is a separate, stricter signal.
     positions = {t: {p[0]: p[5:7] for p in players} for t, _, _, players in d['moments']}
     for start, phase in enumerate(('Gather', 'Make the Run', 'Extraction')):
-        shots = [e for e in d['events'] if e[1] == 'cpuAim' and e[0] // 300000 == start]
+        shots = [e for e in d['events'] if e[1] == 'cpuAim' and e[0] // 240000 == start]
         directed = {(a, b) for _, _, a, b, _, _ in shots}
         assert all(a != b and min(a, b) >= 2 for a, b in directed)
         pairs = set()
@@ -332,7 +332,7 @@ def rooms(folder, logs):
     print('Each row is a full headless match. Both human slots disconnect after the first tick. '
           'Squads has 14 CPUs with two missing from the first squad. Rogues has 30 CPUs. '
           'Each seed starts with empty rotation history. Small samples and different rosters limit comparisons.\n')
-    table(['Room', 'Site', 'Live at 05:00', 'Within 80', 'Inside by 04:00', 'Inside 32 ever', 'Best hold (s)', 'End hold (s)',
+    table(['Room', 'Site', 'Live at 04:00', 'Within 80', 'Inside by 03:00', 'Inside 32 ever', 'Best hold (s)', 'End hold (s)',
            'Escaped / seats', 'Stalled'],
           ([f"{r['mode'].title()} {r['seed']}", r['site'], r['eligible'], r['approach'], r['entered_first_minute'], r['entered'],
             r['best_hold_s'], r['end_hold_s'], f"{r['escaped']} / {r['seats']}", r['stalls']] for r in results))

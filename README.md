@@ -1,6 +1,6 @@
 # Outbreak
 
-Outbreak is a browser survival and extraction game built on AssaultCube. Play a 15-minute Blackwood round against CPUs or with another player online. Scavenge supplies, avoid infected and compete for seats at the final exit. [Online Squads and Rogues](docs/player-menu-and-online.md) support private invites and Quick Play.
+Outbreak is a browser survival and extraction game built on AssaultCube. Play a 12-minute Blackwood round against CPUs or with another player online. Scavenge supplies, avoid infected and compete for seats at the final exit. [Online Squads and Rogues](docs/player-menu-and-online.md) support private invites and Quick Play.
 
 ## Play Outbreak solo on macOS or Linux
 

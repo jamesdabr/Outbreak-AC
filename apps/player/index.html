@@ -251,9 +251,9 @@ dialog button+button{margin-left:2em}
 <header><div class="brand"><i></i>OUTBREAK</div><button id="settings">Settings &nbsp; ⚙</button></header>
 <main>
 <div>
-<div class="tag">Blackwood &nbsp; / &nbsp; 15 min</div>
+<div class="tag">Blackwood &nbsp; / &nbsp; 12 min</div>
 <h1 id="heading">Blackwood<br>extraction</h1>
-<p id="briefing">Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.</p>
+<p id="briefing">Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 04:00 while a teammate stands. Defend the final exit for 60 seconds.</p>
 <button id="start">Play vs CPU <span>⟶</span></button>
 <button id="duo" hidden>Play online <small>2–16 players ↗</small></button>
 <!-- local:start -->
@@ -306,7 +306,7 @@ dialog button+button{margin-left:2em}
 <div class="row"><span id="teamLabel">Teams</span><b id="teamSize">4 × 4</b></div>
 <div class="row"><span>Roster</span><b id="rosterSize">You + 15 CPUs</b></div>
 <div class="row"><span>Extraction site</span><b id="destination">Highway gate</b></div>
-<div class="row"><span id="exitRule">Exit confirmed</span><b>05:00 left</b></div>
+<div class="row"><span id="exitRule">Exit confirmed</span><b>04:00 left</b></div>
 </aside>
 </main>
 <footer><span><kbd>WASD</kbd>Move</span><span><kbd>C</kbd>Toggle crouch</span><span><kbd>Mouse 1</kbd>Fire / throw</span><span><kbd>Mouse 2</kbd>Scope</span><span><kbd>E</kbd>Take / hold to swap</span><span><kbd>G</kbd>Drop</span><span><kbd>1 / 2</kbd>Firearms</span><span><kbd>3</kbd>Knife</span><span><kbd>4</kbd>Grenade</span><span><kbd>Wheel</kbd>Switch</span><span><kbd>R</kbd>Reload</span><span id="pactKey" hidden><kbd>T</kbd>Form pact</span><span><kbd>F</kbd>Hold to revive</span><span id="mapKey"><kbd>Caps Lock</kbd>Map</span><span><kbd>Tab</kbd>Alive</span><span><kbd>Esc</kbd>Release mouse</span></footer>
@@ -332,7 +332,7 @@ dialog button+button{margin-left:2em}
 <script defer src="lobby.js"></script>
 <!-- local:end -->
 <dialog id="duoRoom" aria-labelledby="duoTitle">
-  <div class="tag">Blackwood extraction · 15 min</div>
+  <div class="tag">Blackwood extraction · 12 min</div>
   <h2 id="duoTitle">Play online</h2>
   <p id="duoBrief"></p>
   <p id="duoControls">Start with a knife. Search buildings for weapons. Press E to take one and 1 or 2 to equip it. Hold Caps Lock for the map and objectives.</p>
@@ -705,10 +705,11 @@ var Module = {
   onLoadout: Field.loadout,
   onRunEvent(time,kind,who,site,value) {
     Field.runEvent(time,kind,who,site,value);
-    if(kind==='cache' || kind==='salvage') radio.opportunity(kind);
   },
-  onRun(data) {
-    Field.run(data);
+  onRun(data,routes) {
+    Field.run(data,routes?.[0] ?? data?.walk);
+    // Both local and online players receive the public stock snapshot.
+    if(data?.stock>0) radio.opportunity(data.cacheSite<4?'cache':'salvage');
     const p=window.OUTBREAK_DIRECTOR?.state?.players.find(p=>p.id===0)?.position;
     radio.siren(data && data.sounding>data.time ? (p ? Math.hypot(p[0]-data.siren[0],p[1]-data.siren[1]) : 250) : null);
   },
@@ -825,14 +826,14 @@ function selectMode(active) {
   byId('menu').classList.toggle('desert', map.value === 'desert');
   byId('menu').classList.toggle('checkpoint', map.value === 'checkpoint');
   byId('briefing').textContent = rogues
-    ? 'Start alone against '+cpuCount+' Rogues. Search buildings for weapons. Face a willing survivor and press T to team up. Friendly fire breaks the pact. Unlimited returns until 05:00. Each survivor needs a seat.'
+    ? 'Start alone against '+cpuCount+' Rogues. Search buildings for weapons. Face a willing survivor and press T to team up. Friendly fire breaks the pact. Unlimited returns until 04:00. Each survivor needs a seat.'
     : map.value === 'checkpoint'
-    ? 'Start with a knife. Search buildings and press E to take a gun, then select its slot. Unlimited returns until 05:00 while a teammate stands. Defend the final exit for 60 seconds.'
+    ? 'Start with a knife. Search buildings and press E to take a gun, then select its slot. Unlimited returns until 04:00 while a teammate stands. Defend the final exit for 60 seconds.'
     : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';
   for(const id of ['mapKey','tour','plan','connection'])
     if(byId(id)) byId(id).hidden = map.value !== 'checkpoint';
   byId('heading').innerHTML = map.value === 'checkpoint' ? 'Blackwood<br>extraction' : 'Desert<br>extraction';
-  byId('destination').textContent = map.value === 'checkpoint' ? '3 at 10:00 · 2 at 07:00' : 'Revealed at 10:00';
+  byId('destination').textContent = map.value === 'checkpoint' ? '3 at 08:00 · 2 at 06:00' : 'Revealed at 08:00';
   byId('exitRule').textContent = map.value === 'checkpoint' ? 'Exit confirmed' : 'Extraction opens';
 };
 map.onchange=()=>selectMode(false);

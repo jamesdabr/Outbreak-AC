@@ -9,10 +9,10 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 | Personality pair | Same tactical decision | Also same goal and movement input |
 | --- | ---: | ---: |
 | Aggressive and Cautious | 2,600 (65.00%) | 2,600 (65.00%) |
-| Aggressive and Opportunistic | 2,700 (67.50%) | 2,700 (67.50%) |
+| Aggressive and Opportunistic | 2,600 (65.00%) | 2,600 (65.00%) |
 | Aggressive and Objective | 2,600 (65.00%) | 2,600 (65.00%) |
-| Cautious and Opportunistic | 3,100 (77.50%) | 2,700 (67.50%) |
-| Cautious and Objective | 3,182 (79.55%) | 2,782 (69.55%) |
+| Cautious and Opportunistic | 3,200 (80.00%) | 2,800 (70.00%) |
+| Cautious and Objective | 3,100 (77.50%) | 2,700 (67.50%) |
 | Opportunistic and Objective | 3,100 (77.50%) | 2,700 (67.50%) |
 
 ## Survival
@@ -28,7 +28,7 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 | S07 | Second horde beyond the pressure scan | escape horde + 5.5s retreat | escape horde + 9s retreat | escape horde + 7.5s retreat | escape horde + 6.5s retreat |
 | S08 | Two pursuers, armed and healthy, ally standing | engage + fire at infected | engage + fire at infected | engage + fire at infected | engage + fire at infected |
 | S09 | Walker pursuing ally at 18 units | cover teammate + fire at infected | cover teammate + fire at infected | cover teammate + fire at infected | cover teammate + fire at infected |
-| S10 | Recon versus siren with idle Walkers | siren | 82× recon / 18× route | siren | recon |
+| S10 | Recon versus siren with idle Walkers | siren | route | route | recon |
 
 ## Interaction in Rogues
 
@@ -100,4 +100,4 @@ Each cell covers 100 seeds. A single entry applies to all 100. Fire means a shot
 | E09 | Omit the two pursuers on the previous tick | defend | defend | defend | defend |
 | E10 | Require five seconds of defense instead of 60 | approach exit | approach exit | approach exit | approach exit |
 
-Full CSV digest for 24,000 trials (SHA-256) `adbb273624327d4beed862e230cf6a192e4b8d8bf29726f0564bb0aa4dea1ef4`
+Full CSV digest for 24,000 trials (SHA-256) `9767d92a7299bf4ab4cedd562a3f550ff9ccfeeaba4ca7c5e81329706525eccd`

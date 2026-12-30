@@ -7,15 +7,15 @@ const roster = () => Array.from({length:16}, (_,id) => {
   const team = id%4, [x,y] = starts[team];
   return {id,team,position:[x+Math.floor(id/4)*4,y,0],health:100,life:'active',helper:null};
 });
-function generate({time=540000,seed=1,shots=24,crowd=false,alone=false,revive=false,second=false}={}) {
+function generate({time=420000,seed=1,shots=24,crowd=false,alone=false,revive=false,second=false}={}) {
   const players = roster();
   if(crowd) for(const p of players.slice(0,4)) p.position = [512+2*p.id,480,0];
   if(alone) players[7].position = [480,480,0];
   if(revive) Object.assign(players[0],{life:'downed',helper:4,health:1});
   const events = [];
-  for(const key of second ? ['NW','SE'] : [crowd ? (time>=600000 ? 'Exit':'Central') : 'NW'])
+  for(const key of second ? ['NW','SE'] : [crowd ? (time>=480000 ? 'Exit':'Central') : 'NW'])
     for(let i=0;i<shots;i++) events.push({time:time-i*100,region:key,down:false});
-  return snapshot({time,phase:Math.min(3,Math.floor(time/300000)),seed,exit,players,events});
+  return snapshot({time,phase:Math.min(3,Math.floor(time/240000)),seed,exit,players,events});
 }
 function population(patch={}) {
   const sites = ['NW','SE','Central','Exit'].flatMap(key=>Array.from({length:96},(_,i)=>({
@@ -63,7 +63,7 @@ check('Seeded surprise',{seed:1973,shots:31},{},['OVERRUN',4,63,1]);
 check('Surprise spent',{seed:1973,shots:31},{overrunUsed:true},['HORDE',4,64,0]);
 check('Sustained firefight',{shots:111},{overrunUsed:true},['OVERRUN',4,63,1]);
 check('Revive under fire',{revive:true},{},['REINFORCE',4,64,0]);
-check('Cooldown',{},{recoveryUntil:{NW:550000}},hold);
+check('Cooldown',{},{recoveryUntil:{NW:430000}},hold);
 check('Full but mobile',{},{walkers:caps.walkers},['REINFORCE',4,0,0]);
 check('All slots reserved',{},{walkers:caps.walkers-2,pendingWalkers:2,available:[]},hold);
 check('One free slot',{},{walkers:caps.walkers-1,available:[]},['REINFORCE',0,1,0]);
@@ -81,15 +81,15 @@ assert.equal(check('Apex previously killed',late,{apexUsed:true},['EXIT HORDE',4
 check('Predator already active',late,{predators:1},['EXIT HORDE',4,63,1]);
 check('Predators pending',late,{pendingPredators:3},['EXIT HORDE',4,64,0]);
 check('Both rolls eligible',{...late,seed:1972,shots:31},{},['EXIT HORDE',4,63,1]);
-check('Results',{time:900000},{},hold);
+check('Results',{time:720000},{},hold);
 
 assert.deepEqual(caps,{walkers:1536,predators:3,apexPerRound:1});
-assert.equal(generate({time:299999}).exit,null);
-assert.equal(generate({time:300000}).exit,null);
-assert.equal(generate({time:599999}).exit,null);
-assert.deepEqual(generate({time:600000}).exit,exit);
-assert.equal(generate({time:599999}).phase,'Make the run');
-assert.equal(generate({time:600000}).phase,'Attempt to exit');
+assert.equal(generate({time:239999}).exit,null);
+assert.equal(generate({time:240000}).exit,null);
+assert.equal(generate({time:479999}).exit,null);
+assert.deepEqual(generate({time:480000}).exit,exit);
+assert.equal(generate({time:479999}).phase,'Make the run');
+assert.equal(generate({time:480000}).phase,'Attempt to exit');
 const players=roster();
 for(const p of players) p.life = p.id%2 ? 'extracted' : 'eliminated';
 const ended=snapshot({time:700000,phase:2,players,events:[],seed:8,exit});
@@ -99,19 +99,19 @@ a[7].position=[341,480,0];a[8].position=[342,480,0];
 assert.notEqual(region(a[7].position),region(a[8].position));
 const adjacent=snapshot({time:320000,phase:1,players:a,events:[],seed:1,exit});
 assert.ok(evaluate(adjacent,population()).every(d=>d.event==='HOLD'));
-const recent=snapshot({time:500000,phase:1,players:roster(),events:[
-  {time:485000,region:'NW',down:false},{time:485001,region:'NW',down:true}],seed:1,exit});
+const recent=snapshot({time:400000,phase:1,players:roster(),events:[
+  {time:385000,region:'NW',down:false},{time:385001,region:'NW',down:true}],seed:1,exit});
 assert.equal(recent.regions.NW.shots15s,0);
 assert.equal(recent.regions.NW.downs15s,1);
 assert.equal(evaluate(recent,population())[0].reason,'Quiet region');
 
 // Replay an accepted event followed by a second decision in the same region.
-const during=generate({time:540000,seed:1973});
+const during=generate({time:420000,seed:1973});
 const first=run(during,population()).decisions[0];
 const next=population({walkers:84,available:[],local:{NW:84},overrunUsed:true,
   recoveryUntil:{NW:during.timeMs+first.recoveryMs}});
-assert.equal(run(generate({time:545000,seed:1973}),next).decisions[0].reason,'Regional recovery');
-assert.equal(run(generate({time:550000,seed:1973}),next).decisions[0].reason,'Local group sufficient');
+assert.equal(run(generate({time:425000,seed:1973}),next).decisions[0].reason,'Regional recovery');
+assert.equal(run(generate({time:430000,seed:1973}),next).decisions[0].reason,'Local group sufficient');
 assert.equal(run(during,population({walkers:caps.walkers+1})).decisions[0].event,'HOLD');
 assert.deepEqual(evaluate(during,population({pendingPredators:undefined})),
   [{event:'HOLD',reason:'Missing population or event history',commands:[]}]);
@@ -201,10 +201,10 @@ assert.equal(tick(120999),'PATROL');
 assert.equal(tick(121000),'HORDE');
 
 const reserve = {...live,walkers:caps.walkers-200,available:[],local:{}};
-assert.ok(run(generate({time:569999,shots:0}),reserve).walkers>0);
-assert.equal(run(generate({time:570000,shots:0}),reserve).walkers,0);
-assert.equal(run(generate({time:570000,shots:61}),{...reserve,predators:2}).specials,0);
-assert.equal(run(generate({time:569999,shots:61}),{...reserve,predators:2}).specials,1);
+assert.ok(run(generate({time:449999,shots:0}),reserve).walkers>0);
+assert.equal(run(generate({time:450000,shots:0}),reserve).walkers,0);
+assert.equal(run(generate({time:450000,shots:61}),{...reserve,predators:2}).specials,0);
+assert.equal(run(generate({time:449999,shots:61}),{...reserve,predators:2}).specials,1);
 assert.deepEqual([capacity(16,4),capacity(9,3),capacity(6,2),capacity(4,1),capacity(1,1)], [8,6,4,4,1]);
 for(let alive=1;alive<=16;alive++) for(let teams=1;teams<=Math.min(alive,4);teams++) {
   assert.ok(capacity(alive,teams)>=1 && capacity(alive,teams)<=alive);
@@ -214,7 +214,7 @@ assert.equal(director.open(16,4),8);
 assert.equal(director.open(4,1),8);
 // A rejected Apex does not consume the round's only opportunity, even
 // if a different survivor enters the area on the next scan.
-director.begin(600000,2,[320,504,0]);
+director.begin(480000,2,[320,504,0]);
 director.player(8,2,0,100,-1,[321,504,0]);
 director.routes(8,15);
 director.site(42,400,504,8,79,0);
@@ -222,8 +222,8 @@ director.plan();
 assert.equal(director.order(0).kind,4);
 director.finish();
 assert.equal(report.accepted.length,0);
-director.defend(660000,60000,false);
-director.begin(600000,2,[320,504,0]);
+director.defend(540000,60000,false);
+director.begin(480000,2,[320,504,0]);
 director.player(0,0,0,100,-1,[330,504,0]);
 director.player(1,1,0,100,-1,[350,504,0]);
 director.player(2,2,1,0,-1,[343,504,0]);
@@ -239,7 +239,7 @@ for(let i=0;i<20;i++) director.site(i,400+i,504,1,50+i,0);
 const waveSize=director.plan();
 for(let i=0;i<waveSize;i++) director.accept(i);
 director.finish();
-assert.equal(report.state.extraction.boarding,660000);
+assert.equal(report.state.extraction.boarding,540000);
 assert.equal(report.world.retired[0].id,4);
 assert.equal(report.accepted.filter(a=>a.kind==='Apex').length,1);
 assert.equal(report.world.local.Exit,1);
@@ -247,7 +247,7 @@ assert.equal(report.decisions[0].event,'EXIT HORDE');
 assert.equal(report.accepted.filter(a=>['Walker','Crawler'].includes(a.kind)).length,19);
 assert.deepEqual(report.accepted.filter(a=>a.kind==='Redirect').map(a=>a.id),[2]);
 director.defend(0,52000,true);
-director.begin(608000,2,[320,504,0]);
+director.begin(488000,2,[320,504,0]);
 director.player(0,0,3,100,-1,null);
 director.player(1,1,0,100,-1,[345,504,0]);
 director.player(2,2,1,0,-1,null);
@@ -264,12 +264,12 @@ assert.equal(report.state.extraction.paused,true);
 assert.equal(report.state.extraction.boarding,0);
 assert.equal(report.state.extraction.remainingMs,52000);
 assert.equal(report.decisions[0].commands.filter(c=>['Walker','Crawler'].includes(c.kind)).flatMap(c=>c.sites).length,11);
-director.defend(680000,52000,false);
-director.begin(628000,2,[320,504,0]);
+director.defend(560000,52000,false);
+director.begin(508000,2,[320,504,0]);
 director.plan();
 director.finish();
 assert.equal(report.state.extraction.paused,false);
-assert.equal(report.state.extraction.boarding,680000);
+assert.equal(report.state.extraction.boarding,560000);
 director.reset();
 director.begin(0,0,null);
 director.plan();
@@ -340,9 +340,9 @@ const moving=scene(14000,{x:180,armor:25,size:3});
 assert.equal(moving.pace.moving,2);
 assert.equal(moving.pace.goalDelta,4);
 pacing.reset();
-scene(260000,{accept:true});
-scene(300000,{phase:1,teams:2});
-assert.equal(scene(307000,{x:180,phase:1,teams:2}).pace.reason,'Shared district on the run');
+scene(200000,{accept:true});
+scene(240000,{phase:1,teams:2});
+assert.equal(scene(247000,{x:180,phase:1,teams:2}).pace.reason,'Shared district on the run');
 pacing.reset();
 for(let i=0;i<100;i++) pacing.pvp(30001+i,144,144,1);
 pacing.pvp(30100,880,880,99);
@@ -368,7 +368,7 @@ pacing.reset();
 pacing.pvp(45000,144,144,50);
 assert.equal(scene(45000,{fire:31,ammo:0,rescue:true}).event,'HORDE');
 pacing.reset();
-const finale=scene(600000,{phase:2,ammo:0,hp:20});
+const finale=scene(480000,{phase:2,ammo:0,hp:20});
 assert.equal(finale.pace.beat,'Finale');
 assert.equal(finale.pace.goalDelta,0);
 assert.equal(finale.goal,208);

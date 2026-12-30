@@ -31,7 +31,7 @@ const Field = (() => {
   const names=['North campus','Market Square','Pine Trail','Freight Road','Highway Gate','Helipad','Rail Yard'];
   const terminals=['School','Market','Ranger station','Freight depot'];
   let brief=null;
-  function run(data) {
+  function run(data,walk) {
     if(!brief && !data) return;
     brief=data;
     const panel=el('dispatch');
@@ -41,7 +41,7 @@ const Field = (() => {
       jobs.clear();
       return;
     }
-    const {time,early,publicAt,secured,sounding,ready,expiry,stock}=data;
+    const {time,publicAt,secured,sounding,ready,opens,expiry,stock}=data;
     const seconds=end=>Math.ceil((end-time)/1000)+'s';
     function mark(name,symbol,show,text,pin=show) {
       const row=panel.querySelector('.'+name);
@@ -49,7 +49,10 @@ const Field = (() => {
       if(show) {
         const site=data[name+'Site'];
         const location=name==='cache'?names[site]:terminals[site];
-        row.lastElementChild.textContent=location+' · '+text;
+        const units=walk?.[name];
+        const route=pin && units>=0 ? ' · ~'+units+'u' : '';
+        if(name==='cache') row.firstElementChild.textContent=site<4?'+ · Supplies':'+ · Salvage';
+        row.lastElementChild.textContent=location+route+' · '+text;
       }
       const p=point(jobs,name,'job '+name);
       p.pos=pin ? data[name] : null;
@@ -60,11 +63,12 @@ const Field = (() => {
       }
     }
     mark('recon','R',time<publicAt,secured ?
-      (time<early?'Intel secured. Update at 07:30.':'Early intel received. Two exits remain.') :
-      'Hold E for 5s to rule out one exit early.',time<publicAt && !secured);
+      'Two exits remain · Public in '+seconds(publicAt) :
+      'Hold E for 5s to rule out one exit · '+seconds(publicAt)+' left',time<publicAt && !secured);
     mark('siren','!',true,sounding>time?'Drawing Walkers · '+seconds(sounding):
       ready>time?'Recharging · '+seconds(ready):'Hold E for 3s to draw Walkers here for up to 45s.');
-    mark('cache','+',stock>0,stock+(stock===1?' item':' items')+' left · '+seconds(expiry)+' · Shared by all survivors.');
+    mark('cache','+',opens>time || stock>0,opens>time ? 'Shared supplies open in '+seconds(opens) :
+      stock+(stock===1?' item':' items')+' left · '+seconds(expiry)+' · Shared by all survivors.');
   }
   function options(mask, sites, early=false) {
     const confirmed = mask && !(mask & (mask-1));
@@ -87,7 +91,7 @@ const Field = (() => {
     // Only hint at candidates. The final in-world waypoint comes from the server.
     if(!confirmed) {
       el('boarding').hidden = !names.length;
-      const prompt=early?'Early intel':brief?.secured && brief.time<brief.early?'Intel secured · 07:30':'Possible exits';
+      const prompt=early?'Early intel':'Possible exits';
       el('boarding').textContent = names.length ? prompt+' · '+names.join(' / ')+'\nHold Caps Lock for map'+(brief?' & tasks':'') : '';
     }
   }

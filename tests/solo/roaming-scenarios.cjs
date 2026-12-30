@@ -9,7 +9,7 @@ function reset(seed=1,rogues=false) {
   d.reset();
 }
 function scan(time,{commit=true,second=false,local=false,exits=15,actors=[],count=32}={}) {
-  d.begin(time,Math.min(3,Math.floor(time/300000)),exit);
+  d.begin(time,Math.min(3,Math.floor(time/240000)),exit);
   d.player(0,0,0,100,-1,[240,504,0],0,0,1);
   d.routes(0,exits);
   if(second) {
@@ -82,7 +82,7 @@ assert.equal(report.state.exit,null);
 assert.notEqual(run.reason,'Exit interception');
 const state=report.state,world=report.world;
 assert.deepEqual(evaluate(state,world).find(d=>d.march).march,run.march);
-for(const [timeMs,walkers] of [[360000,caps.walkers],[570000,caps.walkers-200]])
+for(const [timeMs,walkers] of [[360000,caps.walkers],[450000,caps.walkers-200]])
   assert(!evaluate({...state,timeMs},{...world,walkers}).some(d=>d.march));
 const hidden={...world,roam:{...world.roam,sites:world.roam.sites.map(s=>({...s,hidden:false}))}};
 assert(!evaluate(state,hidden).some(d=>d.march));
@@ -102,7 +102,7 @@ reset();
 d.open(4,1);
 d.defend(700000,0,false);
 assert.equal(scan(710000),undefined);
-assert.equal(scan(900000),undefined);
+assert.equal(scan(720000),undefined);
 reset(1,true);
 assert.equal(scan(360000,{second:true,local:true}),undefined);
 assert.deepEqual(report.alerts,[]);

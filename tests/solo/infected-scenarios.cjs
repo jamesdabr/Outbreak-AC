@@ -72,7 +72,7 @@ assert.match(telemetry.summary().text,/1 call redirected 4/);
 for(const [phase,limit] of [20,40,56].entries()) for(const remaining of [0,1]) {
   director.reset();
   const crawlers=limit-remaining;
-  director.begin(phase*300000+6000,phase,phase===2?[144,144,0]:null);
+  director.begin(phase*240000+6000,phase,phase===2?[144,144,0]:null);
   director.player(0,0,0,100,-1,[144,144,0],90,20,3);
   director.routes(0,15);
   for(let i=0;i<caps.walkers-16;i++) director.actor(i,i<crawlers?5:0,880,880,54,true,-1,999,-1,false,false);

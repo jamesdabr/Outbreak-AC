@@ -11,7 +11,7 @@ The first launch needs internet access and can take several minutes. The script 
 
 Move with **WASD**, aim with the mouse, fire with left click, reload with **R** and jump with **Space**. Tap **C** to crouch and tap it again to stand. Releasing the mouse with **Esc** clears crouch. Hold **F** near a downed teammate for three seconds to revive them.
 
-Each phase lasts five minutes. During Gather, scavenge for equipment. During Make the run, hold **Caps Lock** to scout the remaining options. In the final five minutes, reach the confirmed exit and defend it to open boarding.
+Each phase lasts four minutes. During Gather, scavenge for equipment. During Make the run, hold **Caps Lock** to scout the remaining options. In the final four minutes, reach the confirmed exit and defend it to open boarding.
 
 ## Blackwood Rogues
 
@@ -20,8 +20,8 @@ Select **Blackwood · Three exits → Rogues → Play vs CPU**. You and 31 indep
 - Face a willing, unpaired survivor within 32 map units and press **T** when the pact prompt appears. There must be a clear line of sight. Aggressive CPUs refuse, and recent enemies stay hostile for at least a minute. Some CPUs also form pairs with one another.
 - A pact has room for two. Your partner gets a marker, can follow you, shares recon intel and can attempt a rescue. A CPU partner can cover you when wounded or fall back toward you if you have a loaded gun. Hold **F** beside your downed partner for three seconds to revive them. A CPU may wait for danger to pass.
 - Friendly fire deals damage. The first hit that hurts your partner breaks the pact, even if accidental. You cannot pair with that survivor again this round. Both survivors can find other partners. Permanent elimination or boarding also ends the pact.
-- Until **05:00 remaining**, you have unlimited returns, even when alone or when both partners die. A standing partner gives you a chance to be revived. Without one, you go straight to the return queue. Wait 20 seconds in Gather or 30 seconds in Make the Run. A pact survives these returns.
-- At **05:00**, outstanding returns complete. From then on, partners can still revive each other, but death is permanent. The Director counts a pact as one group for capacity. Each person still needs to board separately. Your score and result are individual.
+- Until **04:00 remaining**, you have unlimited returns, even when alone or when both partners die. A standing partner gives you a chance to be revived. Without one, you go straight to the return queue. Wait 20 seconds in Gather or 30 seconds in Make the Run. A pact survives these returns.
+- At **04:00**, outstanding returns complete. From then on, partners can still revive each other, but death is permanent. The Director counts a pact as one group for capacity. Each person still needs to board separately. Your score and result are individual.
 
 **Settings → Director logs** marks these rounds **Rogues** and records pact events in the round review and survivor histories. The squad reputation and betrayal rules below apply only to Squads.
 
@@ -79,7 +79,7 @@ Frame intervals include browser scheduling and presentation delays. The p95 and 
 
 ## Command radio, gunfire and music
 
-Blackwood Solo uses eighteen prerecorded, synthetic Command transmissions. Four calls cover the mid-round objectives, early intel and two supply caches. At 15:00, 10:00, 07:00 and 05:00 remaining, the operator reports the same extraction information shown on the map. The first defense, boarding, one-minute warning and last ten seconds also have calls. Music drops while Command speaks. **Settings → Radio volume** controls both the voice and the emergency siren. Set it to zero to keep just the captions.
+Blackwood Solo uses eighteen prerecorded, synthetic Command transmissions. Four calls cover the mid-round objectives, early intel and two supply caches. At 12:00, 08:00, 06:00 and 04:00 remaining, the operator reports the same extraction information shown on the map. The first defense, boarding, one-minute warning and last ten seconds also have calls. Music drops while Command speaks. **Settings → Radio volume** controls both the voice and the emergency siren. Set it to zero to keep just the captions.
 
 The recordings in `radio/` were synthesized offline using Kokoro v1.0 with a blend of the generic am_fenrir and am_onyx voices, then filtered and mixed with generated static and switch clicks. Playback requires no speech service or model download.
 
@@ -95,15 +95,20 @@ The launcher serves the included Ogg files directly. The original ten-second **D
 
 ## Optional tasks during Make the Run
 
-From **10:00 to 05:00 remaining**, hold **Caps Lock** for the task list, locations and timers. The symbols also appear on the minimap within range. The siren and first supply cache share a district. Recon goes to a different district. Each objective visits all four districts over four rounds and changes district again at the start of the next cycle. The Director considers travel distances when choosing among the remaining districts. The browser saves the rotation locally when this phase begins, shared across Squads and Rogues. The second cache always opens at the eliminated exit.
+At **08:00 remaining**, hold **Caps Lock** to compare two routes. The map estimates the walking distance in map units from your current position. It follows the navigation grid through roads and doors. Crowds, combat and your exact path can change the trip. Nearby markers also appear on the minimap.
 
-| Marker | How to use it | What happens |
+**If you have a weapon**, try recon and move early toward one of the two remaining sites. **If you need gear**, head to the shared cache on the opposite side of town. Its siren can pull idle Walkers away from the pickup area. After the public update, decide whether to risk a last resupply at the abandoned site.
+
+| Marker | Time remaining | What to do |
 | --- | --- | --- |
-| **R · Recon** | Stand inside the blue ring and hold **E** for five seconds. | At **07:30** your squad learns which exit has been ruled out. Finish after 07:30 but before 07:00 to get the remaining head start. Other squads can collect their own intel. Rogues must earn it independently. |
-| **! · Siren** | Stand inside the orange ring and hold **E** for three seconds. Leave as soon as it sounds. | For up to 45 seconds, Walkers within 120 units without a current target investigate the alarm. They can spot and pursue survivors on the way. All squads can hear the alarm. It takes 45 seconds to recharge after it stops. |
-| **+ · Supplies** | Reach the marked stash and use the normal pickup controls. | From **09:30 to 08:00** the first cache opens at a supply hub. From **06:45 to 05:15** another opens at the eliminated exit. Each has one pistol, rifle, sniper, grenade, health pack and vest. Every item is shared and can be claimed once. |
+| **R · Recon** | 08:00–06:00 | Hold **E** inside the blue ring for five seconds. Finish before 06:00 to rule out one exit immediately for your squad or current pact. Other groups can use the same radio. Only the finder keeps the intel after a pact splits. |
+| **+ · Supplies** | Marked at 08:00, open 07:30–06:00 | Reach the cache and use normal pickup controls. Stocks are shared. |
+| **! · Siren** | 08:00–04:00 | Hold **E** inside the orange ring for three seconds, then move away. Idle Walkers within 120 units investigate for up to 45 seconds. They can still spot you. The alarm needs another 45 seconds to recharge. |
+| **+ · Salvage** | 05:45–04:15 | Pick up supplies at the eliminated exit. Check your distance back to the remaining sites before committing. |
 
-Release **E** or leave the ring to cancel a hold. Combat, weapon actions, incapacitation or a grab can interrupt it. CPU squad leaders can take detours for intel, loot and diversions. Your teammates follow your lead while you are standing. Skipping every task leaves the final exit, seats and defense requirements unchanged. At 05:00 the siren shuts off and the task markers clear.
+Both caches contain one pistol, rifle, sniper rifle, grenade, health pack and vest. Each item can be claimed once. The Director chooses the first cache using surviving groups’ positions. Recon always sits across town from the cache and siren. Local games rotate each objective through all four districts over four rounds, shared across Squads and Rogues. See the [spawn distances and route examples](../../docs/blackwood-midgame.md).
+
+Release **E** or leave the ring to cancel a hold. Combat, weapon actions, incapacitation or a grab can interrupt it. CPU squad leaders can take detours for intel, loot and diversions. Your teammates follow your lead while you are standing. Skipping every task leaves the final exit, seats and defense requirements unchanged. At 04:00 the siren shuts off and the task markers clear.
 
 After a round, open **Settings → Director logs → Make the Run** to review locations, claims, cache expiry, recon completions and Walker redirects. One Walker may respond more than once if it loses its target.
 
@@ -111,13 +116,13 @@ After a round, open **Settings → Director logs → Make the Run** to review lo
 
 | Time remaining | Exit information |
 |---|---|
-| 15:00–10:00 | No active site is marked. |
-| 10:00 | The map marks all three possible sites. |
-| 07:30 | Squads with recon intel see two remaining sites. |
-| 07:00 | Everyone sees the same two remaining sites. |
-| 05:00 | The final site is confirmed and the directional marker appears. Redeployments close. |
+| 12:00–08:00 | No active site is marked. |
+| 08:00 | The map marks all three possible sites. |
+| On completing recon | Your group sees two remaining sites immediately. |
+| 06:00 | Everyone sees the same two remaining sites. |
+| 04:00 | The final site is confirmed and the directional marker appears. Redeployments close. |
 
-At 05:00 remaining, pending returns complete first. The Director then counts survivors and groups (squads, independent survivors or pacts), including downed players who can still be revived. The seat count stays fixed until the round ends. These are the starting playtest values.
+At 04:00 remaining, pending returns complete first. The Director then counts survivors and groups (squads, independent survivors or pacts), including downed players who can still be revived. The seat count stays fixed until the round ends. These are the starting playtest values.
 
 | Groups left | Share of survivors | Example |
 | --- | --- | --- |
@@ -150,7 +155,7 @@ Match the numbers beside squad names to the minimap and in-world badges. Markers
 
 Each round assigns one squad each of four approaches to combat and movement. Aggressive and opportunistic CPUs can investigate gunfire, cautious squads tend to avoid it, and objective-focused squads prioritize the route. CPUs remember rival shots within 120 units for four seconds and need line of sight to shoot. Your CPU teammates follow you when you are standing, with room to scavenge, fight and revive.
 
-With Playwright and Chromium available, run `node tests/solo/map-smoke.cjs <player-url>` to check the HUD with controlled positions, headings, exit announcements and gunfire.
+With Playwright and Chromium available, run `node tests/solo/map-smoke.cjs <player-url>` to check the HUD with controlled positions, headings, task routes, exit announcements and gunfire.
 
 Open **Settings → Director logs** from the menu, choose a round and select the complete report, round review, Director decisions or an individual survivor before pressing **Copy log**. The round review shows squad tactics, damage, finishes, revives, redeployments, extraction, horde contacts and visible frame intervals. Compare attack attempts with hits and HP lost to see whether zombies reached players.
 
@@ -186,7 +191,7 @@ The Director needs at least eight hidden, connected candidate sites clustered to
 
 Each pack follows a fixed crossing and destination for up to 90 seconds. Sightings, shots, wounds and sirens can divert individual Walkers. You can leave the route, break line of sight or lure them away. In **Director decisions**, look for `ROAMING HORDE` to see the route, reason and number of accepted Walkers.
 
-One pass can request up to 64 new infected and 64 redirects. The Director reserves up to 200 common slots for extraction starting at 05:30 remaining. The engine validates hidden sites, clearance and routes. Accepted orders count toward the split, and partially filled waves can continue for up to 30 seconds. Available routes and the 1,536 common slots can leave a wave below target. Downs and revives do not suspend reinforcements. The Director still considers ammunition, health, armour, return eligibility, movement, nearby supplies and PvP when adjusting routine patrols.
+One pass can request up to 64 new infected and 64 redirects. The Director reserves up to 200 common slots for extraction starting at 04:30 remaining. The engine validates hidden sites, clearance and routes. Accepted orders count toward the split, and partially filled waves can continue for up to 30 seconds. Available routes and the 1,536 common slots can leave a wave below target. Downs and revives do not suspend reinforcements. The Director still considers ammunition, health, armour, return eligibility, movement, nearby supplies and PvP when adjusting routine patrols.
 
 **Reading a horde report.** Under **Settings → Director logs → Round review**, the first approach is the first sampled threat within 30 units or an earlier hit. Pursuit adds up consecutive samples of close pressure. Peak counts assigned infected within 15 units. A survivor moving at least 35 units after an approach counts as displaced. The CPU retreat count identifies displaced bots that actually chose to withdraw. Movement alone cannot establish why someone moved.
 
@@ -270,8 +275,8 @@ When infected lose a target, they investigate its last known position and then w
 
 - Lethal damage leaves you downed with 50 HP. Opponents and infected can finish you. The bleed-out timer starts at 60, 30 or 15 seconds depending on the phase.
 - Hold **F** beside a downed teammate for three seconds to revive them with 40 HP. Revives work in all three phases and preserve your gear. You cannot revive opponents.
-- Before **05:00** you can return any number of times while a teammate remains standing. After a finish or bleed-out, wait **20 seconds** during Gather or **30 seconds** during Make the Run. You return to your starting district with 100 HP, no armour and only a knife.
-- At **05:00**, anyone still waiting on a surviving squad returns immediately. Command confirms the exit over the radio. From here on, a finish or bleed-out is permanent. Survivors expelled from a squad never redeploy.
+- Before **04:00** you can return any number of times while a teammate remains standing. After a finish or bleed-out, wait **20 seconds** during Gather or **30 seconds** during Make the Run. You return to your starting district with 100 HP, no armour and only a knife.
+- At **04:00**, anyone still waiting on a surviving squad returns immediately. Command confirms the exit over the radio. From here on, a finish or bleed-out is permanent. Survivors expelled from a squad never redeploy.
 - When nobody on a squad is standing, all its downed and waiting players are permanently out. If every squad is wiped, the round ends immediately. The last standing player still has to extract to win.
 
 ## Blackwood loot by area
@@ -317,7 +322,7 @@ The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine b
 
 The main buildings have ground-floor interiors and two opposing doors. Look for a small supply cabin south of Market Square and another among the containers on outer Freight Road. Upper walls and canopies are scenery.
 
-**Squads** randomly assigns the four squads to starting areas. Both modes select one exit for the round. At 05:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final five minutes.
+**Squads** randomly assigns the four squads to starting areas. Both modes select one exit for the round. At 04:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final four minutes.
 
 Select a **Walkthrough start** and choose **Walk through the map without CPUs**. Starting at A, B or C faces you north toward that fixed exit. Starting in a district faces you along its inbound road and lets the server choose the exit. The five **Around town** choices face north toward their front doors. Hold **W** to walk inside. Walkthroughs keep the original clock and immediate entry during the final phase. They have no Director or defense countdown. This setting does not affect Play vs CPU.
 

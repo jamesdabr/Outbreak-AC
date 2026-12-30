@@ -24,7 +24,8 @@ int main()
     r.reset();
     assert(r.join(0,last,0));
     assert(solo_return::deadline(2000)==22000);
-    assert(solo_return::deadline(300000)==330000);
-    assert(solo_return::deadline(599999)==600000);
-    assert(solo_return::deadline(600000)==0);
+    assert(solo_return::deadline(239999)==259999);
+    assert(solo_return::deadline(240000)==270000);
+    assert(solo_return::deadline(479999)==480000);
+    assert(solo_return::deadline(480000)==0);
 }

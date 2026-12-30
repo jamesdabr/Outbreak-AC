@@ -3,9 +3,9 @@
 ## Play a Blackwood round
 
 1. [Start the launcher](../README.md). Select **Blackwood · Three exits → VS CPU**, choose a mode and click **Play vs CPU**. Click the canvas to capture the mouse.
-2. **Gather, 15:00–10:00 remaining.** Find a weapon with **E** and equip it with **1** or **2**. Squads starts with four teams of four. Rogues starts with 32 independent survivors including you. Press **T** at a willing survivor's prompt to form a pair. Damaging your partner ends the pact.
-3. **Make the run, 10:00–05:00.** Hold **Caps Lock** to compare exits and optional opportunities. A supply cache helps with equipment, recon narrows the exit choice and a siren draws Walkers. Decide whether the detour is worth the time.
-4. **Extraction, last five minutes.** Eligible queued returns resolve at the phase change. Death is now permanent. Follow the confirmed exit marker. A standing survivor within 32 units advances the shared 60-second defense. Extra defenders do not speed it up. An empty area pauses progress and progress decays after ten empty seconds.
+2. **Gather, 12:00–08:00 remaining.** Find a weapon with **E** and equip it with **1** or **2**. Squads starts with four teams of four. Rogues starts with 32 independent survivors including you. Press **T** at a willing survivor's prompt to form a pair. Damaging your partner ends the pact.
+3. **Make the run, 08:00–04:00.** Hold **Caps Lock** to compare [task routes](../web/solo/README.md#optional-tasks-during-make-the-run). Choose between immediate recon and shared supplies across town. A nearby siren can draw idle Walkers away from supplies. At 06:00 everyone learns which site was lost. Salvage there opens 15 seconds later.
+4. **Extraction, last four minutes.** Eligible queued returns resolve at the phase change. Death is now permanent. Follow the confirmed exit marker. A standing survivor within 32 units advances the shared 60-second defense. Extra defenders do not speed it up. An empty area pauses progress and progress decays after ten empty seconds.
 5. When **Board now** appears, enter the marked exit. Each survivor needs a seat, including each pact member. The round ends when seats fill, time expires or nobody remains standing. In the launcher, open **Settings → Director logs** to review the result.
 
 Before extraction, Squads relies on a standing teammate for returns. Rogues can return alone. Hold **F** for three seconds to revive a downed teammate or partner. See the [Solo guide](../web/solo/README.md) for eligibility, exceptions and controls.

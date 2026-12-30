@@ -45,7 +45,7 @@ test('Squads gives both humans independent loadouts on the full Blackwood map',a
   assert.equal(start.items.length,106);
   assert.equal(start.me.name,'Knife');
   assert.equal(start.me.lives,-2);
-  assert.equal(start.time+start.left,900000);
+  assert.equal(start.time+start.left,720000);
   assert.equal(start.me.known,0);
   assert.equal(start.sites.length,3);
   assert.equal(start.personal,undefined);
@@ -95,12 +95,61 @@ test('Rogues starts independently, with 30 CPUs and no hidden opponent coordinat
   assert.equal(m.result,false);
 });
 
+test('each survivor gets their own walking distances to the public tasks',async()=>{
+  // Stationary Squads players can be permanently wiped before the run.
+  // Rogues always return to a connected pad until extraction.
+  const m=await Match.create('rogues');
+  const seen=new Set();
+  while(m.time<360000 && seen.size<2) {
+    m.tick();
+    if(!m.run || m.run.time!==m.time) continue;
+    for(const id of [0,1]) {
+      const view=m.snapshot(id), self=view.players[id];
+      const {walk}=view.run;
+      assert.deepEqual(walk,m.routes[id]);
+      assert.deepEqual(Object.keys(walk),['recon','siren','cache']);
+      assert.equal(view.run.secured,view.me.secured);
+      assert.equal(view.routes,undefined);
+      if(self.life!==0) continue;
+      for(const name of ['siren','recon']) {
+        const [x,y]=view.run[name];
+        assert.ok(walk[name]>=Math.hypot(self.x-x,self.y-y)-12);
+        assert.equal(walk[name]%6,0);
+      }
+      seen.add(id);
+    }
+  }
+  assert.equal(seen.size,2);
+});
+
 test('the production clock, infected Director and extraction phase run to results',async()=>{
   const m=await Match.create('squads');
   const phases=new Set();
+  const windows=new Set();
   let infected=0, exit=false;
   for(let n=0;n<=DURATION/STEP && !m.result;n++) {
     phases.add(m.world.phase);
+    if(m.run) {
+      const {time,opens,publicAt,cacheSite,reconSite,sirenSite,stock,expiry}=m.run;
+      assert.ok(time>=240000 && time<480000);
+      assert.equal(publicAt,360000);
+      assert.equal(reconSite,[1,0,3,2][sirenSite]);
+      if(time<270000) {
+        assert.equal(opens,270000);
+        assert.equal(stock,0);
+        assert.equal(cacheSite,sirenSite);
+        windows.add('preview');
+      } else if(stock) {
+        assert.equal(opens,0);
+        assert.equal(expiry,cacheSite<4?360000:465000);
+        assert.ok(time<expiry);
+        if(cacheSite>=4) {
+          assert.ok(time>=375000);
+          assert.equal(m.mask & (1<<(cacheSite-4)),0);
+        }
+        windows.add(cacheSite<4?'cache':'salvage');
+      }
+    }
     infected=Math.max(infected,m.world.infected.length);
     if(m.world.phase==='Attempt to exit') exit ||= [1,2,4].includes(m.world.personal[0].known);
     m.sent();
@@ -108,6 +157,9 @@ test('the production clock, infected Director and extraction phase run to result
   }
   assert.ok(infected>16);
   assert.deepEqual([...phases],['Gather','Make the run','Attempt to exit']);
+  assert.deepEqual([...windows].sort(),['cache','preview','salvage']);
+  assert.equal(m.run,null);
+  assert.equal(m.time,720000);
   assert.ok(exit);
   assert.equal(m.result,true);
   assert.equal(m.world.phase,'Round over');

@@ -1,13 +1,13 @@
 # Standard Outbreak round
 
-Mode 22 now uses one server-controlled **15-minute round**:
+The server runs mode 22 on a **12-minute clock**.
 
 | Elapsed time | Phase | Extraction |
 | --- | --- | --- |
-| 0:00–4:59 | Gather | Closed |
-| 5:00–9:59 | Make the run | Closed |
-| 10:00–14:59 | Attempt to exit | Open |
-| 15:00 | Results | Closed; no further extraction |
+| 0:00–3:59 | Gather | Closed |
+| 4:00–7:59 | Make the run | Closed |
+| 8:00–11:59 | Attempt to exit | Open |
+| 12:00 | Results | Closed |
 
 The round starts when the server starts the map. The HUD shows the round countdown,
 phase countdown and exit status. Phase changes and results come from the server;
@@ -23,8 +23,8 @@ Rebuild both native targets for protocol **-1303**. Enter `/mode 22` and then
 - The server shuffles four starting areas among the teams each round. Each area
   has four starting positions. A Gather respawn returns you to your team's area.
 - The server selects one of three exits. It withholds the chosen location during
-  Gather, including from late joiners. At 10:00 remaining the HUD shows direction
-  and distance. The marker turns green at 5:00 remaining.
+  Gather, including from late joiners. At 8:00 remaining the HUD shows direction
+  and distance. The marker turns green at 4:00 remaining.
 - Enter the marked area alive before time runs out. Standing there when it opens
   also works. The zone has a radius of four engine units and a vertical tolerance
   of two units from the floor. Downed players cannot extract.
@@ -49,8 +49,8 @@ If F is already assigned, bind another key to `outbreakassist`.
 
 The timer stays fixed across phase changes. Bleeding out **during Gather**
 automatically respawns you. From the start of Make the run, bleeding out
-eliminates you until the next round. For example, going down at elapsed 4:45
-and bleeding out at 5:45 means elimination. The round deadline takes priority
+eliminates you until the next round. For example, going down at elapsed 3:45
+and bleeding out at 4:45 means elimination. The round deadline takes priority
 over bleed-out, and bleed-out takes priority over a tied revive.
 
 Eliminated players follow a living teammate or wait on a fixed camera when
@@ -75,12 +75,12 @@ Team selection and the four-player-per-team cap remain as in teams-test.md.
 ## Results and reset
 
 Extraction immediately removes that player from active play. They cannot respawn
-or continue combat and wait for the shared deadline. At 15:00:
+or continue combat and wait for the shared deadline. The server settles the round at 12:00.
 
 - Extracted players win.
 - All other players lose.
 - If nobody extracted, everyone loses.
-- Arriving exactly at15:00 is too late.
+- Arriving exactly at 12:00 is too late.
 
 The HUD/console show each connected player's outcome and the total extracted
 count. A winner disconnecting after extraction does not erase their recorded win

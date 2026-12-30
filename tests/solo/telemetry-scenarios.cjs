@@ -108,11 +108,21 @@ assert.match(result2.cpu,/Rescue assignments 1 · interrupted 1 · cover 0/);
 assert.match(result2.text,/Red reached Pine Trail · CPU 04/);
 assert.match(result2.text,/Red sees Blue · seats at 12 units/);
 assert.match(result2.text,/Gather · Build 1/);
-// The playtest example has no shared awards. Repeated visits cannot farm defense.
+// Survival bonuses land exactly at the two phase transitions.
+{
+  const game=create();
+  for(const [timeMs,expected] of [[0,0],[239999,30],[240000,90],[479999,120],[480000,380],[480001,380]]) {
+    game.report({state:{timeMs,phase:timeMs<240000?'Gather':timeMs<480000?'Make the run':'Attempt to exit',
+      regions:{},players:[{id:0,team:0,life:'active',lives:timeMs<480000?-2:1}]},
+      world:{walkers:0,predators:0},caps,accepted:[],decisions:[]});
+    assert.equal(game.scores().rows[0].points.Survival,expected);
+  }
+}
+// Repeated visits cannot farm defense.
 {
   const game=create();
   const snapshot=(timeMs,life='active')=>game.report({
-    state:{timeMs,phase:life==='extracted'?'Results':'Gather',regions:{},players:[{id:0,team:0,life,lives:timeMs>=600000?1:-2}]},
+    state:{timeMs,phase:life==='extracted'?'Results':'Gather',regions:{},players:[{id:0,team:0,life,lives:timeMs>=480000?1:-2}]},
     world:{walkers:0,predators:0},caps,accepted:[],decisions:[]
   });
   snapshot(0);
@@ -120,19 +130,19 @@ assert.match(result2.text,/Gather · Build 1/);
   game.event(50000,'zombieKill',0,-caps.walkers-1,10,1);
   game.event(60000,'headshot',0,-caps.walkers-2,1,3);
   game.event(60000,'zombieKill',0,-caps.walkers-2,10,3);
-  game.event(605000,'presence',0,0,1,60000);
-  game.event(620000,'presence',0,0,0,45000);
-  game.event(650000,'presence',0,0,1,45000);
-  game.event(740000,'board',-1,-1,1,0);
-  game.event(892000,'extract',0,0,1,1);
-  snapshot(892000,'extracted');
+  game.event(485000,'presence',0,0,1,60000);
+  game.event(500000,'presence',0,0,0,45000);
+  game.event(530000,'presence',0,0,1,45000);
+  game.event(620000,'board',-1,-1,1,0);
+  game.event(712000,'extract',0,0,1,1);
+  snapshot(712000,'extracted');
   const result=game.scores();
-  assert.equal(result.rows[0].total,2340);
+  assert.equal(result.rows[0].total,2310);
   assert.equal(result.rows[0].headshots,1);
   assert.equal(result.mvp,'You');
-  assert.equal(result.squads[0].total,2340);
+  assert.equal(result.squads[0].total,2310);
   assert.deepEqual(game.scores(),result);
-  assert.match(game.summary().text,/You · 2340 pts/);
+  assert.match(game.summary().text,/You · 2310 pts/);
 }
 {
   const game=create();
@@ -173,7 +183,7 @@ assert.match(result2.text,/Gather · Build 1/);
 {
   const game=create();
   for(let i=0;i<8;i++) game.event(i,'zombieKill',0,-caps.walkers-1,10,4);
-  game.report({state:{timeMs:900000,phase:'Results',regions:{},players:[0,1,2].map(id=>({
+  game.report({state:{timeMs:720000,phase:'Results',regions:{},players:[0,1,2].map(id=>({
     id,team:id,life:id?'extracted':'eliminated',lives:1}))},
     world:{walkers:0,predators:0},caps,accepted:[],decisions:[]});
   const result=game.scores();

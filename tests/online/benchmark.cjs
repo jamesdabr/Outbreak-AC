@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const [mode='squads', seconds='120', seed='1', count='2', protocol='2'] = process.argv.slice(2);
 const humans=Number(count), version=Number(protocol);
 assert.ok(['squads','rogues'].includes(mode));
-assert.ok(Number.isInteger(+seconds) && seconds>0 && seconds<=900);
+assert.ok(Number.isInteger(+seconds) && seconds>0 && seconds<=720);
 assert.ok(Number.isSafeInteger(+seed) && seed>=0 && seed<=1000000);
 let now=0;
 Date.now=()=>1760000000000+Number(seed)*1000000+now;
@@ -62,7 +62,7 @@ function report(rows) {
     trace.update(JSON.stringify(game.world));
     for(const view of views)trace.update(view);
   }
-  if(+seconds===900)assert.equal(game.result,true);
+  if(+seconds===720)assert.equal(game.result,true);
   console.log(JSON.stringify({mode,humans,version,seed:Number(seed),elapsed:now,stepMs:STEP,
     total:report(steps),phases:Object.fromEntries([...phases].map(([k,v])=>[k,report(v)])),
     digest:trace.digest('hex')},null,2));

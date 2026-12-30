@@ -1,13 +1,13 @@
 'use strict';
 
 const {randomInt} = require('node:crypto');
-const {observe} = require('../../apps/player/director.js');
+const {observe,roundClock} = require('../../apps/player/director.js');
 const telemetry = require('../../apps/player/telemetry.js');
 const Net = require('../../apps/player/netcode.js');
 const createEngine = require(process.env.OUTBREAK_ENGINE || './engine.cjs');
 
 const STEP = 50;
-const DURATION = 900000;
+const DURATION = roundClock.end;
 const buttons = ['fire','reload','aid','jump','crouch','use','drop','scope','tap'];
 const allowed = new Set(['type','forward','right','yaw','pitch','slot','cycle','pact',...buttons]);
 const axis = value => value===0 || value===1 || value===-1;
@@ -51,7 +51,7 @@ class Match {
         match.scores=match.telemetry.scores().rows;
       },()=>randomInt(0x100000000),rogues),
       onPact:(offer,mate,id)=>{ match.offers[id]=offer; },
-      onRun:data=>{ match.run=data; },
+      onRun:(data,routes)=>{ match.run=data; match.routes=routes; },
       onBlast:(x,y,z)=>match.blasts.push([x,y,z]),
       onExitOptions:(mask,sites)=>{ match.mask=mask; match.sites=sites; },
       onSoloEvent:(time,kind,actor,target,value,detail)=>{
@@ -212,7 +212,7 @@ class Match {
     }
     return {type:'state',...roundState,mode:this.mode,left:Math.max(0,DURATION-this.time),
       players:roster,me:{...me,hordeAt:this.hordeAt[id],offer:this.offers[id],score:this.scores.find(row=>row.id===id)},sites:this.sites,mask:this.mask,
-      run:this.run && {...this.run,secured:me.secured},
+      run:this.run && {...this.run,secured:me.secured,walk:this.routes[id]},
       infected:infected.filter(w=>near(w[1],w[2])).map(spatial),
       props:props.filter(p=>near(p[0],p[1])).map(spatial),
       ...this.eventsFor(id)};

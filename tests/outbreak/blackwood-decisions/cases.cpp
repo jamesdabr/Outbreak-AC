@@ -137,7 +137,7 @@ void reset(int n,int style,int seed){
     aimed=offerSeen=pactRequest=-1;
     world=game();ents.clear();clients.clear(); pacts.reset();
     ob_browser_map::rogues=n>=I01 && n<=I10;
-    clockMs=sg->gamemillis=n>=E01?720000:ob_browser_map::rogues?400000:125000;
+    clockMs=sg->gamemillis=n>=E01?540000:ob_browser_map::rogues?320000:125000;
     origin=n>=E01?vec(500,456,0):n==S10?vec(380,354,0):vec(380,360,0);
     corridor=n==S03;
     corner=n==S04;
@@ -155,11 +155,11 @@ void reset(int n,int style,int seed){
         bodies[i]=playerent(); minds[i]=brain(); control[i]=restraint();
         solo_director::conduct[i]={}; sololoot::collected[i].clear();
         sololoot::kits[i]=sololoot::kit();
-        roguePads[i]=i; independentPlans[i]={CAUTIOUS,440000,0};
+        roguePads[i]=i; independentPlans[i]={CAUTIOUS,352000,0};
     }
     for(int i=0;i<infectedCount;i++)zombie(i)=infected();
     infectedCount=0;
-    for(auto& p:plans)p={CAUTIOUS,440000,0};
+    for(auto& p:plans)p={CAUTIOUS,352000,0};
     // Use production departure times, including style delays and seeded jitter.
     // The common rank holds the candidate site constant.
     assignsquads(-1); // reset the scheduler clock before the real round at t=0
@@ -169,9 +169,9 @@ void reset(int n,int style,int seed){
     if(ob_browser_map::rogues){
         for(auto& p:independentPlans)if(p.style==style){departure=p.departure;break;}
     }
-    assert(departure>=300000);
+    assert(departure>=outbreak_round::PHASE_MS);
     plans[team_base(TEAM_RVSF)]=independentPlans[subject]={style,departure,0};
-    independentPlans[2]={CAUTIOUS,440000,0};
+    independentPlans[2]={CAUTIOUS,352000,0};
     nextPair=0;
     add(subject,0,0);
     // Reuse only the immutable floor graph. Clear the bot's route every time.
@@ -207,7 +207,8 @@ void scene(int n,int variant){
         break;
     case S09: add(0,20,6); walker(variant?15.5f:18,0,0);break;
     case S10:
-        setClock(445000);solo_run::state.hub=0;solo_run::state.recon=2;
+        // One minute to use the opposite radio, with a nearby siren available.
+        setClock(solo_run::TWO_SITES-60000);solo_run::state.hub=0;solo_run::state.recon=1;
         for(int j=0;j<3;j++)walker(60+j*3,-120,-1);
         break;
     case I01: arm(0,GUN_KNIFE,1,0);bodies[0].vel.x=-1;break;
@@ -219,12 +220,12 @@ void scene(int n,int variant){
     case I03:
         // Keep the same history length, timing and final pose in both arms.
         for(int i=0;i<5;i++){
-            setClock(395000+1000*i);
+            setClock(315000+1000*i);
             add(0,variant?16:24-2*i,0,TEAM_CLA);
             bodies[0].vel.x=variant?0:-1;
             thinkNow();
         }
-        setClock(400000);
+        setClock(320000);
         add(0,16,0,TEAM_CLA);
         bodies[0].vel.x=0;
         bot.events.clear();
@@ -268,7 +269,7 @@ void scene(int n,int variant){
     case E01:
         defense.remaining=5000;add(0,-26,12);pursuit(!variant);break;
     case E02:
-        setClock(870000);defense.last=clockMs;add(0,-26,12);pursuit(variant);break;
+        setClock(690000);defense.last=clockMs;add(0,-26,12);pursuit(variant);break;
     case E03:
         defense.openedAt=clockMs-200;defense.remaining=0;patient(0,4,0);
         if(variant){roster[0].life.helper=1;bot.life.intent=0;mind.patient=0;}break;
@@ -285,16 +286,16 @@ void scene(int n,int variant){
         defense.update(clockMs,false);
         break;
     case E09:
-        setClock(892000);defense.remaining=3000;defense.last=clockMs;
+        setClock(712000);defense.remaining=3000;defense.last=clockMs;
         if(!variant)pursuit(false);
-        thinkNow();setClock(893000);
+        thinkNow();setClock(713000);
         for(int i=0;i<2;i++)zombie(i).hp=0;
         defense.update(clockMs,inperimeter(bot));
         bot.events.clear();
         aimed=-1;
         break;
     case E10:
-        setClock(890000);defense.occupied=false;defense.last=clockMs;
+        setClock(710000);defense.occupied=false;defense.last=clockMs;
         defense.remaining=variant?5000:60000;sg->outbreakexit=at(42,0);break;
     }
 }
@@ -501,8 +502,8 @@ void checkContacts(){
     assert(pacts.join(subject,2,clockMs));
     pair(subject,2,true);
     body.move=1;body.yaw=90;
-    setClock(840000);
-    solo_director::defense.openedAt=660000;
+    setClock(660000);
+    solo_director::defense.openedAt=540000;
     passAlly(bot,body,mind);
     assert(body.strafe==1 && body.move==1 && body.yaw==90);
     // A blocked sidestep leaves the direct route open. Avoid steering
@@ -604,7 +605,7 @@ void checkCommitment(int style){
     };
     // Same pursuers, different readiness. A loaded second weapon counts,
     // a dry primary with only reserve ammunition does not.
-    start(300000);crowd(3,9);
+    start(outbreak_round::PHASE_MS);crowd(3,9);
     pressure local;local.observe(body,subject);
     assert(readyForPack(bot,local));
     arm(subject,GUN_ASSAULT,0,60);assert(!readyForPack(bot,local));
@@ -616,8 +617,8 @@ void checkCommitment(int style){
     setClock(until);thinkNow();
     assert(mind.fallback<0 && mind.retryRetreat>clockMs && !action("escape horde"));
 
-    start(300000);
-    assert(paceFor(bot,end-300001)==NO_EXIT && paceFor(bot,clockMs)==APPROACH);
+    start(outbreak_round::PHASE_MS);
+    assert(paceFor(bot,end-outbreak_round::PHASE_MS-1)==NO_EXIT && paceFor(bot,clockMs)==APPROACH);
     assert(paceFor(bot,end-180000)==ADVANCE && paceFor(bot,end-120000)==PRESS);
     defense.remaining=20000;
     assert(paceFor(bot,end-60000)==COMMIT && paceFor(bot,end-30000)==LAST_CALL);
@@ -626,7 +627,7 @@ void checkCommitment(int style){
     // Advance while firing. Local crowd avoidance may choose either side.
     walker(16,0);thinkNow();
     assert(!bot.events.empty() && body.move>0 && mind.fallback<0);
-    start(300000);crowd(5,16);thinkNow();
+    start(outbreak_round::PHASE_MS);crowd(5,16);thinkNow();
     assert(action("flank") && mind.fallback<0 && (body.strafe || body.move));
     start(60000);crowd(8,7);thinkNow();
     assert(mind.fallback<0 && (body.move || body.strafe));
@@ -637,7 +638,7 @@ void checkCommitment(int style){
 
     // Back-and-forth movement within one cell should change the route.
     // The failed waypoint becomes available again after the detour.
-    start(300000);
+    start(outbreak_round::PHASE_MS);
     int here=nearest(bot.state.o);
     mind.goal=nearest(sg->outbreakexit);
     int first=exitStep(bot,mind,here,clockMs);
@@ -667,24 +668,24 @@ void checkPvP(){
     auto sighting=[](int style,int time){
         reset(E05,style,0);
         setClock(time);
-        sg->outbreakexit=vec(320,504,0); // B and C remain at 07:00
+        sg->outbreakexit=vec(320,504,0); // B and C remain at 06:00
         add(2,16,0,TEAM_GREEN);
     };
-    sighting(OBJECTIVE,299999);thinkNow();
+    sighting(OBJECTIVE,239999);thinkNow();
     assert(aimed<0);
-    sighting(OBJECTIVE,300000);thinkNow();
+    sighting(OBJECTIVE,240000);thinkNow();
     assert(aimed==2 && body.strafe);
-    sighting(OBJECTIVE,480000);thinkNow();
+    sighting(OBJECTIVE,360000);thinkNow();
     assert(aimed<0);
-    sighting(OBJECTIVE,500000);solo_run::state.cache=4;thinkNow();
+    sighting(OBJECTIVE,380000);solo_run::state.cache=4;thinkNow();
     assert(aimed==2);
-    sighting(OBJECTIVE,500000);solo_run::state.cache=5;thinkNow();
+    sighting(OBJECTIVE,380000);solo_run::state.cache=5;thinkNow();
     assert(aimed<0);
-    sighting(OBJECTIVE,400000);rebuilding=true;thinkNow();
+    sighting(OBJECTIVE,320000);rebuilding=true;thinkNow();
     assert(aimed<0);
 
     // Sharing a terminal matters only while the CPU can still use it.
-    reset(S01,OBJECTIVE,0);setClock(400000);
+    reset(S01,OBJECTIVE,0);setClock(320000);
     solo_run::state.hub=0;solo_run::state.recon=2;
     const vec terminal=solo_run::position(solo_run::RECON);
     auto& rival=add(2,16,0,TEAM_GREEN);
@@ -701,35 +702,35 @@ void checkPvP(){
     // A healthy shooter moves diagonally to close a long gap, then
     // opens space at close range without turning away from the rival.
     for(int gap : {8,25}){
-        reset(E05,AGGRESSIVE,0);setClock(400000);add(2,gap,0,TEAM_GREEN);thinkNow();
+        reset(E05,AGGRESSIVE,0);setClock(320000);add(2,gap,0,TEAM_GREEN);thinkNow();
         assert(aimed==2 && body.strafe && body.move==(gap==8 ? -1 : 1));
         assert(fabsf(body.yaw-90)<.01f);
     }
 
     // A second armed rival changes the first decision even when scanned
     // last. A trusted, ready teammate can restore parity.
-    sighting(AGGRESSIVE,400000);add(3,18,7,TEAM_GREEN);thinkNow();
+    sighting(AGGRESSIVE,320000);add(3,18,7,TEAM_GREEN);thinkNow();
     assert(aimed<0 && !std::strcmp(mind.action,"avoid squad"));
-    sighting(AGGRESSIVE,400000);add(3,18,7,TEAM_GREEN);add(4,0,12);thinkNow();
+    sighting(AGGRESSIVE,320000);add(3,18,7,TEAM_GREEN);add(4,0,12);thinkNow();
     assert(aimed==2);
-    sighting(AGGRESSIVE,400000);add(3,18,7,TEAM_GREEN);add(4,0,12);
+    sighting(AGGRESSIVE,320000);add(3,18,7,TEAM_GREEN);add(4,0,12);
     arm(4,GUN_KNIFE,1,0);thinkNow();
     assert(aimed<0);
-    sighting(AGGRESSIVE,400000);add(3,18,7,TEAM_GREEN);add(4,0,12);
+    sighting(AGGRESSIVE,320000);add(3,18,7,TEAM_GREEN);add(4,0,12);
     conduct[4].death(clockMs);thinkNow();
     assert(aimed<0);
-    sighting(AGGRESSIVE,400000);add(3,18,7,TEAM_GREEN);add(4,0,40);thinkNow();
+    sighting(AGGRESSIVE,320000);add(3,18,7,TEAM_GREEN);add(4,0,40);thinkNow();
     assert(aimed<0);
-    sighting(AGGRESSIVE,400000);add(3,18,7,TEAM_GREEN);
+    sighting(AGGRESSIVE,320000);add(3,18,7,TEAM_GREEN);
     opponentHit(bot,roster[3],10);thinkNow();
     assert(aimed==3); // the attacker, even though 2 is closer
-    sighting(AGGRESSIVE,400000);roster[2].life.bleedend=clockMs+5000;thinkNow();
+    sighting(AGGRESSIVE,320000);roster[2].life.bleedend=clockMs+5000;thinkNow();
     assert(aimed<0);
-    sighting(AGGRESSIVE,400000);bot.state.health=30;thinkNow();
+    sighting(AGGRESSIVE,320000);bot.state.health=30;thinkNow();
     assert(aimed<0);
-    sighting(AGGRESSIVE,400000);walker(4,0);thinkNow();
+    sighting(AGGRESSIVE,320000);walker(4,0);thinkNow();
     assert(aimed<0);
-    reset(S06,AGGRESSIVE,0);setClock(400000);add(2,16,0,TEAM_GREEN);
+    reset(S06,AGGRESSIVE,0);setClock(320000);add(2,16,0,TEAM_GREEN);
     opponentHit(bot,roster[2],10);thinkNow();
     assert(aimed<0); // wall between us, even after being hit
 
@@ -762,7 +763,7 @@ void checkPvP(){
     bot.state.o=vec(500,456,0);roster[0].state.o=vec(516,456,0);
     body.o=vec(500,456,4.5f);bodies[0].o=vec(516,456,4.5f);
     thinkNow();assert(offerSeen==subject && aimed<0);
-    seats=1;setClock(600000);thinkNow();assert(offerSeen<0 && aimed==0);
+    seats=1;setClock(480000);thinkNow();assert(offerSeen<0 && aimed==0);
     reset(I01,CAUTIOUS,0);add(0,16,0,TEAM_CLA);assert(pacts.join(subject,0,clockMs));
     thinkNow();assert(aimed<0);
     opponentHit(bot,roster[0],1);thinkNow();

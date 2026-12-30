@@ -39,7 +39,7 @@ OUTBREAK_RTT=80 node tests/online/browser.cjs
 OUTBREAK_FULL_ROUND=1 OUTBREAK_MODE=squads OUTBREAK_RTT=80 node tests/online/browser.cjs
 ```
 
-Benchmark arguments are mode, simulated seconds, seed, number of human slots and optional protocol version. Use 900 seconds for a full round. The browser check needs Playwright and Chromium. Set `CHROMIUM_PATH` to select a local executable. The browser and Quick Play scripts accept a player URL as their first argument. The delay relay only accepts loopback destinations.
+Benchmark arguments are mode, simulated seconds, seed, number of human slots and optional protocol version. Use 720 seconds for a full round. The browser check needs Playwright and Chromium. Set `CHROMIUM_PATH` to select a local executable. The browser and Quick Play scripts accept a player URL as their first argument. The delay relay only accepts loopback destinations.
 
 Run `Module.coop.diagnostics()` in the browser console during a match to inspect a bounded local sample buffer, the latest predicted pose, outstanding controls and the retired input count. Use `inputFrame` and `confirmedFrame` for event-to-frame submission times. A frame submission is a proxy for display latency. A `room` sample reports the server's previous update duration, clock lateness, skipped states and echo timing. Its optional `ack` array records the last retired sequence in a batch, worker queue delay, wait to tick and time from simulation completion to view preparation. These durations use monotonic clocks on the machine where each was measured. `correction` compares a new checkpoint with a previously predicted slice when they overlap. The buffer excludes lobby codes and player names.
 

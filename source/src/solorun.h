@@ -7,7 +7,10 @@ namespace solo_run
     enum task { NONE, RECON, SIREN, CACHE };
     static const task stations[] = {RECON,SIREN};
     const int PHASE = outbreak_round::PHASE_MS;
-    const int TWO_SITES = PHASE*8/5, EARLY = TWO_SITES-PHASE/10;
+    // Elapsed times. Scale the two halves and their lead-ins in smoke builds.
+    const int TWO_SITES = PHASE + PHASE/2;
+    const int SUPPLIES = PHASE + PHASE/8, SALVAGE = TWO_SITES + PHASE/16;
+    const int LAST_PICKUP = 2*PHASE - PHASE/16;
     const int SIREN_MS = 45000, COOLDOWN_MS = 45000;
     inline bool active(int now) { return outbreak_round::phase(now) == outbreak_round::RUN; }
 
@@ -15,15 +18,15 @@ namespace solo_run
     // exit before offering its abandoned supplies. Neither window overlaps boarding.
     inline int wave(int now)
     {
-        if(now >= PHASE*11/10 && now < PHASE*14/10) return 1;
-        if(now >= PHASE*33/20 && now < PHASE*39/20) return 2;
+        if(now >= SUPPLIES && now < TWO_SITES) return 1;
+        if(now >= SALVAGE && now < LAST_PICKUP) return 2;
         return 0;
     }
-    inline int deadline(int wave) { return wave == 1 ? PHASE*14/10 : PHASE*39/20; }
+    inline int deadline(int wave) { return wave == 1 ? TWO_SITES : wave == 2 ? LAST_PICKUP : 0; }
     inline int duration(task t) { return t == RECON ? 5000 : 3000; }
     inline int intelTime(int now, bool secured)
     {
-        return secured && now >= EARLY && now < TWO_SITES ? TWO_SITES : now;
+        return secured && now >= PHASE && now < TWO_SITES ? TWO_SITES : now;
     }
     inline int abandoned(int mask)
     {
