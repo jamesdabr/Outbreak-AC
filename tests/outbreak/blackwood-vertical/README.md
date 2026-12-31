@@ -10,6 +10,8 @@ The town run also tests the hayloft loading stair and each through building, inc
 
 ## Adding a building to Blackwood
 
+Start with the [Blackwood location review](../../../docs/blackwood-map-design.md#review-each-location-before-drawing-the-final-walls). Sketch the paths of a survivor, a rival and pursuing infected on the same plan before selecting a building style.
+
 1. Add the building's materials to `STYLES` in [town_buildings.py](../../../tools/content/town_buildings.py). In `plan`, compose a list of floors. For example, `Floor('desk','records',('rear',))` puts workstations in the open front room and a file room behind a partition with a hall door. The lot's random stream controls compatible front and rear swaps.
 2. Reuse furniture in [town_interiors.py](../../../tools/content/town_interiors.py) or add a room to `furnish`. Place blocking pieces with `solid` and use `box` or `face` for details. Keep the doorway approaches clear at local x 33, y 9 and 39. Test raised furniture from the middle and edges.
 3. Assign a lot in [town_districts.py](../../../tools/content/town_districts.py) or use [town.py](../../../tools/content/town.py) for Cedar Heights. For a one-story through building use [town_halls.py](../../../tools/content/town_halls.py). The current core fits widths of 48, 54 or 60 units and depths of 48 or 54. Use `emit` for a standalone building or `pair` to connect a garage. Only a connected building opens its east wall in local coordinates on floor two. The depot's partial deck is an example of a different structural layout.

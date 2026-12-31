@@ -29,6 +29,7 @@ The website and multiplayer server run in one container. Run `docker compose up 
 - [Repository inventory and archive](docs/REFACTOR_INVENTORY.md) lists build inputs, retired files and recovery commands.
 - [Architecture](docs/ARCHITECTURE.md) and [data flow](docs/DATA_FLOW.md) explain the browser simulation and build pipeline.
 - [Creating zombies and sprites](docs/CONTENT.md) covers Walker variants, new enemy behavior and HUD artwork.
+- [Designing Blackwood](docs/blackwood-map-design.md) covers town development order and how to plan buildings, streets and encounters with infected and rival players.
 - [Workflows](docs/WORKFLOWS.md) covers play, local rooms and the static player export.
 - [API](docs/API.md), [storage](docs/DATABASE.md) and [configuration](docs/CONFIGURATION.md) cover the launcher and its dependencies.
 
