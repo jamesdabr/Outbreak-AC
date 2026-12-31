@@ -134,6 +134,32 @@ async function highway(){
   }
 }
 
+async function pursue(name,target,origin){
+  const {last,events,slot}=await encounter(name,target,[origin],target);
+  assert(last.hp<100 && Math.abs(last.walker[2]-target[2])<.05 &&
+         events.some(e=>e.kind==='damage' && e.actor===-slot && e.target===0),
+         block.name+' unreachable '+name);
+}
+
+async function approaches(){
+  for(const [i,p] of block.approaches.entries()){
+    for(const type of ['walker','apex']) await pursue(type+'-'+i,[0,0,0],p);
+  }
+}
+
+async function aisle(){
+  const {width:w,depth:d}=block;
+  const lanes=[[[w/2-3,-3,0],[w/2-3,d+3,0],180]];
+  if(block.cross) lanes.push([[-3,d/2-3,0],[w+3,d/2-3,0],90]);
+  for(const [i,[start,end,yaw]] of lanes.entries()){
+    const reached=({player:[x,y]})=>Math.hypot(x-end[0],y-end[1])<1.5;
+    const {last}=await encounter('pass-'+i,start,[],null,f=>reached(f)?'finish':yaw);
+    assert(reached(last),block.name+' obstructed entrance '+i);
+    await pursue('walker-'+i,end,start);
+    await pursue('apex-'+i,start,end);
+  }
+}
+
 async function town(){
   const linked=!!block.gap;
   const bx=linked?-block.gap-block.width:0, by=linked?-24:0;
@@ -143,6 +169,7 @@ async function town(){
   if(block.floors===3) path.push(at(21,9,12),at(9,9,12),at(9,39,24),at(21,39,24),
                                at(9,39,24),at(9,7,12),at(21,7,12),at(21,39,12));
   if(linked) path.push(at(21,24,12),[0,0,12],[g,0,12],garage);
+  else if(block.name==='HAYLOFT') path.push(at(21,24,12),at(block.width+18,24,12),at(block.width+18,-12,0));
   else path.push(at(9,39,12),at(9,9,0),at(24,9,0),street);
   await encounter('traverse',street,[],null,({player:[x,y,z]})=>{
     if(Math.hypot(x-path[0][0],y-path[0][1])<=1.5){
@@ -170,15 +197,16 @@ async function town(){
     cases.push(['skybridge',at(21,24,12),[g,0,12]],['garage',[g,0,12],garage],
                ['apex-bridge',at(21,24,12),garage]);
   }
-  for(const [name,target,origin] of cases){
-    const {last,events,slot}=await encounter(name,target,[origin],target);
-    assert(last.hp<100 && Math.abs(last.walker[2]-target[2])<.05 &&
-           events.some(e=>e.kind==='damage' && e.actor===-slot && e.target===0),
-           block.name+' unreachable '+name);
+  if(block.name==='HAYLOFT'){
+    const outside=at(block.width+18,-12,0), loft=at(block.width-3,21,12);
+    cases.push(['loading',loft,outside],['apex-loading',loft,outside]);
   }
+  for(const c of cases) await pursue(...c);
 }
 
 async function main(){
+  if(block.approaches) return approaches();
+  if(block.aisle) return aisle();
   if(block.town) return town();
   if(block.highway) return highway();
   // Offset the approach to keep the two crossing times aligned as the span varies.

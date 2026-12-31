@@ -6,14 +6,14 @@ from statistics import mean, median
 from build import LOADS, PLAYERS, WIDTHS
 
 
-def read_rooms(path):
+def read_rooms(path, layouts=WIDTHS, loads=LOADS):
     with path.open(newline='') as file:
         rows = [{k: v if k == 'layout' else float(v) if k == 'blocked_pct' else int(v) if v else None
                  for k, v in row.items()} for row in csv.DictReader(file)]
     seeds = {r['seed'] for r in rows}
     if not seeds or seeds != set(range(len(seeds))) or len(seeds) % 3:
         raise ValueError('Expected complete lane rotations starting at seed zero')
-    expected = set(product(WIDTHS, seeds, PLAYERS, LOADS))
+    expected = set(product(layouts, seeds, PLAYERS, loads))
     cover = {}
     for r in rows:
         key = tuple(r[k] for k in ('layout', 'seed', 'players', 'walkers'))
@@ -41,9 +41,34 @@ def read_rooms(path):
             raise ValueError(f'Invalid measurements for {key}')
     if expected:
         raise ValueError(f'Missing {len(expected)} cases')
-    if not 0 < cover['open'] < cover['blocks'] < cover['dense'] < 100:
+    if not all(0 < cover[a] < cover[b] < 100 for a,b in zip(layouts,list(layouts)[1:])):
         raise ValueError('Expected increasing solid coverage')
     return rows, len(seeds)
+
+
+def summarize_town(path, seed, layouts, loads):
+    rows, runs = read_rooms(path, layouts, loads)
+    out = ['# Motor Works to Rail Yard', '',
+           f'Blackwood seed {seed}. Each row covers {runs} matches per squad count '
+           'with 4, 8 and 12 CPU survivors. Footprints cover the full map. '
+           'Pursuers are visible infected chasing a standing survivor, averaged across samples. '
+           'Stalls count two-second movement warnings, including repeats. '
+           'The Apex is enabled. Ordinary refills are disabled.', '',
+           '| Layout | Footprints | Walkers | First entry (median) | Apex | Escaped | Pursuers | Infected damage per starter | Stalls |',
+           '| --- |' + ' ---: |'*8]
+    for layout,walkers in product(layouts,loads):
+        g = [r for r in rows if (r['layout'],r['walkers'])==(layout,walkers)]
+        def total(column):
+            return sum(r[column] for r in g)
+        entry = [r['first_entry_ms'] for r in g if r['first_entry_ms'] is not None]
+        cells = [layout,f"{layouts[layout]}%",walkers,
+                 f'{median(entry)/1000:.1f}s' if entry else 'None',
+                 f"{sum(r['apex_ms'] is not None for r in g)}/{len(g)}",
+                 f"{total('escaped')}/{total('players')}",
+                 f"{total('chasing_sum')/total('standing_samples'):.2f}",
+                 f"{total('infected_hp')/total('players'):.1f}", total('stalls')]
+        out.append('| ' + ' | '.join(map(str,cells)) + ' |')
+    return '\n'.join(out)+'\n'
 
 
 def summarize(path):

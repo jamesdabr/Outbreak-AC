@@ -92,10 +92,53 @@ def furnish(a, use, width, y, z, accent):
             counter(a,x-6,y,z,8,IVORY,True)
         if use in ('registration','nurses'):
             a.box(x+5,y+6.1,x+9,y+6.22,z+.25,z+2.55,cp.MEDICAL)
-    elif use in ('groceries','stock','records'):
-        colors=(RED,AMBER,MINT,IVORY) if use=='groceries' else (OAK,STEEL,LINEN)
+    elif use in ('groceries','stock','records','library','parts'):
+        colors={'groceries':(RED,AMBER,MINT,IVORY),'parts':(STEEL,RED,AMBER),
+                'library':(MINT,RED,OAK,DENIM)}.get(use,(OAK,STEEL,LINEN))
         for row in (0,10):
             shelving(a,max(32,width-18),y+row,z,min(16,width-34),colors)
+    elif use=='radio':
+        counter(a,x,y+6,z,10,STEEL,True)
+        for i in range(3):
+            b=x+3+i*2
+            a.box(b,y+6,b+1.8,y+7.5,z+2.8,z+4.4,cp.WHITE,STEEL)
+            a.box(b+.2,y+7.5,b+1.1,y+7.6,z+3.3,z+4,cp.WHITE,MINT)
+            a.box(b+.2,y+6.2,b+.34,y+6.34,z+4.4,z+7,cp.WHITE,STEEL)
+    elif use=='classroom':
+        # Chalkboard, ruled lesson lines and two banks of student desks.
+        a.box(width-2.7,y+1,width-2.3,y+13,z+3,z+8,cp.PLANK)
+        a.box(width-2.8,y+1.3,width-2.7,y+12.7,z+3.3,z+7.7,cp.WHITE,(32,62,52))
+        for j,length in enumerate((7,4,6)):
+            a.box(width-2.9,y+3,width-2.8,y+3+length,z+6-j,z+6.13-j,cp.WHITE,IVORY)
+        for i in range(width-10,35,-6):
+            for j in (y+1,y+8):
+                a.solid(i,j,i+2,j+4,z,z+2,cp.PLANK)
+                a.box(i-.2,j-.2,i+2.2,j+4.2,z+2,z+2.3,cp.WHITE,OAK)
+                a.box(i+.3,j+.5,i+1.6,j+2.5,z+2.3,z+2.35,cp.WHITE,LINEN)
+                a.solid(i-2,j+1,i,j+3,z,z+1,cp.WHITE,DENIM)
+    elif use=='lockers':
+        a.solid(x-2,y,x+10,y+2,z,z+8,cp.WHITE,STEEL)
+        for i in range(x-2,x+10,2):
+            a.box(i+.1,y+2,i+1.9,y+2.1,z+.25,z+7.8,cp.WHITE,DENIM)
+            for h in (6,6.5,7):
+                a.box(i+.4,y+2.1,i+1.6,y+2.2,z+h,z+h+.2,cp.WHITE,STEEL)
+            a.box(i+.2,y+2.1,i+.45,y+2.3,z+3,z+4,cp.WHITE,IVORY)
+    elif use=='booths':
+        for i in range(width-11,33,-10):
+            for j in (y+1,y+9):
+                couch(a,i,j,z,RED)
+            a.solid(i+1,y+6,i+7,y+8,z,z+2,cp.WHITE,STEEL)
+            a.box(i+.8,y+5.8,i+7.2,y+8.2,z+2,z+2.4,cp.WHITE,LINEN)
+    elif use in ('stalls','hay'):
+        if use=='hay':
+            a.solid(x,y,x+10,y+12,z,z+20,cp.HAY)
+            for h in (4,8,12,16):
+                a.box(x-.2,y-.1,x+10,y+12.1,z+h,z+h+.24,cp.PLANK)
+        else:
+            for j in (y,y+6,y+12):
+                a.solid(x,j,x+10,j+2,z,z+3,cp.PLANK)
+                a.box(x-.1,j,x+1,j+2,z,z+6,cp.PLANK)
+            a.box(x,y+2,x+10,y+12,z+.02,z+.05,cp.HAY)
     elif use=='cargo':
         # Full-height pallet racks leave no standable crate tops between
         # the mezzanine and the warehouse roof.

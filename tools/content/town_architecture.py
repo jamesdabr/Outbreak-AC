@@ -1,4 +1,4 @@
-"""Modular Cedar Heights architecture. Local +y points into the entrance."""
+"""Modular Blackwood architecture. Local +y points into the entrance."""
 from collections import defaultdict
 from math import dist
 from struct import Struct, pack
@@ -24,6 +24,8 @@ class Architecture:
         self.plans = []
         self.structures = []
         self.anchors = []
+        self.aisles = []
+        self.ceiling = 48
 
     def place(self, x, y, turns):
         self.origin = x, y
@@ -127,7 +129,7 @@ class Architecture:
                     self.face(((a,y-.14,b),(a-.8,y-.14,b),(a-.8,y-.14,b-.8),(a,y-.14,b-.8)),
                               cp.WHITE,(168,166,146))
 
-    def garage(self, d, width):
+    def garage(self, d, width, repair=False):
         x = d
         self.ground(x,-18,x+width,18,cp.ROAD,'garage')
         self.outline([(x,-18),(x+width,-18),(x+width,18),(x,18)],
@@ -163,8 +165,21 @@ class Architecture:
         self.box(x,-18.1,x+width,-17.9,10.9,11.7,cp.WHITE,TEAL)
         # A parked utility van on the street level. The terrain body is
         # climbable low cover, just like the trucks at Highway Gate.
-        a,b,c,d = self.bounds(x+21,6,x+31,14)
-        self.site.rect(a,b,c-a,d-b,cp.TIN,5,cp.COACH,ceiling=48)
+        if repair:
+            # Two hydraulic lifts flank the through lane. The uprights run
+            # to the ceiling, with low runways the infected can step over.
+            for i in (x+9,x+width-9):
+                for side in (-1,1):
+                    j=i+side*5
+                    self.solid(j-1,-1,j+1,1,0,11,cp.WHITE,RED)
+                    self.box(j-1.1,-1.1,j+1.1,1.1,4,5,cp.STRIPE)
+                    k=i+side*3
+                    self.solid(k-1,-10,k+1,10,0,1,cp.TIN,STEEL)
+                self.box(i-6,-1,i+6,1,9.7,11,cp.WHITE,RED)
+                self.box(i-3,-.6,i+3,.6,9.55,9.7,cp.WHITE,(202,181,138))
+        else:
+            a,b,c,d = self.bounds(x+21,6,x+31,14)
+            self.site.rect(a,b,c-a,d-b,cp.TIN,5,cp.COACH,ceiling=self.ceiling)
         # Low, narrow maintenance cart on the open deck. Either side is
         # within Walker reach, even with a survivor standing on the roof.
         a = x+6
@@ -206,12 +221,12 @@ class Architecture:
 
     def ground(self, x, y, u, v, material, use):
         a,b,c,d = self.bounds(x,y,u,v)
-        self.site.rect(a,b,c-a,d-b,material,ceiling=48)
+        self.site.rect(a,b,c-a,d-b,material,ceiling=self.ceiling)
         self.site.buildings.append((a,b,c-a,d-b,use))
 
     def pair(self, cx, cy, turns, d, building, garage_width):
         self.place(cx,cy,turns)
-        self.garage(d, garage_width)
+        self.garage(d, garage_width, building.kind=='dispatch')
         self.bridge(d)
         x,y,_ = self.point(-d-building.width,-24)
         self.place(x,y,turns)

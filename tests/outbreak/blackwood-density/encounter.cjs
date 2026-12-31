@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const {observe,roundClock,capacity} = require('../../../apps/player/director.js');
 const [folder,layout,seedText,playersText,walkersText,replay] = process.argv.slice(2);
 const seed = Number(seedText), players = Number(playersText), walkers = Number(walkersText);
-const {coverage,origins} = JSON.parse(fs.readFileSync(path.join(folder,'layouts.json')));
+const {coverage,origins,exit=[512,456]} = JSON.parse(fs.readFileSync(path.join(folder,'layouts.json')));
 assert(Object.hasOwn(coverage,layout) && Number.isInteger(seed) && seed>=0);
 assert([4,8,12].includes(players) && Number.isInteger(walkers) && walkers>=0 && walkers<=origins.length);
 const create = require(path.resolve(folder,'density-engine.cjs'));
@@ -26,7 +26,7 @@ for(let i=origins.length-1;i>0;--i) {
 function apexDirector() {
   const d = observe(r=>{
     if(!r?.state.exit) return;
-    assert.deepEqual(r.state.exit.slice(0,2),[512,456]);
+    assert.deepEqual(r.state.exit.slice(0,2),exit);
     for(const a of r.accepted) {
       assert.equal(a.kind,'Apex');
       assert.equal(result.apex_ms,null);
@@ -87,7 +87,7 @@ async function run() {
   game.FS.writeFile('/outbreak/checkpoint.routes',fs.readFileSync(path.join(folder,layout+'.routes')));
   assert.equal(game._match_init(0),1);
   clock=game._match_tick();
-  clock=game._density_start(players,seed%3);
+  clock=game._density_start(players,seed%3,Number(exit[0]===704));
   assert.equal(clock,start,'failed to stage the CPU squads');
   for(let i=0;i<walkers;i++)
     assert.equal(game._density_walker(i,...origins[i]),1,'invalid Walker origin '+origins[i]);
@@ -111,7 +111,7 @@ async function run() {
     if(!w.result) game._density_sample();
     const crowd=w.infected.filter(a=>a[9]>0 && (a[5]===0 || a[5]===5));
     assert(crowd.length<=walkers);
-    const near=crowd.filter(a=>(a[1]-512)**2+(a[2]-456)**2<=32**2).length;
+    const near=crowd.filter(a=>(a[1]-exit[0])**2+(a[2]-exit[1])**2<=32**2).length;
     result.peak_gate_walkers=Math.max(result.peak_gate_walkers,near);
     if(w.result) {
       result.seats=w.seats;

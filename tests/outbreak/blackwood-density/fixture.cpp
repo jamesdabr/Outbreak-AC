@@ -2,13 +2,13 @@
 // controls or initial-position overrides are linked into the game or service.
 #include "server.cpp"
 
-extern "C" EMSCRIPTEN_KEEPALIVE int density_start(int players, int rotation)
+extern "C" EMSCRIPTEN_KEEPALIVE int density_start(int players, int rotation, int rail)
 {
     using namespace solo;
     if(!ready || clients.length()!=16 || players<4 || players>12 || players%4) return -1;
     const int start = outbreak_round::DURATION_MS-120000;
     sg->gamemillis = laststep = start;
-    sg->outbreakexit = vec(512,456,0);
+    sg->outbreakexit = rail ? vec(704,504,0) : vec(512,456,0);
     sg->outbreakexitset = true;
     sg->outbreaknextupdate = 0;
     // Keep a whole squad per lane. Rotate the first squad's lane across
@@ -30,7 +30,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE int density_start(int players, int rotation)
         if(c.state.state!=CS_ALIVE) return -2;
         const int lane = ((i/4-1+rotation)%3)-1;
         d.team = c.team = team_frombase(i/4);
-        c.state.o = vec(512 + lane*54 + (i%2 ? 6 : 0),558 + (i%4<2 ? 0 : 6),0);
+        const int x = rail ? 764+lane*60 : 512+lane*54;
+        c.state.o = vec(x + (i%2 ? 6 : 0),(rail ? 852 : 558) + (i%4<2 ? 0 : 6),0);
         c.outbreakpositionmillis = start;
         d.o = c.state.o;
         d.o.z += d.eyeheight;

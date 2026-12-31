@@ -35,7 +35,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--object-cache', type=Path)
-    parser.add_argument('--town', type=int, help='test the playable Cedar Heights district for this seed')
+    parser.add_argument('--town', type=int, help='test playable Blackwood districts for this seed')
     parser.add_argument('--density', choices=town.DENSITIES, default='dense')
     parser.add_argument('--matrix', action='store_true',
                         help='test three bridge spans in all four orientations')
@@ -45,7 +45,13 @@ def main():
     build_fixture(HERE/'fixture.cpp', out/'vertical.cjs', (args.object_cache or out/'objects').resolve())
     if args.town is not None:
         site, architecture, points, graph = town.generate(args.town,args.density)
-        lots = architecture.plans + [p for p in architecture.structures if not p['linked']]
+        lots = architecture.plans + [p for p in architecture.structures
+                                     if not p['linked'] or p['name']=='HAYLOFT']
+        lots.extend(dict(hall,aisle=True) for hall in architecture.aisles)
+        for (x,y,_), approaches in zip(checkpoint.EXITS, (
+                [(512,420),(458,546)], [(242,504),(320,558)], [(704,558),(704,444)]), strict=True):
+            lots.append(dict(name='exit', origin=[x,y], turns=0,
+                             approaches=[[a-x,b-y,0] for a,b in approaches]))
         terrain = site.encode()
         for i,plan in enumerate(lots):
             folder = out/f"{plan['name'].lower()}-{i}"

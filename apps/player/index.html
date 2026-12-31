@@ -369,12 +369,19 @@ dialog button+button{margin-left:2em}
   <button id="rogues" aria-pressed="false">Rogues</button>
 </div>
 <details id="townOptions">
-  <summary id="townLabel">Cedar Heights · Dense</summary>
+  <summary id="townLabel">Blackwood · Dense</summary>
+  <label for="startDistrict">Starting district vs CPU</label>
+  <select id="startDistrict">
+    <option value="0">Cedar Heights · NW</option>
+    <option value="1">North Orchard · NE</option>
+    <option value="2">Blackwood Dairy · SW</option>
+    <option value="3">Motor Works · SE</option>
+  </select>
   <label for="density">Building density vs CPU</label>
   <select id="density">
-    <option value="open">Open · 1 skybridge</option>
-    <option value="mixed">Mixed · 2 skybridges</option>
-    <option value="dense" selected>Dense · 3 skybridges</option>
+    <option value="open">Open · 2 skybridges</option>
+    <option value="mixed">Mixed · 3 skybridges</option>
+    <option value="dense" selected>Dense · 4 skybridges</option>
   </select>
   <label for="townSeed">Town seed</label>
   <div class="seedRow"><input type="number" min="0" max="999999" value="173" id="townSeed" required>
@@ -921,6 +928,13 @@ var Module = {
 };
 const map = byId('map') || {value:'checkpoint'};
 let rogues=false;
+const startDistrict=byId('startDistrict');
+const districtBriefs=[
+  'Start in Cedar Heights. Search the clinic and cross the skybridge to the garage.',
+  'Start in North Orchard. Follow the harvest tracks to the packing line or search the farmhouse upstairs.',
+  'Start at Blackwood Dairy. Take the outside stairs to the hayloft or cut through the milking hall.',
+  'Start at Motor Works. Cross the repair bay roof to dispatch or take Freight Road north.'
+];
 function selectMode(active) {
   rogues=active && map.value==='checkpoint';
   byId('playlist').hidden=map.value!=='checkpoint';
@@ -936,7 +950,7 @@ function selectMode(active) {
   byId('briefing').textContent = rogues
     ? 'Start alone against '+cpuCount+' Rogues. Search buildings for weapons. Face a willing survivor and press T to team up. Friendly fire breaks the pact. Unlimited returns until 04:00. Each survivor needs a seat.'
     : map.value === 'checkpoint'
-    ? 'Start in Cedar Heights. Search the clinic and cross the skybridge to the garage. Press E to take a gun, then select its slot. Defend the final exit for 60 seconds.'
+    ? districtBriefs[+startDistrict.value]+' Press E to take a gun, then select its slot. Defend the final exit for 60 seconds.'
     : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';
   for(const id of ['mapKey','tour','walk','plan','connection','openLocker','townOptions'])
     if(byId(id)) byId(id).hidden = map.value !== 'checkpoint';
@@ -944,6 +958,7 @@ function selectMode(active) {
   byId('destination').textContent = map.value === 'checkpoint' ? '3 at 08:00 · 2 at 06:00' : 'Revealed at 08:00';
   byId('exitRule').textContent = map.value === 'checkpoint' ? 'Exit confirmed' : 'Extraction opens';
 };
+startDistrict.onchange=()=>selectMode(rogues);
 map.onchange=()=>selectMode(false);
 byId('squads').onclick=()=>selectMode(false);
 byId('rogues').onclick=()=>selectMode(true);
@@ -975,6 +990,7 @@ async function launch(walkthrough) {
     cueAudio=music.unlock();
     radio.init(cueAudio);
   }
+  Module.startDistrict = town && !walkthrough ? +startDistrict.value : 0;
   Module.walksite = walkthrough && Module.checkpoint ? +site.value : 0;
   Module.predator = ({17:'Screamer', 19:'Brute', 21:'Apex'})[Module.walksite];
   const preview=Module.predator?.toLowerCase() || (Module.walksite===15?'stalker':null);
@@ -989,7 +1005,7 @@ async function launch(walkthrough) {
   window.addEventListener('error', e => fail(e.error || e.message));
   window.addEventListener('unhandledrejection', e => fail(e.reason));
   if(town) {
-    hint.textContent = 'Loading Blackwood · Cedar Heights · seed ' + byId('townSeed').value + '…';
+    hint.textContent = 'Loading Blackwood · seed ' + byId('townSeed').value + '…';
     try { Module.town = await loadTown(); }
     catch(error) { fail(error); return; }
   }

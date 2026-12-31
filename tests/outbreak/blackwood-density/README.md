@@ -1,5 +1,17 @@
 # Blackwood extraction pressure tests
 
+## Motor Works to Rail Yard in the main game
+
+[Results](MOTOR_WORKS.md) · [All 81 encounters](motor-works.csv)
+
+Run `python3 -B tests/outbreak/blackwood-density/run.py --out /tmp/motor-works --town 173 --seeds 3` with the browser toolchain active. Use a fresh output directory for each study. The three map densities use the same Blackwood generator as the game. Each squad starts on one of three lanes at the motor pool with the same kit. The scenario starts with two minutes remaining, fixes the destination at Rail Yard and gives the initial crowd a sound cue at the exit. Shared ground nodes and shuffled prefixes keep starting Walker positions matched. The Director can add the Apex. The trial suppresses other reinforcements.
+
+All 81 rooms recorded an entrant and an Apex. On Dense, reducing the starting crowd from 72 to 36 lowered average visible pursuers from 0.69 to 0.26 and raised escapes from 20 to 34 of 72 starters. At 72 Walkers, 48 movement warnings occurred across 27 rooms, including repeated warnings from the same infected. At 36 there were three warnings and at 12 there were none. This small sample covers one route and one map seed. It gives no basis for a map-wide population cut.
+
+In the CSV, `blocked_pct` records mapped building footprint as a percentage of the full map and `peak_gate_walkers` counts Walkers near Rail Yard. The older Highway Gate study below uses local solid coverage and a separate test map.
+
+## Isolated Highway Gate experiment
+
 [Results by layout](RESULTS.md) · [One row per match](rooms.csv) · [CPU perception](../../../source/src/solodecisions.h) · [Director](../../../apps/player/director.js)
 
 These tests ask whether more cover around Highway Gate helps survivors reach the site, complete the defense and board. They run the final two minutes of Squads in the embedded Blackwood engine, with CPU survivors and no renderer or network. The maps and staging functions exist only in the test build.

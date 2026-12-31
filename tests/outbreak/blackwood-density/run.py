@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import build
-from report import summarize
+from report import summarize, summarize_town
 
 
 def trial(folder, key, replays=None):
@@ -27,10 +27,10 @@ def trial(folder, key, replays=None):
     return row
 
 
-def simulate(folder, output, seeds, jobs, replays=None):
-    keys = list(itertools.product(build.WIDTHS, range(seeds), build.PLAYERS, build.LOADS))
+def simulate(folder, output, seeds, jobs, replays=None, layouts=build.WIDTHS, loads=build.LOADS):
+    keys = list(itertools.product(layouts, range(seeds), build.PLAYERS, loads))
     # Repeat a nontrivial case in a separate process. Never pool the repeat.
-    replay = ('blocks', 0, 8, 36)
+    replay = (list(layouts)[1], 0, 8, 36)
     expected = trial(folder, replay)
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         rows = []
@@ -49,6 +49,7 @@ def simulate(folder, output, seeds, jobs, replays=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--town', type=int, help='use the playable Motor Works to Rail Yard route on this map seed')
     parser.add_argument('--seeds', type=int, default=12)
     parser.add_argument('--jobs', type=int, default=min(6, os.cpu_count() or 1))
     parser.add_argument('--object-cache', type=Path, help='optional match build object directory')
@@ -60,13 +61,17 @@ def main():
     out.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         folder = Path(tmp)
-        print('Solid coverage (%)', build.maps(folder), flush=True)
+        live = args.town is not None
+        layouts = build.motor_works(folder,args.town) if live else build.maps(folder)
+        print('Map footprints (%)' if live else 'Solid coverage (%)', layouts, flush=True)
         build.engine(folder, (args.object_cache or out/'objects').resolve())
         replays = out/'replays' if args.replays else None
         if replays:
             replays.mkdir(exist_ok=True)
-        simulate(folder, out/'rooms.csv', args.seeds, args.jobs, replays)
-    (out/'RESULTS.md').write_text(summarize(out/'rooms.csv'), encoding='utf8')
+        loads = (12,36,72) if live else build.LOADS
+        simulate(folder, out/'rooms.csv', args.seeds, args.jobs, replays, layouts, loads)
+    results = summarize_town(out/'rooms.csv',args.town,layouts,loads) if live else summarize(out/'rooms.csv')
+    (out/'RESULTS.md').write_text(results, encoding='utf8')
 
 
 if __name__ == '__main__':

@@ -127,8 +127,8 @@ namespace solo_director
             for(int i=solo_pacts::PLAYERS-1;i>0;--i) swap(roguePads[i],roguePads[rnd(i+1)]);
 #ifndef OUTBREAK_AUTHORITY
             // Give the CPU playlist's human the independent pad closest to
-            // the Cedar Heights squad start. Keep online Rogues randomized.
-            const auto &start=outbreak_layout::checkpoint_starts[0][0];
+            // the selected squad start. Keep online Rogues randomized.
+            const auto &start=outbreak_layout::checkpoint_starts[ob_browser_map::startdistrict][0];
             int closest=0, distance=INT_MAX;
             loopi(solo_pacts::PLAYERS)
             {

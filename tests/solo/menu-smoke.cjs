@@ -57,6 +57,7 @@ async function run() {
       assert.equal(await page.locator('#map,#online,#tour,#history').count(), 0);
       assert.equal(await page.inputValue('#density'),'dense');
       assert.equal(await page.inputValue('#townSeed'),'173');
+      assert.equal(await page.inputValue('#startDistrict'),'0');
       assert.equal(await page.isVisible('#duo'),false);
       await page.click('#settings');
       await page.click('#options button');
@@ -73,6 +74,20 @@ async function run() {
       const ids = await page.evaluate(() => window.OUTBREAK_DIRECTOR.state.players.map(p => p.id));
       assert.deepEqual(ids.sort((a,b) => a-b), Array.from({length:total}, (_,i) => i));
       console.log('PASS', mode, counts);
+      await page.close();
+    }
+    for(const [mode,district,sx,sy] of [['squads',3,880,880],['rogues',3,950,936],
+                                        ['squads',2,144,880],['squads',1,880,144]]){
+      const page = await open(preview);
+      await page.click('#'+mode);
+      await page.click('#townLabel');
+      await page.selectOption('#startDistrict',String(district));
+      await page.click('#start');
+      await page.waitForFunction(()=>window.OUTBREAK_DIRECTOR?.state.players.length &&
+        window.OUTBREAK_DIAGNOSTICS?.rendered_frame_count>0);
+      const [x,y]=await page.evaluate(()=>OUTBREAK_DIAGNOSTICS.player_position);
+      assert.ok(Math.hypot(x-sx,y-sy)<10,mode+' district '+district+' started at '+[x,y]);
+      console.log('PASS',mode,'district',district);
       await page.close();
     }
     assert.deepEqual(errors, []);

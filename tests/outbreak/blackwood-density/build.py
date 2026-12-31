@@ -69,3 +69,26 @@ def maps(folder):
 
 def engine(folder, cache):
     build_fixture(HERE / 'fixture.cpp', folder / 'density-engine.cjs', cache)
+
+
+def motor_works(folder, seed):
+    """Regular town bundles. Use identical Rail Yard approaches and crowd origins."""
+    from tools.content import town
+    shared = None
+    coverage = {}
+    pads = {(x+dx, y) for x in (704,764,824) for dx in (0,6) for y in (852,858)}
+    for density in town.DENSITIES:
+        site, _, points, edges = town.generate(seed, density)
+        ground = {(x,y) for x,y,z in points if z==2}
+        if not pads <= ground:
+            raise ValueError(f'Obstructed survivor pad in {density}: {pads-ground}')
+        allowed = {(x,y) for x,y in ground if 680<=x<=836 and 522<=y<=792}
+        shared = allowed if shared is None else shared & allowed
+        coverage[density] = round(town.stats(site)[1]*100,2)
+        (folder/f'{density}.cgz').write_bytes(site.encode())
+        write_routes(folder/f'{density}.routes',points,edges)
+    if len(shared)<max(LOADS):
+        raise ValueError('Insufficient shared origins on the freight approach')
+    (folder/'layouts.json').write_text(json.dumps(dict(coverage=coverage,origins=sorted(shared),
+                                                      exit=city.EXITS[2][:2])))
+    return coverage

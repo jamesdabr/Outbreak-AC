@@ -2896,8 +2896,14 @@ void resetserver(const char *newname, int newmode, int newtime)
         {
             int first = 0;
 #ifdef OUTBREAK_BROWSER_SOLO
-            // Start the first squad by the Cedar Heights crossing.
-            if(ob_browser_map::checkpoint) first = 1;
+            if(ob_browser_map::checkpoint)
+            {
+#ifndef OUTBREAK_AUTHORITY
+                // Reserve the selected district once and shuffle the other teams.
+                swap(sg->areas[0],sg->areas[ob_browser_map::startdistrict]);
+#endif
+                first = 1;
+            }
 #endif
             for(int i = 3; i > first; --i) swap(sg->areas[i], sg->areas[first+rnd(i+1-first)]);
         }

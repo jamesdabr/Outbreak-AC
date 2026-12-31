@@ -13,27 +13,31 @@ Move with **WASD**, aim with the mouse, fire with left click, reload with **R** 
 
 Each phase lasts four minutes. During Gather, scavenge for equipment. During Make the run, hold **Caps Lock** to scout the remaining options. In the final four minutes, reach the confirmed exit and defend it to open boarding.
 
-## Cedar Heights in Blackwood
+## Choosing a district in Blackwood
 
-Choose **Play vs CPU** in Blackwood. Squads and Rogues both start you near the Cedar Heights clinic and parking garage. The district is part of the ordinary map. Online rooms use the same Dense layout on seed **173** for every participant. In online Squads the first team starts here. Online Rogues retain randomized starts.
+Expand **Blackwood · Dense** in Match briefing. Choose **Starting district vs CPU**, then **Play vs CPU**. Squads starts your team at the selected district pad. Rogues uses the nearest independent pad. Cedar Heights is the default. Online rooms share the Dense layout on seed 173 and use their own spawn assignments.
 
-Expand **Cedar Heights · Dense** in Match briefing to change CPU building density or try another seed. The browser game includes four seeds at three densities. The local launcher also accepts custom seeds from 0 to 999999. For a quiet tour, choose **Cedar Heights · NW** under **Walkthrough start** in the local launcher and select **Walk through the map without CPUs**.
+On the standard layout, try these routes.
 
-Start with seed **173**. Look northwest across the street for the two-story brick apartments beside the fruit stand. Enter from the street and follow the orange stair edges to search upstairs. The three-story apartment block with blue-gray trim is southwest of the spawn, across the next east–west road. On seed **934** the taller building is on the north side instead.
+- **Motor Works · SE** starts you southeast of the blue dispatch office. Take the front stair or cross from the garage roof. You can cut through the lift bays at ground level. Follow the service road to the loading sheds and turn west along the tracks to Rail Yard.
+- **Blackwood Dairy · SW** has a red barn with an interior stair and an outside loading stair. Cross the milking hall, then take the logging trail through the saw shed toward Helipad.
+- **North Orchard · NE** has a farmhouse west of spawn, with a packing line beside the harvest tracks. Follow the road west to the north campus. The classroom wing and hospital face the courtyard across from the existing school and clinic.
+- **Cedar Heights · NW** has a three-story clinic, a garage across the skybridge and two apartment blocks. Look northwest for the shorter brick apartments on seed 173. Seed 934 puts the taller building there.
+- **Market Square** lies south of the exits. Search the flats above the diner and grocery, then use the arcades and service courts to reach the south houses.
 
-The clinic connects to the garage by a second-floor skybridge. From the garage, cross into the clinic, follow the hall toward the street entrance and turn into the stairwell to reach floor three. The market has stock shelves and a staff room upstairs. At the depot the second floor is a mezzanine above the loading bays. You can walk under all three bridges. Hold **Caps Lock** to see how the new streets connect to the rest of Blackwood. Press **Esc** and choose **Back to menu** to compare another density.
+The browser game includes four seeds at three densities. The local launcher accepts custom seeds from 0 to 999999 and offers a quiet walkthrough. Hold **Caps Lock** to see the streets in a match. Press **Esc** and choose **Back to menu** to compare layouts.
 
-| Density | Buildings | Skybridges | Building footprint |
+| Density on seed 173 | Mapped buildings | Skybridges | Map covered |
 | --- | ---: | ---: | ---: |
-| Open | 8 | 1 | 15.4% |
-| Mixed | 12 | 2 | 23.1% |
-| Dense | 16 | 3 | 27.4% |
+| Open | 54 | 2 | 9.1% |
+| Mixed | 69 | 3 | 11.3% |
+| Dense | 86 | 4 | 13.5% |
 
-The percentage counts ground footprints in the 312 × 300 district, excluding setbacks, decks over streets, outside stairs and props. A seed repeats the street plan and primary crossing. Density fills more of the lots and adds upper routes. **New town** changes intersections, setbacks, bridge lengths, building orientation, apartment dimensions and room layouts. Only the northwest district regenerates. Loot rolls and encounters still vary between rounds.
+Coverage counts ground footprints on the full 1,024 × 1,024 map. It includes the two walk-through freight cars and the inspection booth. It excludes setbacks, bridges, exterior stairs and loose props. A seed holds the main crossings and starter buildings steady while density fills extra lots. **New town** varies side streets, footprints, upper rooms and bridge spans. The highways, spawn pads, task sites and extraction centers stay in place. See the [matched crowd tests](../../tests/outbreak/blackwood-density/README.md).
 
 ## Blackwood Rogues
 
-Select **Blackwood · Three exits → Rogues → Play vs CPU**. You start in Cedar Heights. The other 31 independent survivors start at separate, randomly assigned locations. Everyone competes for their own extraction seat. You can play the entire round alone.
+Select **Blackwood · Three exits → Rogues → Play vs CPU**. You start in your chosen district. The other 31 independent survivors start at separate, randomly assigned locations. Everyone competes for their own extraction seat. You can play the entire round alone.
 
 - Face a willing, unpaired survivor within 32 map units and press **T** when the pact prompt appears. There must be a clear line of sight. Aggressive CPUs refuse, and recent enemies stay hostile for at least a minute. Some CPUs also form pairs with one another.
 - A pact has room for two. Your partner gets a marker, can follow you, shares recon intel and can attempt a rescue. A CPU partner can cover you when wounded or fall back toward you if you have a loaded gun. Hold **F** beside your downed partner for three seconds to revive them. A CPU may wait for danger to pass.
@@ -336,17 +340,17 @@ The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine b
 | Area | Landmarks and routes |
 | --- | --- |
 | Cedar Heights · NW | Apartments, clinic, parking garages, office, market, shop with upstairs flat and freight mezzanine in the Dense layout |
-| North Orchard · NE | Tree rows, a fruit packing shed, a farmhouse and a barn |
-| Blackwood Dairy · SW | Twin silos, hay stacks, two barns and a farmhouse |
-| Motor Works · SE | Repair bays, a parts store, dispatch office and parked trucks |
-| North campus | School desks and lockers west of the highway, clinic beds and a triage lane east of it |
-| Market square | Covered stalls, shops and a loading yard on the south crossroad |
-| Pine Trail | A ranger station and logging camp on the western approach to B |
-| Freight Road | Depot, repair shop and container lanes on the eastern approach to C |
+| North Orchard · NE | Harvest tracks, packing conveyors, a two-story farmhouse and cold storage |
+| Blackwood Dairy · SW | Twin silos, milking stalls, a hayloft with two stairs and farmhouses |
+| Motor Works · SE | Hydraulic lifts, a garage roof linked to dispatch and loading sheds |
+| North campus | Classrooms, library and a gym cut-through west of the highway, wards and triage east of it |
+| Market square | Arcades, apartments over shops, a diner and two service courts |
+| Pine Trail | A ranger porch, saw sheds and a wooded bypass to the hangar at B |
+| Freight Road | Depot, loading sheds and two container cross-aisles leading to C |
 
-In Cedar Heights, look for orange stair edges and floor numbers to find the upper routes. Most other buildings have ground-floor interiors with two opposing doors. Look for a small supply cabin south of Market Square and another among the containers on outer Freight Road. The upper walls and canopies on these small cabins are scenery.
+Look for orange stair edges and floor numbers to find the upper routes. Most other buildings have ground-floor interiors with two opposing doors. Look for a small supply cabin south of Market Square and another among the containers on outer Freight Road. The upper walls and canopies on these small cabins are scenery.
 
-**Squads** starts the first squad in Cedar Heights and randomly assigns the other three teams to the other districts. Both modes select one exit for the round. At 04:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final four minutes.
+**Squads** starts the first squad in the selected district and randomly assigns the other three teams to the other districts. Both modes select one exit for the round. At 04:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final four minutes.
 
 Select a **Walkthrough start** and choose **Walk through the map without CPUs**. Starting at A, B or C faces you north toward that fixed exit. Starting in a district faces you along its inbound road and lets the server choose the exit. The five **Around town** choices face north toward their front doors. Hold **W** to walk inside. Walkthroughs keep the original clock and immediate entry during the final phase. They have no Director or defense countdown. This setting does not affect Play vs CPU.
 

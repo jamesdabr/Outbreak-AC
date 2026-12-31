@@ -20,7 +20,7 @@ namespace ob_browser_map {
 #ifdef OUTBREAK_BROWSER_SOLO
 extern bool checkpoint, walkthrough, rogues, online;
 inline int rosterSize() { return rogues ? int(solo_pacts::PLAYERS) : 16; }
-extern int walksite;
+extern int walksite, startdistrict;
 const int walker_motion = 12, walker_angles = 13, walker_lineup = 14, stalker_hunt = 15, stalker_angles = 16;
 const int screamer_hunt = 17, brute_hunt = 19, apex_hunt = 21, predator_lineup = 23;
 inline bool predator_preview() { return checkpoint && walkthrough && walksite >= screamer_hunt && walksite <= predator_lineup; }

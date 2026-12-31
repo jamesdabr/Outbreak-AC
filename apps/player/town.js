@@ -26,8 +26,8 @@
   }
   function drawPreview(radar) {
     const crop=document.createElement('canvas');
-    crop.width=1248; crop.height=1200;
-    crop.getContext('2d').drawImage(radar,-59*4,-57*4,4096,4096);
+    crop.width=crop.height=1536;
+    crop.getContext('2d').drawImage(radar,0,0,crop.width,crop.height);
     preview=crop.toDataURL();
     showPreview();
   }
@@ -43,18 +43,18 @@
       const hash=standard ? '' : next;
       if(location.hash!==hash) history.replaceState(null,'',location.pathname+location.search+hash);
     }
-    byId('townLabel').textContent='Cedar Heights · '+d[0].toUpperCase()+d.slice(1);
+    byId('townLabel').textContent='Blackwood · '+d[0].toUpperCase()+d.slice(1);
     if(key===next) { showPreview(); return current; }
     key=next;
     preview=null;
     showPreview();
     if(standard) {
-      stats.textContent='16 buildings · 27.4% land coverage';
+      stats.textContent='86 buildings · 13.5% land coverage';
       current=null;
       terrain.decode().then(()=>{ if(key===next) drawPreview(terrain); }).catch(()=>{});
       return;
     }
-    stats.textContent='Loading district…';
+    stats.textContent='Loading Blackwood…';
     current=load(n,d,next);
     current.catch(()=>{
       if(key===next) { stats.textContent='Could not load this layout. Choose another seed.'; key=null; }
@@ -66,7 +66,7 @@
       ? await fetch('/town',{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({seed:n,density:d})})
       : await fetch('town-'+n+'-'+d+'.bin');
-    if(!response.ok) throw Error('Could not load Cedar Heights. Return to the menu to retry.');
+    if(!response.ok) throw Error('Could not load Blackwood. Return to the menu to retry.');
     const bytes=await response.arrayBuffer(), sizes=new DataView(bytes);
     const result={};
     let start=24;

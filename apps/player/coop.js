@@ -14,7 +14,7 @@
     setText(byId('duoBrief'),invited?'Join the room creator’s game. Their mode and match settings apply.':
       rogues?'Start alone among 32 survivors. Face a willing survivor and press T to form a pact.':
       'Four squads of four. CPUs fill empty seats. Hold F to revive a teammate.');
-    byId('duoBrief').textContent+=' Online rooms use the same dense Cedar Heights layout for everyone.';
+    byId('duoBrief').textContent+=' Online rooms use the same dense Blackwood layout for everyone.';
     status('');
     room.showModal();
   }

@@ -9,10 +9,18 @@ from tools.content import checkpoint as cp, pack, town
 from tools.content.town_buildings import plan
 
 
-class CedarHeights(TestCase):
+class Blackwood(TestCase):
     def test_market_stairs_leave_rogue_pad_open(self):
         _,_,points,edges = town.generate(8,'dense')
         self.assertEqual(len(edges[points.index((326,156,2))]),4)
+
+    def test_recessed_dispatch_room(self):
+        # This seed puts the radio desk in a narrower rear wing.
+        _,blocks,points,_ = town.generate(0,'dense')
+        office = next(b for b in blocks.structures if b['name']=='DISPATCH')
+        blocks.place(*office['origin'],office['turns'])
+        self.assertEqual(office['rear'],48)
+        self.assertIn(blocks.point(33,39,14),points)
 
     def test_default_player_matches_online(self):
         with TemporaryDirectory() as tmp:
@@ -34,9 +42,20 @@ class CedarHeights(TestCase):
         apartments = None
         for i,density in enumerate(town.DENSITIES,1):
             site,blocks,points,edges = town.generate(173,density)
-            self.assertEqual(len(blocks.plans),i)
-            self.assertEqual(blocks.plans[:-1],layouts)
-            layouts = blocks.plans
+            cedar = [p for p in blocks.plans if town.inside(*p['origin'])]
+            self.assertEqual(len(cedar),i)
+            self.assertEqual(cedar[:-1],layouts)
+            layouts = cedar
+            self.assertEqual(len(blocks.plans),i+1)
+            self.assertEqual(blocks.plans[-1]['name'],'DISPATCH')
+            self.assertEqual(town.stats(site)[0],(54,69,86)[i-1])
+            self.assertTrue({'HAYLOFT','DISPATCH','FARMHOUSE','SCHOOL','HOSPITAL','DINER'}
+                            <= {b['name'] for b in blocks.structures})
+            halls = {b['name'] for b in blocks.aisles}
+            self.assertTrue({'packing','milking','sawmill','gym','freight','inspection','boxcar','hangar'} <= halls)
+            self.assertEqual('triage' in halls,i>=2)
+            self.assertEqual('arcade' in halls,i>=2)
+            self.assertEqual(sum(p['name']=='boxcar' for p in blocks.aisles),2)
             self.assertEqual(len(points),len(set(points)))
             self.assertTrue(all(a in edges[b] for a,row in enumerate(edges) for b in row))
             self.assertTrue(all(p in points for p in [(x,y,2) for x,y,_ in cp.EXITS]))
@@ -79,13 +98,22 @@ class CedarHeights(TestCase):
             rolls = list(cp.candidates())
             loot = site.entities[-cache-len(rolls):-cache]
             levels = set()
+            upstairs = set()
             for raw,(_,item,_) in zip(loot,rolls,strict=True):
                 x,y,z,elevation,kind,tag,*_ = cp.ENTITY.unpack(raw)
                 self.assertEqual((kind,tag),cp.SHOTGUN if item==cp.SHOTGUN else (item,0))
                 if town.inside(x,y):
                     self.assertEqual(elevation,(z-1)*10)
                     levels.add(z-1)
+                elif z>1:
+                    self.assertEqual((z,elevation),(13,120))
+                    self.assertIn((x,y,14),points)
+                    upstairs.add((x,y))
             self.assertEqual(levels,{0,12,24})
+            self.assertEqual(len(upstairs),8)
+            self.assertEqual([cp.ENTITY.unpack(raw)[:3] for raw in site.entities[-cache:]],
+                             [(x+dx,y+dy,1) for (x,y,_),offsets in
+                              zip(cp.HUBS+cp.EXITS,cp.CACHE_OFFSETS,strict=True) for dx,dy in offsets])
 
     def check_doors_and_floors(self,blocks,points):
         reachable = set(points)
@@ -121,7 +149,7 @@ class CedarHeights(TestCase):
 
     def test_seed_regeneration(self):
         first, count, coverage = town.files(421,'mixed')
-        self.assertEqual((count,round(coverage,3)),(12,.222))
+        self.assertEqual((count,round(coverage,3)),(69,.113))
         self.assertEqual(first,town.files(421,'mixed')[0])
         other, _, _ = town.files(934,'mixed')
         # The northern landing moves from the second to the third floor

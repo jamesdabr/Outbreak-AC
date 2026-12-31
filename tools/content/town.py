@@ -1,4 +1,4 @@
-"""Seeded Cedar Heights district shared by the Blackwood client and match server."""
+"""Seeded districts shared by the Blackwood client and match server."""
 from collections import defaultdict
 from functools import lru_cache
 from random import Random
@@ -7,6 +7,7 @@ from struct import pack
 from . import checkpoint as cp
 from .town_architecture import Architecture
 from .town_buildings import plan
+from .town_districts import Districts
 
 DENSITIES = ('open', 'mixed', 'dense')
 SEEDS = (173, 421, 934, 92356)
@@ -31,8 +32,14 @@ def network(site, town):
     # Index the entire Apex footprint. At integer probe positions a radius
     # of 1.7 intersects a hull up to one additional grid unit on each side.
     footprints = defaultdict(list)
+    affected = set()
     for box in town.hulls:
         a, b, c, d = box[:4]
+        # A six-unit edge can meet this hull even if neither endpoint
+        # does. Include all possible starting nodes within sweep range.
+        for x in range(a-7+(9-a)%6,c+8,6):
+            for y in range(b-7+(7-b)%6,d+8,6):
+                affected.add((x,y))
         for x in range(a-1,c+2):
             for y in range(b-1,d+2):
                 footprints[x,y].append(box)
@@ -53,7 +60,7 @@ def network(site, town):
             result.append(z)
         return result
 
-    # Keep existing street edges outside the new district. Probe both ways
+    # Keep existing street edges away from hulls. Probe both ways
     # at unit intervals on the stairs, including the intervening headroom.
     streets = dict(zip(grid,edges))
     points = [cp.EXITS[0]]
@@ -61,7 +68,7 @@ def network(site, town):
     graph = []
     for x,y,z in points:
         adjacent = []
-        if not (WEST-6 < x < EAST+6 and NORTH-6 < y < SOUTH+6):
+        if not z and (x,y) not in affected and (x,y) in streets:
             adjacent = [(*grid[i],0) for i in streets[x,y]]
         else:
             for dx,dy in ((0,1),(0,-1),(1,0),(-1,0)):
@@ -82,7 +89,7 @@ def network(site, town):
         graph.append(row)
     for p in town.anchors:
         if p not in index:
-            raise ValueError(f'Unreachable Cedar Heights room or landing at {p}')
+            raise ValueError(f'Unreachable Blackwood room or landing at {p}')
     for plan in town.plans:
         town.place(*plan['origin'],plan['turns'])
         d = plan['gap']
@@ -206,7 +213,7 @@ def generate(seed, density):
         plan(homes,kind,width,depth,height).emit(town)
     if count==3:
         site.building(143,66,24,30,cp.SIDING,'shop','FRUIT')
-        site.building(143,270,24,36,cp.BRICK,'house')
+        site.building(146,270,24,36,cp.BRICK,'house',clearance=10)
     for i in range(count,3):
         x,y = plans[i][:2]
         for sign in (-1,1):
@@ -241,33 +248,38 @@ def generate(seed, density):
     for slot,home in zip((12,13), (p for p in town.structures if p['name']=='APARTMENTS')):
         town.place(*home['origin'],home['turns'])
         drops[slot] = town.point(27,27,(home['floors']-1)*12)
-    mapping = {}
+    mapping = Districts(town,seed,count).build()
+    cedar = dict.fromkeys((x,y) for x,y,*_ in map(cp.ENTITY.unpack,loot) if inside(x,y))
+    mapping.update(zip(cedar,drops,strict=True))
+    pickups = set()
     for raw in loot:
-        x,y,z,*rest = cp.ENTITY.unpack(raw)
-        if inside(x,y):
-            if (x,y) not in mapping:
-                mapping[x,y] = drops[len(mapping)]
-            a,b,h = mapping[x,y]
+        x,y,z,_,*attrs = cp.ENTITY.unpack(raw)
+        if (x,y) in mapping:
+            x,y,h = mapping[x,y]
             # The simulation reads entity z. The renderer and touch pickup
             # use the terrain-relative height in tenths stored in attr1.
-            raw = cp.ENTITY.pack(a,b,h+1,h*10,*rest[1:])
+            z = h+1
+            raw = cp.ENTITY.pack(x,y,z,h*10,*attrs)
+        pickups.add((x,y,z-1))
         site.entities.append(raw)
     points, graph = network(site,town)
-    if len(mapping) != len(drops):
-        raise ValueError('Cedar Heights pickup list changed')
     ground = {p[:2] for p,row in zip(points,graph) if p[2]==2 and len(row)==4}
     for x,y,_ in cp.ROGUE_STARTS:
         if (x,y) not in ground:
             raise ValueError(f'Obstructed Rogue start at {(x,y)}')
-    for p in [*cp.EXITS,*cp.HUBS,*cp.TERMINALS,*cp.WALKS,*(p for group in cp.STARTS for p in group),*mapping.values()]:
-        if not any((p[0]-x)**2+(p[1]-y)**2+(p[2]+2-z)**2<=36 for x,y,z in points):
+    positions = set(points)
+    for p in [*cp.EXITS,*cp.HUBS,*cp.TERMINALS,*cp.WALKS,*pickups,
+              *(p for group in cp.STARTS for p in group)]:
+        x,y,h = p
+        if not any((u,v,h+2) in positions and (x-u)**2+(y-v)**2<=36
+                   for u in range(x-6+(2-x)%6,x+7,6) for v in range(y-6+(-y)%6,y+7,6)):
             raise ValueError(f'Unreachable town pickup or start at {p}')
     return site,town,points,graph
 
 
 def stats(site):
     """Count street footprints once, excluding bridge decks and open setbacks."""
-    buildings = [b for b in site.buildings if inside(*b[:2]) and b[4]!='bridge']
+    buildings = [b for b in site.buildings if b[4]!='bridge']
     area = 0
     for b in buildings:
         if b in site.outlines:
@@ -275,7 +287,7 @@ def stats(site):
             area += abs(sum(x*v-y*u for (x,y),(u,v) in zip(poly,poly[1:]+poly[:1])))//2
         else:
             area += b[2]*b[3]
-    return len(buildings), area/((EAST-WEST)*(SOUTH-NORTH))
+    return len(buildings), area/(cp.SIZE*cp.SIZE)
 
 
 def files(seed,density):

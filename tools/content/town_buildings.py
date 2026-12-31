@@ -1,4 +1,4 @@
-"""Seeded floor plans for the multi-storey lots in Cedar Heights.
+"""Seeded floor plans for the multi-storey lots in Blackwood.
 
 Coordinates face into the front door. The 18-unit stair core and 12-unit
 hall stay aligned between storeys. The right wing can step back at y=32.
@@ -20,6 +20,12 @@ STYLES = {
     'market': (cp.BRICK, cp.TILE, SAGE),
     'office': (cp.TRIM, cp.TILE, SLATE),
     'depot': (cp.TIN, cp.CONCRETE, AMBER),
+    'dispatch': (cp.STEELBLUE, cp.CONCRETE, AMBER),
+    'hayloft': (cp.BARN, cp.PLANK, IVORY),
+    'farmhouse': (cp.SIDING, cp.PLANK, SAGE),
+    'school': (cp.BRICK, cp.TILE, SLATE),
+    'hospital': (cp.WHITE, cp.TILE, TEAL),
+    'diner': (cp.TILE, cp.TILE, RED),
 }
 
 
@@ -51,14 +57,26 @@ def plan(rng, kind, width, depth=48, floors=2):
         levels = [Floor('checkout','groceries'),Floor('stock','breakroom',('rear',))]
     elif kind=='depot':
         levels = [Floor('cargo','cargo'), Floor('void','void')]
+    elif kind=='hayloft':
+        levels = [Floor('hay','stalls'),Floor('void','void')]
+    elif kind=='dispatch':
+        levels = [Floor('parts','checkout'),Floor('desk','radio',('rear',))]
+    elif kind=='farmhouse':
+        levels = [Floor('kitchen','lounge'),Floor('bedroom','desk',('front','rear'))]
+    elif kind=='school':
+        levels = [Floor('lockers','classroom'),Floor('classroom','library',('front','rear'))]
+    elif kind=='hospital':
+        levels = [Floor('registration','treatment'),Floor('ward','ward',('rear',))]
+    elif kind=='diner':
+        levels = [Floor('booths','kitchen'),Floor('bedroom','lounge',('front',))]
     else:
-        raise ValueError(f'Unknown Cedar Heights building {kind}')
+        raise ValueError(f'Unknown Blackwood building {kind}')
     for i,level in enumerate(levels):
         if rng.randrange(2) and kind!='clinic':
             enclosed = tuple('front' if room=='rear' else 'rear' for room in level.enclosed)
             levels[i] = Floor(level.rear, level.front, enclosed)
     rear = width
-    if width>48 and (kind=='clinic' or (kind!='depot' and rng.randrange(2))):
+    if width>48 and (kind=='clinic' or (kind not in ('depot','hayloft') and rng.randrange(2))):
         rear = 48
     return Building(kind,width,rear,depth,tuple(levels))
 
@@ -80,7 +98,7 @@ class Building:
         a.ground(0,0,w,d,tile,self.kind)
         if r<w:
             x,y,u,v = a.bounds(r,32,w,d)
-            a.site.rect(x,y,u-x,v-y,cp.CONCRETE,ceiling=48)
+            a.site.rect(x,y,u-x,v-y,cp.CONCRETE,ceiling=a.ceiling)
         shape = [(0,0),(w,0),(w,32),(r,32),(r,d),(0,d)]
         doors = [(24,0,24,6)]
         if linked:
@@ -111,8 +129,9 @@ class Building:
 
     def deck(self,a,z,tile):
         # Leave the full stair flight open, with a landing at either end.
-        edge = 30 if self.kind=='depot' else self.width
-        rear = 30 if self.kind=='depot' else self.rear
+        loft = self.kind in ('depot','hayloft')
+        edge = 30 if loft else self.width
+        rear = 30 if loft else self.rear
         start = 14 if z==12 else 12
         end = start+24
         a.solid(0,0,edge,start,z-.4,z,tile,floor=True)
@@ -120,7 +139,7 @@ class Building:
         a.slab(16,start,edge,30,z,tile)
         a.slab(16,30,rear,end,z,tile)
         a.slab(0,end,rear,self.depth,z,tile)
-        if self.kind=='depot':
+        if loft:
             # A T-shaped mezzanine overlooks the two tall loading bays.
             a.slab(30,18,self.width,30,z,cp.TIN)
             for y in (16,30):
@@ -146,11 +165,21 @@ class Building:
                 a.solid(0,0,18,2,0,12,shell)
                 a.solid(30,0,w,2,0,12,shell)
                 a.solid(18,0,30,2,10,12,cp.WHITE,accent)
+            elif not y and self.kind=='dispatch':
+                # A real observation slit overlooks the motor pool. The gap
+                # is below body height and cannot become an upstairs exit.
+                a.solid(0,0,30,2,z,z+12,shell)
+                a.solid(30,0,w-2,2,z,z+3.6,shell)
+                a.solid(30,0,w-2,2,z+8,z+12,shell)
+                a.solid(w-2,0,w,2,z,z+12,shell)
+                a.box(30,-.25,w-2,2.3,z+3.2,z+3.6,cp.WHITE,accent)
             else:
                 a.solid(0,y,width,y+2,z,z+12,shell)
             # Recessed-looking paired panes, transoms and projecting sills.
             outside = -.05 if y==0 else d+.05
             for x in [3,*([19] if y or z else []),*range(33,width-10,12)]:
+                if not y and self.kind=='dispatch' and z and x>=30:
+                    continue
                 if (self.kind=='depot' and z==0) or (self.kind=='clinic' and z==12 and x==3 and not y):
                     continue
                 a.window(x,outside,z,accent,self.kind in ('clinic','office'))
@@ -167,7 +196,7 @@ class Building:
         # Light from opaque glazing is baked into the panels. The backing
         # walls remain solid for both bullets and infected line of sight.
         w,r,d = self.width,self.rear,self.depth
-        if self.kind=='depot':
+        if self.kind in ('depot','hayloft'):
             if z:
                 for y in (6,37):
                     a.box(31,y,w-2,y+1,z+8,z+10,cp.TIN,STEEL)
@@ -207,14 +236,57 @@ class Building:
             a.box(x,-.45,x+1,.1,0,10,cp.WHITE,accent)
             a.box(x,-.55,x+1,-.43,6,8,cp.WHITE,(190,164,112))
         a.box(18,-3,30,2,.02,.05,cp.STRIPE if self.kind=='depot' else cp.TRIM)
-        if self.kind in ('clinic','market','depot'):
-            a.sign(24,-4.5,10,self.kind.upper())
-        if self.kind=='clinic':
+        if self.kind in ('clinic','market','depot','school','hospital','hayloft'):
+            a.sign(24,-4.5,10,{'hospital':'CLINIC','hayloft':'DAIRY'}.get(self.kind,self.kind.upper()))
+        if self.kind in ('clinic','hospital'):
             for dx,dz in ((3,.85),(.85,3)):
                 a.box(9-dx,-.55,9+dx,-.28,18-dz,18+dz,cp.WHITE,RED)
             for x in (0,self.width-2):
-                a.box(x,-.45,x+2,0,0,36,cp.WHITE,IVORY)
+                a.box(x,-.45,x+2,0,0,12*len(self.levels),cp.WHITE,IVORY)
             a.box(4,-.24,14,0,14.2,21.95,cp.WHITE,IVORY)
+        elif self.kind in ('hayloft','farmhouse'):
+            # A steep ridge and weatherboards over the solid ceiling.
+            w,d = self.width,self.depth
+            for x in (-1,w+1):
+                a.face(((x,-1,24),(x,d+1,24),(w/2,d+1,31),(w/2,-1,31)),
+                       cp.SHINGLE,IVORY)
+                for y in (-1,d+1):
+                    a.face(((x,y,24),(w/2,y,24),(w/2,y,31),(x,y,24)),STYLES[self.kind][0],IVORY)
+            if self.kind=='farmhouse':
+                a.box(1,-6,w-1,0,10,11,cp.SHINGLE)
+                for x in (3,15,w-4):
+                    a.solid(x-1,-6,x+1,-4,0,10,cp.WHITE)
+            else:
+                for x in (2,w-16):
+                    a.box(x,-.6,x+14,0,0,11,cp.BARN)
+                    for start,end in ((1,10),(10,1)):
+                        a.face(((x,-.65,start),(x+14,-.65,end),(x+14,-.65,end+.7),
+                                (x,-.65,start+.7)),cp.WHITE,IVORY)
+        elif self.kind=='school':
+            for x in (0,14,32,self.width-2):
+                a.box(x,-1,x+2,0,0,25,cp.TRIM)
+            a.box(14,-1,34,0,24,27,cp.BRICK)
+            a.box(13,-1.3,35,.4,26.7,27.4,cp.TRIM)
+            # Clock over the school entrance.
+            a.box(20,-.4,28,0,14,22,cp.WHITE,STEEL)
+            a.box(20.4,-.5,27.6,-.4,14.4,21.6,cp.WHITE,IVORY)
+            a.box(23.8,-.65,24.2,-.5,17.8,21,cp.WHITE,STEEL)
+            a.box(21.7,-.65,24,-.5,17.8,18.2,cp.WHITE,STEEL)
+        elif self.kind in ('diner','dispatch'):
+            a.box(0,-3,self.width,0,10,11,cp.AWNING if self.kind=='diner' else cp.STRIPE)
+            if self.kind=='diner':
+                # Red enamel fascia and a projecting diner marquee.
+                for x,u in ((0,17),(31,self.width)):
+                    a.box(x,-.24,u,0,0,2.5,cp.WHITE,RED)
+                    a.box(x,-.35,u,0,2,2.4,cp.TIN)
+                a.box(14,-4.8,34,-3.3,9.8,14,cp.TIN)
+                a.box(14.3,-4.9,33.7,-4.8,10.1,13.7,cp.WHITE,RED)
+                for i,glyph in enumerate(('65556','72227','55775','74747','65655')):
+                    for j,bits in enumerate(glyph):
+                        for k in range(3):
+                            if int(bits)&(4>>k):
+                                x,h=32.5-3.75*i-k*.72,13.45-j*.64
+                                a.face(((x,-5,h),(x-.7,-5,h),(x-.7,-5,h-.6),(x,-5,h-.6)),cp.WHITE,IVORY)
         elif self.kind=='depot':
             a.box(32,-.18,self.width-3,.05,0,10,cp.STEELBLUE)
             for h in range(1,10):

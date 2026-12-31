@@ -573,11 +573,11 @@ class Site:
         for x, y in [(842, 794), (858, 794), (830, 904), (170, 904), (86, 830)]:
             self.rect(x, y, 16, 8, FREIGHT if x > 512 else CRATE, 5)
 
-    def building(self, cx, y, width, depth, material, use, name=None):
+    def building(self, cx, y, width, depth, material, use, name=None, *, clearance=9):
         """One open interval per cell. Keep a clear central aisle between opposite doors."""
         x, end = cx-width//2, y+depth
         large = use in ('barn', 'workshop', 'depot', 'gym')
-        high = 16 if large else 11
+        high = 16 if large else clearance+2
         door = 8 if large else 5
         floor = PLANK if use in ('house', 'lodge', 'school') else TILE if use in ('clinic', 'shop') else CONCRETE
         trim = WHITE if material in (SIDING, BARN, BRICK) else TIN
@@ -985,7 +985,12 @@ class Site:
         for x, y in self.trees:
             parts.append(f'<circle cx="{x}" cy="{y}" r="5" fill="#19392f" stroke="#49725a"/>')
         for x, y, w, h, use in self.buildings:
-            fill = '#d49063' if use in ('depot', 'barn', 'workshop') else '#d5d1b2'
+            industrial = ('depot','barn','workshop','dispatch','freight','boxcar','garage','hangar','sawmill')
+            fill = '#d49063' if use in industrial else '#d5d1b2'
+            if use in ('milking','hayloft','packing','farmhouse','coldstore'):
+                fill = '#b9bf88'
+            elif use in ('clinic','hospital','triage','gym','school'):
+                fill = '#99c1c0'
             outline = self.outlines.get((x,y,w,h,use))
             if outline:
                 polygon, doors = outline

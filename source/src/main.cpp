@@ -1662,7 +1662,7 @@ EM_JS(void, browserfoundationmetrics, (int frames, int rendered, int actor, doub
 #endif
 
 #ifdef OUTBREAK_BROWSER_SOLO
-namespace ob_browser_map { bool checkpoint, walkthrough, rogues, online; int walksite; }
+namespace ob_browser_map { bool checkpoint, walkthrough, rogues, online; int walksite, startdistrict; }
 #include "onlineview.h"
 EM_JS(void, publishgraphics, (double start, double sim, double visibility, double terrain, double props,
     double actors, double items, double end, double x, double y, double z, double yaw, double pitch,
@@ -2006,7 +2006,7 @@ static int browsermain()
 #ifdef OUTBREAK_BROWSER_SOLO
     ob_browser_map::checkpoint = EM_ASM_INT({ return Module.checkpoint ? 1 : 0; });
     ob_browser_map::online = ob_browser_map::checkpoint && EM_ASM_INT({ return Module.coop ? 1 : 0; });
-    // Blackwood already includes Cedar Heights. Only CPU games can replace
+    // Blackwood includes the standard town. Only CPU games can replace
     // the bundled district. Online clients always use the room's baked map.
     if(ob_browser_map::checkpoint && !ob_browser_map::online) EM_ASM({
         if(Module.town) {
@@ -2021,6 +2021,7 @@ static int browsermain()
     // Both online modes use the walkthrough flag to bypass local simulation.
     solo_render::view.squads = ob_browser_map::checkpoint &&
         (ob_browser_map::online || (!ob_browser_map::walkthrough && !EM_ASM_INT({ return +!!Module.rogues; })));
+    ob_browser_map::startdistrict = clamp(EM_ASM_INT({ return Module.startDistrict | 0; }), 0, 3);
     ob_browser_map::walksite = clamp(EM_ASM_INT({ return Module.walksite | 0; }), 0, ob_browser_map::predator_lineup);
 #endif
     const char *required[] = {

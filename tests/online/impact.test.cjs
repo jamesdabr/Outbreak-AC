@@ -4,9 +4,11 @@ const assert=require('node:assert/strict');
 const crypto=require('node:crypto');
 
 test('confirmed Walker impact identifies the live body, owning trigger and melee contact',async t=>{
+  // Use the same live Walker approach as the two swipe cases.
+  const seed=2;
   let now=0;
-  t.mock.method(Date,'now',()=>1760001000000+now);
-  t.mock.method(crypto,'randomInt',()=>Math.imul(2,2654435761)>>>0);
+  t.mock.method(Date,'now',()=>1760000000000+seed*1000000+now);
+  t.mock.method(crypto,'randomInt',()=>Math.imul(seed+1,2654435761)>>>0);
   const {Match}=require('../../services/match/game.cjs');
   const game=await Match.create('squads',{version:2});
   let slot=-1,seq=0,contact;
