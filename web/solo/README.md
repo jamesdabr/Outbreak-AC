@@ -13,9 +13,11 @@ Move with **WASD**, aim with the mouse, fire with left click, reload with **R** 
 
 Each phase lasts four minutes. During Gather, scavenge for equipment. During Make the run, hold **Caps Lock** to scout the remaining options. In the final four minutes, reach the confirmed exit and defend it to open boarding.
 
-## Cedar Heights town playtest
+## Cedar Heights in Blackwood
 
-Run `./play-browser.sh --town` or choose **Cedar Heights · Town playtest** in the local map menu. **Explore town without CPUs** lets you walk the routes alone. **Play vs CPU** puts your squad in the same district with the regular Blackwood Director, rival squads, supplies and extraction rules. The playtest is local to Solo.
+Choose **Play vs CPU** in Blackwood. Squads and Rogues both start you near the Cedar Heights clinic and parking garage. The district is part of the ordinary map. Online rooms use the same Dense layout on seed **173** for every participant. In online Squads the first team starts here. Online Rogues retain randomized starts.
+
+Expand **Cedar Heights · Dense** in Match briefing to change CPU building density or try another seed. The browser game includes four seeds at three densities. The local launcher also accepts custom seeds from 0 to 999999. For a quiet tour, choose **Cedar Heights · NW** under **Walkthrough start** in the local launcher and select **Walk through the map without CPUs**.
 
 Start with seed **173**. Climb the garage stairs, cross the skybridge to the clinic, then use the rear landing and the outside stairs to reach floor three. You can also walk underneath the bridge. Hold **Caps Lock** to see how the new streets connect to the rest of Blackwood. Press **Esc** and choose **Back to menu** to compare another density.
 
@@ -29,7 +31,7 @@ The percentage counts ground footprints in the 312 × 300 district, excluding de
 
 ## Blackwood Rogues
 
-Select **Blackwood · Three exits → Rogues → Play vs CPU**. You and 31 independent CPUs start at separate, randomly assigned locations. Everyone competes for their own extraction seat. You can play the entire round alone.
+Select **Blackwood · Three exits → Rogues → Play vs CPU**. You start in Cedar Heights. The other 31 independent survivors start at separate, randomly assigned locations. Everyone competes for their own extraction seat. You can play the entire round alone.
 
 - Face a willing, unpaired survivor within 32 map units and press **T** when the pact prompt appears. There must be a clear line of sight. Aggressive CPUs refuse, and recent enemies stay hostile for at least a minute. Some CPUs also form pairs with one another.
 - A pact has room for two. Your partner gets a marker, can follow you, shares recon intel and can attempt a rescue. A CPU partner can cover you when wounded or fall back toward you if you have a loaded gun. Hold **F** beside your downed partner for three seconds to revive them. A CPU may wait for danger to pass.
@@ -301,7 +303,7 @@ When infected lose a target, they investigate its last known position and then w
 
 ## Blackwood loot by area
 
-The server rolls **106 indoor pickups** at the start of each round. All survivors see the same layout. A map item that respawns returns to the same spot as the same item. Guns dropped by survivors and the two timed supply caches are separate.
+The server rolls **106 pickups** at the start of each round. All survivors see the same layout. A map item that respawns returns to the same spot as the same item. Guns dropped by survivors and the two timed supply caches are separate.
 
 Each of the **46 guaranteed guns** has two possible positions with equal odds. The remaining **60 pickups** roll independently. The percentages below apply to each of those random pickups, so a building can have several of the same item. A particular shotgun or sniper rifle can be absent in a round.
 
@@ -331,7 +333,7 @@ The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine b
 
 | Area | Landmarks and routes |
 | --- | --- |
-| Cedar Heights · NW | Seven houses, walled gardens and alleys leading to Pine Trail |
+| Cedar Heights · NW | Three-story clinic, parking garages, market, depot and elevated crossings in the Dense layout |
 | North Orchard · NE | Tree rows, a fruit packing shed, a farmhouse and a barn |
 | Blackwood Dairy · SW | Twin silos, hay stacks, two barns and a farmhouse |
 | Motor Works · SE | Repair bays, a parts store, dispatch office and parked trucks |
@@ -340,9 +342,9 @@ The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine b
 | Pine Trail | A ranger station and logging camp on the western approach to B |
 | Freight Road | Depot, repair shop and container lanes on the eastern approach to C |
 
-The main buildings have ground-floor interiors and two opposing doors. Look for a small supply cabin south of Market Square and another among the containers on outer Freight Road. Upper walls and canopies are scenery.
+In Cedar Heights, look for orange stair edges and floor numbers to find the upper routes. Most other buildings have ground-floor interiors with two opposing doors. Look for a small supply cabin south of Market Square and another among the containers on outer Freight Road. The upper walls and canopies on these small cabins are scenery.
 
-**Squads** randomly assigns the four squads to starting areas. Both modes select one exit for the round. At 04:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final four minutes.
+**Squads** starts the first squad in Cedar Heights and randomly assigns the other three teams to the other districts. Both modes select one exit for the round. At 04:00 remaining, a small arrow points to the active exit and shows distance in map units (u). When the exit is off screen, follow the arrow to turn toward it. All three signs are permanent landmarks. Only the selected site allows extraction, and only in the final four minutes.
 
 Select a **Walkthrough start** and choose **Walk through the map without CPUs**. Starting at A, B or C faces you north toward that fixed exit. Starting in a district faces you along its inbound road and lets the server choose the exit. The five **Around town** choices face north toward their front doors. Hold **W** to walk inside. Walkthroughs keep the original clock and immediate entry during the final phase. They have no Director or defense countdown. This setting does not affect Play vs CPU.
 

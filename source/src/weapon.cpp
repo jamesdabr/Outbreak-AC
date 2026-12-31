@@ -64,8 +64,11 @@ namespace sololoot
     {
         vec ray = vec(end).sub(from);
         float best = 1;
-        loopv(ents)
+        const vector<int> *candidates = solo_collision_batch::rayCandidates(from,end);
+        const int count = candidates ? candidates->length() : ents.length();
+        for(int j = 0; j < count; ++j)
         {
+            const int i = candidates ? (*candidates)[j] : j;
             entity &e = ents[i];
             float rx, ry, bottom, height;
             if(e.type == CLIP)

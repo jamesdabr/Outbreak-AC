@@ -55,6 +55,8 @@ async function run() {
     for (const [mode,counts] of [['squads','4 | 16'], ['rogues','1 | 32']]) {
       const page = await open(preview);
       assert.equal(await page.locator('#map,#online,#tour,#history').count(), 0);
+      assert.equal(await page.inputValue('#density'),'dense');
+      assert.equal(await page.inputValue('#townSeed'),'173');
       assert.equal(await page.isVisible('#duo'),false);
       await page.click('#settings');
       await page.click('#options button');
@@ -65,6 +67,9 @@ async function run() {
         document.querySelector('#counts').textContent === expected, counts);
       const total = mode==='rogues' ? 32 : 16;
       await page.waitForFunction(n => window.OUTBREAK_DIRECTOR?.state.players.length === n, total);
+      const [x,y]=await page.evaluate(()=>OUTBREAK_DIAGNOSTICS.player_position);
+      assert.ok(Math.hypot(x-144,y-144)<10,'regular Blackwood must start near the skybridge');
+      assert.equal(await page.evaluate(()=>!!Module.town),false,'default district is in game.data');
       const ids = await page.evaluate(() => window.OUTBREAK_DIRECTOR.state.players.map(p => p.id));
       assert.deepEqual(ids.sort((a,b) => a-b), Array.from({length:total}, (_,i) => i));
       console.log('PASS', mode, counts);

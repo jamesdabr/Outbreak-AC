@@ -889,6 +889,7 @@ struct solo_collision_batch
 {
     solo_collision_batch();
     ~solo_collision_batch();
+    static const vector<int> *rayCandidates(const vec &from, const vec &to);
     solo_collision_batch(const solo_collision_batch &) = delete;
     solo_collision_batch &operator=(const solo_collision_batch &) = delete;
 };

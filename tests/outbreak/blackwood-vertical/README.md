@@ -2,7 +2,7 @@
 
 ## Playable town checks
 
-Run `python3 -B tests/outbreak/blackwood-vertical/run.py --out /tmp/outbreak-town --town 173 --density dense` with the browser toolchain active. Repeat with seeds 421, 934 and 92356 to exercise all four orientations and both bridge lengths. The town option uses the same map and route generator as the local Solo launcher. Each connected pair gets a separate trace folder.
+Run `python3 -B tests/outbreak/blackwood-vertical/run.py --out /tmp/outbreak-town --town 173 --density dense` with the browser toolchain active. Repeat with seeds 421, 934 and 92356 to exercise all four orientations and both bridge lengths. The town option uses the same map and route generator as Blackwood in the player and match builds. Each connected pair gets a separate trace folder.
 
 The survivor walks up from the street, crosses the bridge, climbs to the third floor where present and returns to street level. Separate encounters check deck occlusion, Walker pursuit on each staircase and across the bridge, and an Apex starting outside the garage. Infected start with one investigation cue. They must damage the stationary survivor on the intended floor without stalling. These checks stage the actors and suppress Director orders. Play a regular CPU round to assess natural crowd pressure.
 
@@ -52,4 +52,4 @@ The production movement code detects layered Blackwood route files by their elev
 
 ## Limits
 
-The clinic and garage are an isolated collision and routing prototype. The game does not draw these collision volumes as architecture. The test graph covers only this block, with a raised ceiling to accommodate the Apex. It has no finished building meshes, walls, windows, railings or surrounding town network. The fixture stages the Apex directly and suppresses Director orders. It does not test natural spawn rates, human play, survivor bot tactics, camera clipping or full-town performance. The shipped map, population settings and extraction rules are unchanged.
+The isolated test block uses a separate prototype of the clinic and garage. The game does not draw these collision volumes as architecture. The test graph covers only this block, with a raised ceiling to accommodate the Apex. It has no finished building meshes, walls, windows, railings or surrounding town network. The fixture stages the Apex directly and suppresses Director orders. It does not test natural spawn rates, human play, survivor bot tactics, camera clipping or full-town performance. The regular Blackwood map uses the playable town generator described above.

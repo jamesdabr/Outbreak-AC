@@ -539,7 +539,7 @@ void recomputecamera()
                        -7*sinf(yaw)*cosf(pitch) + 1.6f*cosf(yaw), 1.1f - 7*sinf(pitch));
         vec end = vec(player1->o).add(boom);
         intersectgeometry(player1->o, end);
-        if(ob_browser_map::town) sololoot::clipShot(player1->o,end);
+        if(ob_browser_map::checkpoint) sololoot::clipShot(player1->o,end);
         float fraction = max(0.0f, (end.dist(player1->o) - .35f)/boom.magnitude());
         chasecam.o = vec(boom).mul(fraction).add(player1->o);
         if(ob_browser_map::predator_preview()) chasecam.o = player1->o;
@@ -1085,7 +1085,7 @@ void readdepth(int w, int h, vec &pos)
     pos = end;
     intersectgeometry(camera1->o, pos);
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(ob_browser_map::town) sololoot::clipShot(camera1->o,pos);
+    if(ob_browser_map::checkpoint) sololoot::clipShot(camera1->o,pos);
 #endif
     if(!isfinite(pos.x) || !isfinite(pos.y) || !isfinite(pos.z))
         fatal("Invalid browser geometry target");
@@ -1287,7 +1287,7 @@ void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
 #endif
     draw_envbox(fog*4/3);
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(ob_browser_map::town) solo_town::horizon(fogc);
+    if(ob_browser_map::checkpoint) solo_town::horizon(fogc);
 #endif
     glDepthFunc(GL_LESS);
     fixresizedscreen();
@@ -1301,7 +1301,7 @@ void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
 
 
 #ifdef OUTBREAK_BROWSER_SOLO
-    if(ob_browser_map::town) solo_town::draw();
+    if(ob_browser_map::checkpoint) solo_town::draw();
     if(profile.active) profile.terrain = emscripten_get_now();
 #endif
     xtraverts = 0;

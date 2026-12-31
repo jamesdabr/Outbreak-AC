@@ -1084,16 +1084,10 @@ class Site:
         return [(x, y, 2) for x, y in points], graph
 
 
-def generate(folder, overview):
-    folder.mkdir(parents=True, exist_ok=True)
-    site = Site()
-    site.build()
-    overview.write_text(site.overview(), encoding="utf8")
-    (folder.parent / 'textures/outbreak').mkdir(exist_ok=True)
+def write_materials(folder):
+    (folder.parent / 'textures/outbreak').mkdir(parents=True, exist_ok=True)
     markings(folder.parent / 'textures/outbreak')
-    (folder / 'blackwood_checkpoint.cgz').write_bytes(site.encode())
     settings = ['mapsoundreset', 'texturereset', 'loadsky "steini/steini4"',
                 'fog 156', 'fogcolour 0xb4bec0']
     settings.extend(f'texture 0 "{name}"' for name in TEXTURES)
     (folder / 'blackwood_checkpoint.cfg').write_text('\n'.join(settings) + '\n')
-    return site.routes()

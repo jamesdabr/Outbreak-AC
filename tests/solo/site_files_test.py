@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from web.solo.export_site import export_site, player_page
 from web.solo.site_files import HERE, site_routes
+from tools.content import town
 
 
 class SiteFilesTest(unittest.TestCase):
@@ -19,18 +20,20 @@ class SiteFilesTest(unittest.TestCase):
         self.output = self.bundle.parent / 'site'
         for name in ('game.js', 'game.wasm', 'game.data', 'blackwood.svg', 'private.o', 'checkpoint_layout.h'):
             (self.bundle / name).write_bytes(name.encode())
+        for _, _, name in town.variants():
+            (self.bundle / name).write_bytes(name.encode())
 
     def test_menu_split(self):
         local = (HERE / 'index.html').read_text()
         public = player_page(local)
-        for control in ('tour', 'map', 'walk', 'townOptions', 'history', 'showFps', 'tracks', 'logs', 'online', 'lobby'):
+        for control in ('tour', 'map', 'walk', 'history', 'showFps', 'tracks', 'logs', 'online', 'lobby'):
             self.assertIn(f'id="{control}"', local)
             self.assertNotIn(f'id="{control}"', public)
-        for control in ('start', 'squads', 'rogues', 'settings', 'sense', 'volume'):
+        for control in ('start', 'squads', 'rogues', 'settings', 'sense', 'volume', 'townOptions', 'townSeed', 'density'):
             self.assertIn(f'id="{control}"', public)
         self.assertNotIn('lobby.js', public)
         self.assertIn('town.js', local)
-        self.assertNotIn('town.js', public)
+        self.assertIn('town.js', public)
         self.assertNotIn('desert.jpg', public)
         self.assertNotIn('checkpoint.svg', public)
         with self.assertRaises(ValueError):
@@ -62,6 +65,8 @@ class SiteFilesTest(unittest.TestCase):
         self.assertEqual((self.output / 'field.js').read_bytes(),
                          b'globalThis.soloWebBuild="test-version";\n' + (HERE / 'field.js').read_bytes())
         self.assertFalse({'desert.jpg', 'checkpoint.svg', 'lobby.js'} & files)
+        self.assertEqual({name for name in files if name.endswith('.bin')},
+                         {name for _, _, name in town.variants()})
         self.assertTrue({'notices/packages.txt', 'notices/enet.txt'} <= files)
         self.assertTrue({'/desert.jpg', '/checkpoint.svg'} <= site_routes(self.bundle, local=True).keys())
         self.assertFalse({'private.o', 'checkpoint_layout.h', 'build.py', 'score/Blackwood-preview.mp3'} & files)

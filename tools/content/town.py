@@ -1,16 +1,23 @@
-"""Seeded Cedar Heights playtest in the existing Blackwood Solo round."""
+"""Seeded Cedar Heights district shared by the Blackwood client and match server."""
 from collections import defaultdict
 from functools import lru_cache
 from random import Random
-from tempfile import TemporaryDirectory
-from pathlib import Path
+from struct import pack
 
 from . import checkpoint as cp
-from .pack import write_routes
 from .town_architecture import Architecture
 
 DENSITIES = ('open', 'mixed', 'dense')
+SEEDS = (173, 421, 934, 92356)
+DEFAULT = (SEEDS[0], 'dense')
 WEST, NORTH, EAST, SOUTH = 59, 57, 371, 357
+
+
+def variants():
+    for seed in SEEDS:
+        for density in DENSITIES:
+            if (seed,density) != DEFAULT:
+                yield seed, density, f'town-{seed}-{density}.bin'
 
 
 def inside(x, y):
@@ -121,6 +128,12 @@ def generate(seed, density):
     plans = [(x1,y1,0,rng.choice((12,18)),3,'CLINIC'),
              (x2,y2,rng.choice((1,3)),rng.choice((12,18)),2,'MARKET'),
              (x3,y3,rng.choice((0,2)),rng.choice((12,18)),3,'DEPOT')]
+    # The east stair spans 24 by 12. Keep the six-unit approaches and
+    # two-unit body clearance around the Rogue pad free on every seed.
+    _,_,turns,gap,floors,name = plans[1]
+    if turns==1 and any(abs(x-(x2+30))<=20 and abs(y-(y2+gap+18))<=14
+                        for x,y,_ in cp.ROGUE_STARTS):
+        plans[1] = (x2,y2,3,gap,floors,name)
     split = rng.choice((231,237))
     road(site,split,NORTH,SOUTH-NORTH,True)
     road(site,WEST,y2,EAST-WEST,False)
@@ -183,33 +196,45 @@ def generate(seed, density):
 
     town.place(x1,y1,0)
     d = plans[0][3]
-    # Move the old district's drops into the new halls. Leave a pair of
-    # pistols at street level near the starting squad.
-    drops = [(x1-4,151,0),(x1-4,155,0),(x1+4,151,0),(x1+4,155,0),
+    # Leave the west pistol in place. Move the other rolls into the halls
+    # and retain the School's west-side rifle near its original approach.
+    drops = [(104,158,0),(104,164,0),(x1+4,151,0),(x1+4,155,0),
              town.point(-d-15,3),town.point(-d-21,3),
              town.point(d+15,-3),town.point(d+21,-3),
-             town.point(-d-15,3,24),town.point(d+15,3,12),town.point(-d-15,3,12)]
+             town.point(-d-15,3,24),town.point(d+15,3,12),town.point(-d-15,3,12),
+             (350,192,0),(350,198,0),(350,222,0),(356,232,0)]
     mapping = {}
     for raw in loot:
         x,y,z,*rest = cp.ENTITY.unpack(raw)
         if inside(x,y):
-            a,b,h = mapping.setdefault((x,y),drops[len(mapping)%len(drops)])
+            if (x,y) not in mapping:
+                mapping[x,y] = drops[len(mapping)]
+            a,b,h = mapping[x,y]
             # The simulation reads entity z. The renderer and touch pickup
             # use the terrain-relative height in tenths stored in attr1.
             raw = cp.ENTITY.pack(a,b,h+1,h*10,*rest[1:])
         site.entities.append(raw)
     points, graph = network(site,town)
-    for p in [*cp.EXITS,*cp.HUBS,*cp.TERMINALS,*cp.STARTS[0],*mapping.values()]:
+    if len(mapping) != len(drops):
+        raise ValueError('Cedar Heights pickup list changed')
+    ground = {p[:2] for p,row in zip(points,graph) if p[2]==2 and len(row)==4}
+    for x,y,_ in cp.ROGUE_STARTS:
+        if (x,y) not in ground:
+            raise ValueError(f'Obstructed Rogue start at {(x,y)}')
+    for p in [*cp.EXITS,*cp.HUBS,*cp.TERMINALS,*cp.WALKS,*(p for group in cp.STARTS for p in group),*mapping.values()]:
         if not any((p[0]-x)**2+(p[1]-y)**2+(p[2]+2-z)**2<=36 for x,y,z in points):
             raise ValueError(f'Unreachable town pickup or start at {p}')
     return site,town,points,graph
 
 
 def files(seed,density):
+    from .pack import route_bytes
     site,town,points,graph = generate(seed,density)
     buildings = [b for b in site.buildings if inside(*b[:2]) and b[4]!='bridge']
     coverage = sum(w*h for _,_,w,h,_ in buildings)/((EAST-WEST)*(SOUTH-NORTH))
-    with TemporaryDirectory() as tmp:
-        routes = Path(tmp)/'town.routes'
-        write_routes(routes,points,graph)
-        return (site.encode(),routes.read_bytes(),town.mesh(),site.overview().encode()), len(buildings), coverage
+    return (site.encode(),route_bytes(points,graph),town.mesh(),site.overview().encode()), len(buildings), coverage
+
+
+def bundle(seed,density):
+    parts, count, coverage = files(seed,density)
+    return pack('<6I', *(len(part) for part in parts), count, round(coverage*1000)) + b''.join(parts)

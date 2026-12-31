@@ -138,7 +138,7 @@ namespace sololoot
         if(!OUTBORD(l.foot.x, l.foot.y))
         {
             l.foot.z = S(int(l.foot.x), int(l.foot.y))->floor;
-            if(ob_browser_map::town)
+            if(ob_browser_map::checkpoint)
             {
                 vec from(c.state.o);
                 from.z += 1;
@@ -170,7 +170,7 @@ namespace sololoot
         vec point(foot); point.z += 1;
         vec end(point);
         intersectgeometry(getclient(c.clientnum)->o, end);
-        if(ob_browser_map::town) clipShot(getclient(c.clientnum)->o,end);
+        if(ob_browser_map::checkpoint) clipShot(getclient(c.clientnum)->o,end);
         if(end.dist(point) > .15f) return false;
         best = dist;
         return true;

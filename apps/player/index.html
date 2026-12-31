@@ -39,10 +39,12 @@ p{color:#d4d9d5;max-width:32em;font-size:clamp(16px,1.35vw,20px)}
 #tour{width:min(100%,345px);margin-top:22px;font-size:14px}
 #tour select{margin:5px 0}
 .seedRow{display:flex;gap:12px;align-items:center;margin:8px 0}
-.seedRow input{width:112px;color:white;background:#192325;border:1px solid var(--line);padding:9px;font:600 16px monospace}
+.seedRow input,.seedRow select{width:112px;color:white;background:#192325;border:1px solid var(--line);padding:9px;font:600 16px monospace;margin:0}
 .seedRow button{color:var(--lime);font-size:14px;font-weight:650}
 #townStats{display:block;color:var(--muted);font-size:14px;margin-bottom:13px}
-#menu.town:before{background:#101f22 var(--town-art,none) center 45%/max(84vw,930px) auto no-repeat}
+#townOptions{font-size:14px}
+#townOptions summary{color:var(--lime);cursor:pointer;font-weight:700;margin:0 0 13px}
+#menu.checkpoint.town:before{background:#101f22 var(--town-art,none) center 45%/max(84vw,930px) auto no-repeat}
 #walk{margin-top:10px;font-weight:650;border-bottom:1px solid var(--lime)}
 select{display:block;width:100%;padding:9px;background:#192325;color:white;border:1px solid var(--line);font-weight:600;margin:8px 0 14px}
 aside{align-self:flex-end;min-width:300px;background:#0c1315df;border-top:3px solid var(--lime);padding:22px 25px;backdrop-filter:blur(14px)}
@@ -353,19 +355,7 @@ dialog button+button{margin-left:2em}
 <small>01 &nbsp; / &nbsp; Match briefing</small>
 <!-- local:start -->
 <h2><label for="map">Choose map</label></h2>
-<select id="map"><option value="checkpoint">Blackwood · Three exits</option><option value="town">Cedar Heights · Town playtest</option><option value="desert">Desert Village</option></select>
-<div id="townOptions" hidden>
-  <label for="density">Building density</label>
-  <select id="density">
-    <option value="open">Open · 1 skybridge</option>
-    <option value="mixed" selected>Mixed · 2 skybridges</option>
-    <option value="dense">Dense · 3 skybridges</option>
-  </select>
-  <label for="townSeed">Town seed</label>
-  <div class="seedRow"><input type="number" min="0" max="999999" value="173" id="townSeed" required>
-    <button id="shuffleTown">New town ↻</button></div>
-  <output id="townStats" aria-live="polite"></output>
-</div>
+<select id="map"><option value="checkpoint">Blackwood · Three exits</option><option value="desert">Desert Village</option></select>
 <div id="plan"><a href="blackwood.svg" target="_blank" rel="noopener">World map ↗</a><a href="checkpoint.svg" target="_blank" rel="noopener">Exit details ↗</a></div>
 <!-- local:end -->
 <!-- local:start -->
@@ -378,6 +368,19 @@ dialog button+button{margin-left:2em}
   <button id="squads" aria-pressed="true">Squads</button>
   <button id="rogues" aria-pressed="false">Rogues</button>
 </div>
+<details id="townOptions">
+  <summary id="townLabel">Cedar Heights · Dense</summary>
+  <label for="density">Building density vs CPU</label>
+  <select id="density">
+    <option value="open">Open · 1 skybridge</option>
+    <option value="mixed">Mixed · 2 skybridges</option>
+    <option value="dense" selected>Dense · 3 skybridges</option>
+  </select>
+  <label for="townSeed">Town seed</label>
+  <div class="seedRow"><input type="number" min="0" max="999999" value="173" id="townSeed" required>
+    <button id="shuffleTown">New town ↻</button></div>
+  <output id="townStats" aria-live="polite"></output>
+</details>
 <div class="row"><span id="teamLabel">Teams</span><b id="teamSize">4 × 4</b></div>
 <div class="row"><span>Roster</span><b id="rosterSize">You + 15 CPUs</b></div>
 <div class="row"><span>Extraction site</span><b id="destination">Highway gate</b></div>
@@ -929,30 +932,17 @@ function selectMode(active) {
   byId('rosterSize').textContent='You + '+cpuCount+' CPUs';
   byId('pactKey').hidden=!rogues;
   byId('menu').classList.toggle('desert', map.value === 'desert');
-  byId('menu').classList.toggle('checkpoint', map.value !== 'desert');
+  byId('menu').classList.toggle('checkpoint', map.value === 'checkpoint');
   byId('briefing').textContent = rogues
     ? 'Start alone against '+cpuCount+' Rogues. Search buildings for weapons. Face a willing survivor and press T to team up. Friendly fire breaks the pact. Unlimited returns until 04:00. Each survivor needs a seat.'
     : map.value === 'checkpoint'
-    ? 'Start with a knife. Search buildings and press E to take a gun, then select its slot. Unlimited returns until 04:00 while a teammate stands. Defend the final exit for 60 seconds.'
+    ? 'Start in Cedar Heights. Search the clinic and cross the skybridge to the garage. Press E to take a gun, then select its slot. Defend the final exit for 60 seconds.'
     : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';
-  for(const id of ['mapKey','tour','plan','connection','openLocker'])
+  for(const id of ['mapKey','tour','walk','plan','connection','openLocker','townOptions'])
     if(byId(id)) byId(id).hidden = map.value !== 'checkpoint';
   byId('heading').innerHTML = map.value === 'checkpoint' ? 'Blackwood<br>extraction' : 'Desert<br>extraction';
   byId('destination').textContent = map.value === 'checkpoint' ? '3 at 08:00 · 2 at 06:00' : 'Revealed at 08:00';
   byId('exitRule').textContent = map.value === 'checkpoint' ? 'Exit confirmed' : 'Extraction opens';
-  if(byId('townOptions')) {
-    const town=map.value==='town';
-    byId('menu').classList.toggle('town',town);
-    byId('townOptions').hidden=!town;
-    byId('walk').hidden=map.value==='desert';
-    byId('walk').textContent=town?'Explore town without CPUs':'Walk through the map without CPUs';
-    if(town) {
-      byId('heading').innerHTML='Cedar<br>Heights';
-      byId('briefing').textContent='Take the stairs to the clinic or parking deck. Cross the bridge, then follow the rear stairs up to the third floor. Keep the same seed to compare building density.';
-      byId('destination').textContent='3 at 08:00 · 2 at 06:00';
-      byId('exitRule').textContent='Exit confirmed';
-    }
-  }
 };
 map.onchange=()=>selectMode(false);
 byId('squads').onclick=()=>selectMode(false);
@@ -962,10 +952,10 @@ byId('start').onclick = () => launch(false);
 byId('walk')?.addEventListener('click', () => launch(true));
 async function launch(walkthrough) {
   if(walkthrough && !site) return;
-  const town=map.value==='town' && !Module.coop;
+  const town=map.value==='checkpoint' && !Module.coop;
   if(town && !byId('townSeed').reportValidity()) return;
   Gunfire.init(music.unlock());
-  Module.checkpoint = map.value === 'checkpoint' || town;
+  Module.checkpoint = map.value === 'checkpoint';
   if(Module.checkpoint && !walkthrough && !Module.outfits) Module.outfits=Locker.roster();
   Module.walkthrough = walkthrough;
   if(walkthrough && !Module.coop) world.style.backgroundImage='url(blackwood.svg)';
@@ -985,7 +975,7 @@ async function launch(walkthrough) {
     cueAudio=music.unlock();
     radio.init(cueAudio);
   }
-  Module.walksite = walkthrough && Module.checkpoint ? (town ? 3 : +site.value) : 0;
+  Module.walksite = walkthrough && Module.checkpoint ? +site.value : 0;
   Module.predator = ({17:'Screamer', 19:'Brute', 21:'Apex'})[Module.walksite];
   const preview=Module.predator?.toLowerCase() || (Module.walksite===15?'stalker':null);
   music.play(Module.director || Module.coop ? 'gather' : preview);
@@ -999,7 +989,7 @@ async function launch(walkthrough) {
   window.addEventListener('error', e => fail(e.error || e.message));
   window.addEventListener('unhandledrejection', e => fail(e.reason));
   if(town) {
-    hint.textContent = 'Building Cedar Heights · seed ' + byId('townSeed').value + '…';
+    hint.textContent = 'Loading Blackwood · Cedar Heights · seed ' + byId('townSeed').value + '…';
     try { Module.town = await loadTown(); }
     catch(error) { fail(error); return; }
   }
@@ -1009,9 +999,7 @@ async function launch(walkthrough) {
   document.body.appendChild(script);
 };
 </script>
-<!-- local:start -->
 <script src="town.js"></script>
-<!-- local:end -->
 <script src="netcode.js"></script>
 <script src="presentation.js"></script>
 <script src="coop.js"></script>

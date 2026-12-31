@@ -34,8 +34,8 @@ test('both survivors share the room loot roll, including its respawns',async t=>
 });
 
 test('Squads gives both humans independent loadouts on the full Blackwood map',async t=>{
-  // Start at Cedar Heights. The guest approaches the north door of the
-  // house to the west, then checks both possible pistol positions.
+  // Start at Cedar Heights. The guest follows the west approach and
+  // checks both possible pistol positions.
   t.mock.method(Date,'now',()=>1760003000000);
   const m=await Match.create('squads');
   const start=m.snapshot(1);

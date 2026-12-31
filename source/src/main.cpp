@@ -1662,7 +1662,7 @@ EM_JS(void, browserfoundationmetrics, (int frames, int rendered, int actor, doub
 #endif
 
 #ifdef OUTBREAK_BROWSER_SOLO
-namespace ob_browser_map { bool checkpoint, walkthrough, rogues, online, town; int walksite; }
+namespace ob_browser_map { bool checkpoint, walkthrough, rogues, online; int walksite; }
 #include "onlineview.h"
 EM_JS(void, publishgraphics, (double start, double sim, double visibility, double terrain, double props,
     double actors, double items, double end, double x, double y, double z, double yaw, double pitch,
@@ -2006,13 +2006,14 @@ static int browsermain()
 #ifdef OUTBREAK_BROWSER_SOLO
     ob_browser_map::checkpoint = EM_ASM_INT({ return Module.checkpoint ? 1 : 0; });
     ob_browser_map::online = ob_browser_map::checkpoint && EM_ASM_INT({ return Module.coop ? 1 : 0; });
-    // The local town playtest replaces only this page's in-memory Solo files.
-    ob_browser_map::town = ob_browser_map::checkpoint && !ob_browser_map::online && EM_ASM_INT({
-        if(!Module.town) return 0;
-        FS.writeFile('packages/maps/blackwood_checkpoint.cgz', Module.town.map);
-        FS.writeFile('checkpoint.routes', Module.town.routes);
-        FS.writeFile('town.mesh', Module.town.mesh);
-        return 1;
+    // Blackwood already includes Cedar Heights. Only CPU games can replace
+    // the bundled district. Online clients always use the room's baked map.
+    if(ob_browser_map::checkpoint && !ob_browser_map::online) EM_ASM({
+        if(Module.town) {
+            FS.writeFile('packages/maps/blackwood_checkpoint.cgz', Module.town.map);
+            FS.writeFile('checkpoint.routes', Module.town.routes);
+            FS.writeFile('town.mesh', Module.town.mesh);
+        }
     });
     ob_browser_map::walkthrough = ob_browser_map::online || EM_ASM_INT({ return Module.walkthrough ? 1 : 0; });
     ob_browser_map::rogues = ob_browser_map::checkpoint && !ob_browser_map::walkthrough &&

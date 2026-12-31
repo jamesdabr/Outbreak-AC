@@ -173,6 +173,10 @@ int cornertest(int x, int y, int &bx, int &by, int &bs, sqr *&s, sqr *&h)    // 
 static vector<int> collisionEntities;
 static int collisionDepth = 0;
 static bool useCollisionList = false;
+// A tower adds many clips in a small area. Keep the same map-order list for
+// each 64-unit sector, padded for bodies up to radius two at a sector edge.
+static vector<int> collisionSectors[16][16];
+static int sector(float coordinate) { return clamp(int(coordinate / 64), 0, 15); }
 
 solo_collision_batch::solo_collision_batch()
 {
@@ -183,12 +187,41 @@ solo_collision_batch::solo_collision_batch()
     // Preserve map order and leave body-specific rules (including PLCLIP)
     // in mmcollide. Thousands of pickups and decorations can never block.
     collisionEntities.setsize(0);
+    loopi(16) loopj(16) collisionSectors[i][j].setsize(0);
     for(int i = clentstats.firstclip; i < ents.length(); ++i)
     {
         const entity &e = ents[i];
         const mapmodelinfo *model = e.type == MAPMODEL ? getmminfo(e.attr2) : NULL;
-        if(e.type == CLIP || e.type == PLCLIP || (model && model->h)) collisionEntities.add(i);
+        if(e.type != CLIP && e.type != PLCLIP && !(model && model->h)) continue;
+        collisionEntities.add(i);
+        float rx = model ? model->rad : e.attr2/float(ENTSCALE5);
+        float ry = model ? model->rad : e.attr3/float(ENTSCALE5);
+        if(!model && (e.attr7 & 3) == 3) rx = ry = rx + ry + 2; // rotated clip
+        int right = sector(e.x+rx+2.01f), back = sector(e.y+ry+2.01f);
+        for(int x = sector(e.x-rx-2.01f); x <= right; ++x)
+            for(int y = sector(e.y-ry-2.01f); y <= back; ++y)
+                collisionSectors[x][y].add(i);
     }
+}
+
+const vector<int> *solo_collision_batch::rayCandidates(const vec &from, const vec &to)
+{
+    if(!useCollisionList || editmode) return NULL;
+    int x = sector(from.x), y = sector(from.y), u = sector(to.x), v = sector(to.y);
+    if(x == u && y == v) return &collisionSectors[x][y];
+    if(x > u) swap(x,u);
+    if(y > v) swap(y,v);
+    if((u-x+1)*(v-y+1) > 9) return &collisionEntities;
+    // Only the closest ray entry matters, so a hull spanning two sectors
+    // can be tested twice. The caller consumes this scratch list immediately.
+    static vector<int> crossed;
+    crossed.setsize(0);
+    for(int a = x; a <= u; ++a) for(int b = y; b <= v; ++b)
+    {
+        const vector<int> &cell = collisionSectors[a][b];
+        loopv(cell) crossed.add(cell[i]);
+    }
+    return &crossed;
 }
 
 solo_collision_batch::~solo_collision_batch()
@@ -206,10 +239,12 @@ bool mmcollide(physent *d, float &hi, float &lo)           // collide with a map
     if(editmode) clentstats.firstclip = 0;
 #ifdef OUTBREAK_BROWSER_SOLO
     const bool indexed = useCollisionList && !editmode;
-    const int end = indexed ? collisionEntities.length() : ents.length();
+    const vector<int> &candidates = indexed && d->radius <= 2
+        ? collisionSectors[sector(d->o.x)][sector(d->o.y)] : collisionEntities;
+    const int end = indexed ? candidates.length() : ents.length();
     for(int j = indexed ? 0 : clentstats.firstclip; j < end; ++j)
     {
-        const int i = indexed ? collisionEntities[j] : j;
+        const int i = indexed ? candidates[j] : j;
 #else
     for(int i = clentstats.firstclip; i < ents.length(); i++)
     {

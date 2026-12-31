@@ -1,11 +1,32 @@
-"""Generated Solo districts share the map, item-roll and layered navigation formats."""
+"""The regular Blackwood player and match server use the same generated district."""
+from pathlib import Path
 from struct import unpack_from
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from tools.content import checkpoint as cp, town
+from tools.content import checkpoint as cp, pack, town
 
 
 class CedarHeights(TestCase):
+    def test_market_stairs_leave_rogue_pad_open(self):
+        _,_,points,edges = town.generate(8,'dense')
+        self.assertEqual(len(edges[points.index((326,156,2))]),4)
+
+    def test_default_player_matches_online(self):
+        with TemporaryDirectory() as tmp:
+            client, server = Path(tmp)/'client', Path(tmp)/'server'
+            overview = client/'blackwood.svg'
+            pack.blackwood(client,overview)
+            pack.blackwood(server)
+            for path in ['checkpoint.routes','packages/maps/blackwood_checkpoint.cgz']:
+                self.assertEqual((client/path).read_bytes(),(server/path).read_bytes())
+            self.assertTrue((client/'town.mesh').stat().st_size)
+            self.assertFalse((server/'town.mesh').exists())
+            routes = (server/'checkpoint.routes').read_bytes()
+            levels = {unpack_from('<3f',routes,8+i*12)[2] for i in range(unpack_from('<I',routes)[0])}
+            self.assertTrue({2,14,26} <= levels)
+            self.assertIn('Cedar Heights',overview.read_text())
+
     def test_matched_density(self):
         layouts = []
         for i,density in enumerate(town.DENSITIES,1):

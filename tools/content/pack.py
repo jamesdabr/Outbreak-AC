@@ -3,7 +3,7 @@ from pathlib import Path
 import shutil
 import struct
 
-from . import checkpoint, farmhand, survivor
+from . import checkpoint, farmhand, survivor, town
 from .catalog import MANIFESTS, ROOT, ROSTERS
 
 BASE = Path('web/assets/original/pack-root')
@@ -46,6 +46,10 @@ def routes(dest):
 
 
 def write_routes(dest, points, graph):
+    dest.write_bytes(route_bytes(points,graph))
+
+
+def route_bytes(points, graph):
     # Reverse adjacency lets each bot flood from its target, including on
     # Desert's directed routes. Storage grows with the number of edges.
     count = len(points)
@@ -59,12 +63,23 @@ def write_routes(dest, points, graph):
     for neighbors in incoming:
         edges.extend(neighbors)
         offsets.append(len(edges))
-    with dest.open('wb') as out:
-        out.write(struct.pack('<II', count, len(edges)))
-        for pos in points:
-            out.write(struct.pack('<3f', *pos))
-        out.write(struct.pack(f'<{len(offsets)}I', *offsets))
-        out.write(struct.pack(f'<{len(edges)}h', *edges))
+    return b''.join([struct.pack('<II', count, len(edges)),
+                     *(struct.pack('<3f', *pos) for pos in points),
+                     struct.pack(f'<{len(offsets)}I', *offsets),
+                     struct.pack(f'<{len(edges)}h', *edges)])
+
+
+def blackwood(pack, overview=None):
+    """Build the same collision map and route graph for both sides of a room."""
+    site, district, points, graph = town.generate(*town.DEFAULT)
+    folder = pack / 'packages/maps'
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'blackwood_checkpoint.cgz').write_bytes(site.encode())
+    write_routes(pack / 'checkpoint.routes', points, graph)
+    if overview is not None:
+        checkpoint.write_materials(folder)
+        overview.write_text(site.overview(), encoding='utf8')
+        (pack / 'town.mesh').write_bytes(district.mesh())
 
 
 def assets(pack, overview, local):
@@ -79,7 +94,12 @@ def assets(pack, overview, local):
     survivor.build(pack / "packages/models")
     if local:
         routes(pack / 'desert.routes')
-    write_routes(pack / 'checkpoint.routes', *checkpoint.generate(pack / 'packages/maps', overview))
+    blackwood(pack, overview)
+    if not local:
+        # Static hosts need no generation service. Download an alternate
+        # district only when the player changes the CPU match settings.
+        for seed, density, name in town.variants():
+            (overview.parent / name).write_bytes(town.bundle(seed,density))
     cfg = pack / 'config/browser.cfg'
     controls = (ROOT / 'apps/player' / 'controls.cfg').read_text()
     cfg.write_text(cfg.read_text().replace('isolatecontext MAPCFG', controls + '\nisolatecontext MAPCFG'))

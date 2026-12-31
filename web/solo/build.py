@@ -1,7 +1,7 @@
 """Compile the solo profile of the existing browser client into a local cache."""
 from .solo_version import revision
 import hashlib
-from tools.content import checkpoint, farmhand
+from tools.content import checkpoint, farmhand, town
 from tools.content.pack import assets, inputs as pack_inputs
 import concurrent.futures
 import json
@@ -33,6 +33,8 @@ def current(out, profile):
         return False
     outputs = [out / ('game.' + ext) for ext in ('js', 'wasm', 'data')]
     outputs.append(out / 'blackwood.svg')
+    if profile == 'player':
+        outputs.extend(out / name for _, _, name in town.variants())
     if not all(p.is_file() and p.stat().st_size > 0 for p in outputs):
         return False
     stamp = min(p.stat().st_mtime_ns for p in outputs)

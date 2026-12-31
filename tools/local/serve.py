@@ -10,23 +10,20 @@ import json
 import errno
 from functools import lru_cache
 from threading import Lock
-import struct
 import shutil
 import sys
 import webbrowser
 
 routes = site_routes(Path(sys.argv[1]), local=True)
 routes['/lobby.js'] = (Path(__file__).with_name('lobby.js'), 'application/javascript')
-routes['/town.js'] = (Path(__file__).with_name('town.js'), 'application/javascript')
 lobby = Lobby()
 town_lock = Lock()
 
 
 @lru_cache(maxsize=3)
 def town_pack(seed, density):
-    from tools.content.town import files
-    parts, count, coverage = files(seed,density)
-    return struct.pack('<4I', *(len(part) for part in parts)) + b''.join(parts), count, coverage
+    from tools.content.town import bundle
+    return bundle(seed,density)
 
 
 def preview_menu(page):
@@ -52,12 +49,10 @@ class Handler(BaseHTTPRequestHandler):
                         or not 0 <= data['seed'] <= 999999 or data.get('density') not in DENSITIES):
                     return self.send_error(400)
                 with town_lock:
-                    body, count, coverage = town_pack(data['seed'], data['density'])
+                    body = town_pack(data['seed'], data['density'])
                 self.send_response(200)
                 self.send_header('Content-Type','application/octet-stream')
                 self.send_header('Content-Length',str(len(body)))
-                self.send_header('X-Town-Buildings',str(count))
-                self.send_header('X-Town-Coverage',f'{coverage:.1%}')
                 self.send_header('Cache-Control','no-store')
                 self.end_headers()
                 self.wfile.write(body)

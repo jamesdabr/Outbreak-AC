@@ -2896,8 +2896,8 @@ void resetserver(const char *newname, int newmode, int newtime)
         {
             int first = 0;
 #ifdef OUTBREAK_BROWSER_SOLO
-            // Keep the local playtest squad at the generated district.
-            if(ob_browser_map::town) first = 1;
+            // Start the first squad by the Cedar Heights crossing.
+            if(ob_browser_map::checkpoint) first = 1;
 #endif
             for(int i = 3; i > first; --i) swap(sg->areas[i], sg->areas[first+rnd(i+1-first)]);
         }

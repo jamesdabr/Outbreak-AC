@@ -1,12 +1,10 @@
 """Compile the embedded Blackwood simulation for a Node-hosted room."""
 import argparse
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 
-from tools.content import checkpoint
-from tools.content.pack import write_routes
+from tools.content.pack import blackwood
 from web.solo.build import CFG, PORTS, compile_objects
 
 
@@ -15,10 +13,7 @@ def build(out):
     objects = compile_objects(out, authority=True)
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         pack = Path(tmp) / 'pack'
-        (pack / 'packages/textures').mkdir(parents=True)
-        write_routes(pack / 'checkpoint.routes', *checkpoint.generate(pack / 'packages/maps', Path(tmp) / 'map.svg'))
-        (pack / 'packages/maps/blackwood_checkpoint.cfg').unlink()
-        shutil.rmtree(pack / 'packages/textures')
+        blackwood(pack)
         subprocess.run(['em++', *map(str, objects), *PORTS, *CFG['link'],
                         '-sMODULARIZE=1', '-sENVIRONMENT=node', '-sINVOKE_RUN=0',
                         '--profiling-funcs', '--embed-file', str(pack) + '@/outbreak',
