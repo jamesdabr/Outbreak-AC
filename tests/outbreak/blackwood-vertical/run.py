@@ -45,10 +45,12 @@ def main():
     build_fixture(HERE/'fixture.cpp', out/'vertical.cjs', (args.object_cache or out/'objects').resolve())
     if args.town is not None:
         site, architecture, points, graph = town.generate(args.town,args.density)
-        for plan in architecture.plans:
-            folder = out/plan['name'].lower()
+        lots = architecture.plans + [p for p in architecture.structures if not p['linked']]
+        terrain = site.encode()
+        for i,plan in enumerate(lots):
+            folder = out/f"{plan['name'].lower()}-{i}"
             folder.mkdir(exist_ok=True)
-            (folder/'block.cgz').write_bytes(site.encode())
+            (folder/'block.cgz').write_bytes(terrain)
             write_routes(folder/'block.routes',points,graph)
             (folder/'block.json').write_text(json.dumps(dict(plan,town=True,nodes=len(points))))
             subprocess.run(['node', str(HERE/'check.cjs'), str(folder), str(out)], check=True)

@@ -1,10 +1,12 @@
 """The regular Blackwood player and match server use the same generated district."""
 from pathlib import Path
+from random import Random
 from struct import unpack_from
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from tools.content import checkpoint as cp, pack, town
+from tools.content.town_buildings import plan
 
 
 class CedarHeights(TestCase):
@@ -29,6 +31,7 @@ class CedarHeights(TestCase):
 
     def test_matched_density(self):
         layouts = []
+        apartments = None
         for i,density in enumerate(town.DENSITIES,1):
             site,blocks,points,edges = town.generate(173,density)
             self.assertEqual(len(blocks.plans),i)
@@ -44,13 +47,32 @@ class CedarHeights(TestCase):
                     self.assertTrue(any(abs(a-x)==abs(b-y)==3 and c==z for a,b,c in points))
             buildings = [b for b in site.buildings if town.inside(*b[:2]) and b[4]!='bridge']
             self.assertEqual(len(buildings),4+4*i)
+            homes = [b for b in blocks.structures if b['name']=='APARTMENTS']
+            self.assertEqual(len(homes),2)
+            self.assertEqual({b['floors'] for b in homes},{2,3})
+            self.assertNotEqual(homes[0]['width'],homes[1]['width'])
+            if apartments is not None:
+                self.assertEqual(homes,apartments)
+            apartments = homes
+            self.check_doors_and_floors(blocks,points)
+            if density=='dense':
+                count,coverage = town.stats(site)
+                label = f'{count} buildings · {round(coverage*1000)/10}% land coverage'
+                script = Path(__file__).resolve().parents[2]/'apps/player/town.js'
+                self.assertIn(label,script.read_text())
+                self.assertTrue(any(b['rear']<b['width'] for b in blocks.structures))
+                self.assertTrue({'OFFICE','SHOPFLAT','DEPOT','MARKET','CLINIC'} <=
+                                {b['name'] for b in blocks.structures})
             mesh = blocks.mesh()
             batches,vertices = unpack_from('<II',mesh)
             self.assertEqual(len(mesh),8+24*(batches+vertices))
+            self.assertLessEqual(batches,4096)
+            self.assertLessEqual(vertices,500000)
             for j in range(batches):
                 tex,start,count = unpack_from('<III',mesh,8+24*j)
                 self.assertTrue(0<tex<len(cp.TEXTURES))
                 self.assertEqual(count%4,0)
+                self.assertLessEqual(count,8192)
                 self.assertLessEqual(start+count,vertices)
             # A point on the street below must never collect a deck pickup.
             cache = len(cp.CACHE_LOAD)*len(cp.CACHE_OFFSETS)
@@ -65,10 +87,51 @@ class CedarHeights(TestCase):
                     levels.add(z-1)
             self.assertEqual(levels,{0,12,24})
 
+    def check_doors_and_floors(self,blocks,points):
+        reachable = set(points)
+        for b in blocks.structures:
+            blocks.place(*b['origin'],b['turns'])
+            def blocked(x,y,z):
+                i,j,h = blocks.point(x,y,z+4)
+                return any(l<i<r and t<j<d and low<h<high
+                           for l,t,r,d,low,high,_ in blocks.hulls)
+            for i in range(b['floors']):
+                z = 12*i
+                self.assertEqual(blocked(24,1,z),i!=0)
+                self.assertEqual(blocked(b['width']-1,24,z),not (b['linked'] and i==1))
+                self.assertTrue(blocked(24,b['depth']-1,z))
+                self.assertIn(blocks.point(21,39,z+2),reachable)
+            self.assertNotIn(blocks.point(21,39,b['floors']*12+2),reachable)
+            if b['name']=='DEPOT':
+                self.assertNotIn(blocks.point(33,9,14),reachable)
+                self.assertIn(blocks.point(33,21,14),reachable)
+
+    def test_floor_plans(self):
+        homes = [plan(Random(s),'apartments',60,54,3) for s in range(16)]
+        self.assertGreater(len(set(h.levels for h in homes)),1)
+        self.assertEqual({h.rear for h in homes},{48,60})
+        for home in homes:
+            self.assertEqual(len(home.levels),3)
+            self.assertNotIn('bedroom',(home.levels[0].front,home.levels[0].rear))
+            for level in home.levels[1:]:
+                self.assertIn('bedroom',(level.front,level.rear))
+                self.assertIn('front' if level.front=='bedroom' else 'rear',level.enclosed)
+        self.assertEqual(plan(Random(0),'clinic',54).levels[1].front,'ward')
+        self.assertEqual(plan(Random(0),'depot',54).levels[1].front,'void')
+
     def test_seed_regeneration(self):
         first, count, coverage = town.files(421,'mixed')
-        self.assertEqual((count,round(coverage,3)),(12,.136))
+        self.assertEqual((count,round(coverage,3)),(12,.222))
         self.assertEqual(first,town.files(421,'mixed')[0])
         other, _, _ = town.files(934,'mixed')
+        # The northern landing moves from the second to the third floor
+        # between two choices in the regular CPU menu.
+        def north_landing(parts):
+            routes = parts[1]
+            return {z for x,y,z in (unpack_from('<3f',routes,8+12*i)
+                                    for i in range(unpack_from('<I',routes)[0]))
+                    if (x,y)==(104,72)}
+        self.assertEqual(north_landing(first),{2,14})
+        self.assertEqual(north_landing(other),{2,14,26})
         for original,changed in zip(first,other,strict=True):
             self.assertNotEqual(original,changed)

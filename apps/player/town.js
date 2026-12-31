@@ -49,7 +49,7 @@
     preview=null;
     showPreview();
     if(standard) {
-      stats.textContent='16 buildings · 17.3% land coverage';
+      stats.textContent='16 buildings · 27.4% land coverage';
       current=null;
       terrain.decode().then(()=>{ if(key===next) drawPreview(terrain); }).catch(()=>{});
       return;

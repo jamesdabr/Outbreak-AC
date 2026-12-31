@@ -245,6 +245,7 @@ class Site:
         self.entities = []
         self.blocked = set()
         self.buildings = []
+        self.outlines = {}
         self.trees = []
 
     def rect(self, x, y, w, h, surface, floor=0, wall=None, ceiling=32, roof=SKY, upper=None):
@@ -985,6 +986,14 @@ class Site:
             parts.append(f'<circle cx="{x}" cy="{y}" r="5" fill="#19392f" stroke="#49725a"/>')
         for x, y, w, h, use in self.buildings:
             fill = '#d49063' if use in ('depot', 'barn', 'workshop') else '#d5d1b2'
+            outline = self.outlines.get((x,y,w,h,use))
+            if outline:
+                polygon, doors = outline
+                points = ' '.join(f'{i},{j}' for i,j in polygon)
+                parts.append(f'<polygon points="{points}" fill="{fill}" stroke="#162c30" stroke-width="2"/>')
+                for (i,j),(u,v) in doors:
+                    parts.append(f'<path d="M{i} {j}L{u} {v}" stroke="#384d4d" stroke-width="3"/>')
+                continue
             parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{fill}" '
                          f'stroke="#162c30" stroke-width="2"/><path stroke="#384d4d" stroke-width="3" '
                          f'd="M{x+w//2} {y}v6m0 {h-12}v6"/>')

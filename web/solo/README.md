@@ -19,15 +19,17 @@ Choose **Play vs CPU** in Blackwood. Squads and Rogues both start you near the C
 
 Expand **Cedar Heights · Dense** in Match briefing to change CPU building density or try another seed. The browser game includes four seeds at three densities. The local launcher also accepts custom seeds from 0 to 999999. For a quiet tour, choose **Cedar Heights · NW** under **Walkthrough start** in the local launcher and select **Walk through the map without CPUs**.
 
-Start with seed **173**. Climb the garage stairs, cross the skybridge to the clinic, then use the rear landing and the outside stairs to reach floor three. You can also walk underneath the bridge. Hold **Caps Lock** to see how the new streets connect to the rest of Blackwood. Press **Esc** and choose **Back to menu** to compare another density.
+Start with seed **173**. Look northwest across the street for the two-story brick apartments beside the fruit stand. Enter from the street and follow the orange stair edges to search upstairs. The three-story apartment block with blue-gray trim is southwest of the spawn, across the next east–west road. On seed **934** the taller building is on the north side instead.
+
+The clinic connects to the garage by a second-floor skybridge. From the garage, cross into the clinic, follow the hall toward the street entrance and turn into the stairwell to reach floor three. The market has stock shelves and a staff room upstairs. At the depot the second floor is a mezzanine above the loading bays. You can walk under all three bridges. Hold **Caps Lock** to see how the new streets connect to the rest of Blackwood. Press **Esc** and choose **Back to menu** to compare another density.
 
 | Density | Buildings | Skybridges | Building footprint |
 | --- | ---: | ---: | ---: |
-| Open | 8 | 1 | 9.9% |
-| Mixed | 12 | 2 | 13.6% |
-| Dense | 16 | 3 | 17.3% |
+| Open | 8 | 1 | 15.4% |
+| Mixed | 12 | 2 | 23.1% |
+| Dense | 16 | 3 | 27.4% |
 
-The percentage counts ground footprints in the 312 × 300 district, excluding decks over streets, stairs and props. A seed repeats the street plan and primary crossing. Density fills more of the lots and adds upper routes. **New town** changes intersections, setbacks, bridge lengths, building orientation and shop placement. Only the northwest district regenerates. Loot rolls and encounters still vary between rounds.
+The percentage counts ground footprints in the 312 × 300 district, excluding setbacks, decks over streets, outside stairs and props. A seed repeats the street plan and primary crossing. Density fills more of the lots and adds upper routes. **New town** changes intersections, setbacks, bridge lengths, building orientation, apartment dimensions and room layouts. Only the northwest district regenerates. Loot rolls and encounters still vary between rounds.
 
 ## Blackwood Rogues
 
@@ -329,11 +331,11 @@ Pine Trail offers the best chance of a sniper rifle per random pickup. School an
 
 Choose **World map** in the menu or hold **Caps Lock** during play. The red dot shows your position, blue diamonds mark possible starting areas and green circles mark the three extraction sites. The map is north up. Choose **Exit details** for the [central site plan](../../apps/player/checkpoint.svg).
 
-The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine border. Each corner has four spawn slots, a paved approach to a crossroad and a secondary route. The north and south crossroads meet the central highway. Pine Trail and Freight Road bypass the center to the west and east. The world map marks the new buildings in cream and the barns, workshops and depots in orange. Short dark lines mark the north and south doors.
+The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine border. Each corner has four spawn slots, a paved approach to a crossroad and a secondary route. The north and south crossroads meet the central highway. Pine Trail and Freight Road bypass the center to the west and east. The world map marks the new buildings in cream and the barns, workshops and depots in orange. Short dark lines mark entrances and bridge connections.
 
 | Area | Landmarks and routes |
 | --- | --- |
-| Cedar Heights · NW | Three-story clinic, parking garages, market, depot and elevated crossings in the Dense layout |
+| Cedar Heights · NW | Apartments, clinic, parking garages, office, market, shop with upstairs flat and freight mezzanine in the Dense layout |
 | North Orchard · NE | Tree rows, a fruit packing shed, a farmhouse and a barn |
 | Blackwood Dairy · SW | Twin silos, hay stacks, two barns and a farmhouse |
 | Motor Works · SE | Repair bays, a parts store, dispatch office and parked trucks |

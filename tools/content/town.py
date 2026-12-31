@@ -6,6 +6,7 @@ from struct import pack
 
 from . import checkpoint as cp
 from .town_architecture import Architecture
+from .town_buildings import plan
 
 DENSITIES = ('open', 'mixed', 'dense')
 SEEDS = (173, 421, 934, 92356)
@@ -79,6 +80,9 @@ def network(site, town):
                 points.append(p)
             row.append(index[p])
         graph.append(row)
+    for p in town.anchors:
+        if p not in index:
+            raise ValueError(f'Unreachable Cedar Heights room or landing at {p}')
     for plan in town.plans:
         town.place(*plan['origin'],plan['turns'])
         d = plan['gap']
@@ -118,22 +122,29 @@ def generate(seed, density):
     site.trees = [p for p in site.trees if not inside(*p)]
     site.buildings = [b for b in site.buildings if not inside(*b[:2])]
     site.rect(WEST,NORTH,EAST-WEST,SOUTH-NORTH,cp.MOSS,ceiling=48)
+    # The raised outdoor ceiling around three-storey buildings meets the
+    # original 32-unit sky here. Never texture that seam with grass or road.
+    for x,y in [*((x,y) for x in range(WEST,EAST) for y in (NORTH-1,SOUTH)),
+                *((x,y) for y in range(NORTH,SOUTH) for x in (WEST-1,EAST))]:
+        cell = site.cells[y][x]
+        if cell[0] and cell[5]==cp.SKY and cell[2]==32:
+            site.cells[y][x] = cell[:7]+bytes([cp.SKY])+cell[8:]
     town = Architecture(site)
 
     # Draw the street plan before choosing how many lots to fill. Matched
     # densities share the streets, first staircase and survivor spawn.
     x1, y1 = rng.choice((161,167,173)), rng.choice((201,207))
-    x2, y2 = rng.choice((287,293,299)), rng.choice((129,135,141))
+    x2, y2 = rng.choice((281,287,293)), rng.choice((129,135,141))
     x3, y3 = rng.choice((287,293,299)), rng.choice((285,291))
-    plans = [(x1,y1,0,rng.choice((12,18)),3,'CLINIC'),
-             (x2,y2,rng.choice((1,3)),rng.choice((12,18)),2,'MARKET'),
-             (x3,y3,rng.choice((0,2)),rng.choice((12,18)),3,'DEPOT')]
+    plans = [(x1,y1,0,rng.choice((12,18)),'clinic'),
+             (x2,y2,rng.choice((1,3)),rng.choice((12,18)),'market'),
+             (x3,y3,rng.choice((0,2)),rng.choice((12,18)),'depot')]
     # The east stair spans 24 by 12. Keep the six-unit approaches and
     # two-unit body clearance around the Rogue pad free on every seed.
-    _,_,turns,gap,floors,name = plans[1]
+    _,_,turns,gap,name = plans[1]
     if turns==1 and any(abs(x-(x2+30))<=20 and abs(y-(y2+gap+18))<=14
                         for x,y,_ in cp.ROGUE_STARTS):
-        plans[1] = (x2,y2,3,gap,floors,name)
+        plans[1] = (x2,y2,3,gap,name)
     split = rng.choice((231,237))
     road(site,split,NORTH,SOUTH-NORTH,True)
     road(site,WEST,y2,EAST-WEST,False)
@@ -144,7 +155,7 @@ def generate(seed, density):
     if rng.randrange(2):
         road(site,347,NORTH,SOUTH-NORTH,True)
     if rng.randrange(2):
-        road(site,WEST,321,EAST-WEST,False)
+        road(site,WEST,333,EAST-WEST,False)
     # Join the new block grid to the existing eastbound streets and the
     # southern arterial. Keep the turn bays outside the buildable lots.
     for y,exit_y,width in ((y2,167,10),(split+12,274,12)):
@@ -157,39 +168,62 @@ def generate(seed, density):
         site.rect(x-10,y-10,20,20,cp.ROAD,ceiling=48)
         for a in range(-8,9,4):
             site.rect(x+a,y+11,2,4,cp.WHITE,ceiling=48)
-    for plan in plans[:count]:
-        # Paved forecourts under the external staircases leave a clear
-        # approach from the main street and distinguish each public entrance.
-        x,y,turns,d = plan[:4]
+    # Architecture uses independent streams. Adding a denser lot must never
+    # redraw the apartment someone just learned on a more open layout.
+    for i,(x,y,turns,d,kind) in enumerate(plans[:count]):
+        lots = Random(f'{seed}/{kind}')
+        width = 54 if kind=='clinic' else 48
+        if kind=='depot':
+            available = (x-215 if turns==0 else 365-x)-d
+            width = lots.choice([w for w in (48,54,60) if w<=available])
+        max_garage = (227-x if i==0 else 207-y if i==1 else 365-x)-d
+        garage = lots.choice([w for w in (36,42,48) if w<=max_garage])
+        building = plan(lots,kind,width)
         town.place(x,y,turns)
-        for direction in (-1,1):
-            a,b,c,e = town.bounds(direction*d,-46,direction*(d+36),22)
+        for left,right,front in ((-d-width,-d,-34),(d,d+garage,-46)):
+            a,b,c,e = town.bounds(left,front,right,24)
             site.rect(a,b,c-a,e-b,cp.CONCRETE,ceiling=48)
-        town.pair(*plan)
+        town.pair(x,y,turns,d,building,garage)
 
-    # Short frontages and cut-through shops between the larger structures.
-    lots = [(92,69),(194,69),(92,273),(194,273),(134,69),(134,273)]
-    rng.shuffle(lots)
-    for i,(x,y) in enumerate(lots[:count*2]):
-        site.building(x,y,32,32,rng.choice((cp.BRICK,cp.SIDING,cp.BLOCK)),
-                      'shop',rng.choice(('MARKET','FRUIT','RANGER')))
+    homes = Random(f'{seed}/homes')
+    stories = homes.choice((2,3))
+    first = homes.choice((48,54,60))
+    second = homes.choice([w for w in (48,54,60) if w!=first])
+    # Swap complete plans between the two residential lots independently
+    # of the room draws, keeping each entrance oriented toward the road.
+    residential = [(125,111,2),(65,267,0)]
+    if seed%2==0:
+        residential.reverse()
+    for x,y,turns,kind,width,depth,height in [
+        (*residential[0],'apartments',first,homes.choice((48,54)),stories),
+        (*residential[1],'apartments',second,homes.choice((48,54)),5-stories),
+        (161,267,0,'office',48,homes.choice((48,54)),homes.choice((2,3))),
+        (221,111,2,'shopflat',48,48,2),
+    ][:2*count]:
+        town.place(x,y,turns)
+        a,b,c,e = town.bounds(16,-9,32,0)
+        site.rect(a,b,c-a,e-b,cp.CONCRETE,ceiling=48)
+        plan(homes,kind,width,depth,height).emit(town)
+    if count==3:
+        site.building(143,66,24,30,cp.SIDING,'shop','FRUIT')
+        site.building(143,270,24,36,cp.BRICK,'house')
     for i in range(count,3):
         x,y = plans[i][:2]
         for sign in (-1,1):
             if i==1:
                 site.building(x,y+sign*41-16,36,32,cp.BRICK,'shop','MARKET')
             else:
-                site.building(x+sign*39,y-16,36,32,cp.BLOCK,'shop','DEPOT')
+                site.building(x+sign*39,y-16,36,32,cp.BLOCK,'depot','DEPOT')
     # Smaller lots narrow the long sightlines between the linked buildings.
-    for x,y in [(65,164),(65,202),(263,211),(315,211)][:2*(count-1)]:
+    for x,y in [(60,164),(60,202),(263,211),(315,211)][:2*(count-1)]:
         site.cabin(x,y,cp.BLOCK if x<100 else cp.BRICK)
         site.buildings.append((x,y,24,24,'cabin'))
     for x,y in ((x1-12,y2-11),(x1+12,y2-11),(x3-12,split+23),(x3+12,split+23),
                 (split-12,y2-12),(split+12,y2-12),(split-12,split+24)):
         town.streetlight(x,y)
-    for x,y in [(69,73),(68,120),(119,118),(218,115),(219,284),
-                (118,318),(215,328),(269,336),(334,339),(359,217),
-                (239,186),(243,120),(240,76),(354,73),(103,261)]:
+    for x,y in [(68,120),(119,118),(218,115),(216,315),
+                (118,328),(215,328),(269,336),(334,339),(359,217),
+                (239,186),(243,120),(240,76),(354,73),(82,252)]:
         site.tree(x,y,117)
     for x, y in ((x1-6,y1-28),(x1+6,y1-28),(x3,split+16)):
         site.light(x,y,12,23,(78,68,51))
@@ -203,6 +237,10 @@ def generate(seed, density):
              town.point(d+15,-3),town.point(d+21,-3),
              town.point(-d-15,3,24),town.point(d+15,3,12),town.point(-d-15,3,12),
              (350,192,0),(350,198,0),(350,222,0),(356,232,0)]
+    # Two of the district's existing rolls reward searching upstairs.
+    for slot,home in zip((12,13), (p for p in town.structures if p['name']=='APARTMENTS')):
+        town.place(*home['origin'],home['turns'])
+        drops[slot] = town.point(27,27,(home['floors']-1)*12)
     mapping = {}
     for raw in loot:
         x,y,z,*rest = cp.ENTITY.unpack(raw)
@@ -227,12 +265,23 @@ def generate(seed, density):
     return site,town,points,graph
 
 
+def stats(site):
+    """Count street footprints once, excluding bridge decks and open setbacks."""
+    buildings = [b for b in site.buildings if inside(*b[:2]) and b[4]!='bridge']
+    area = 0
+    for b in buildings:
+        if b in site.outlines:
+            poly,_ = site.outlines[b]
+            area += abs(sum(x*v-y*u for (x,y),(u,v) in zip(poly,poly[1:]+poly[:1])))//2
+        else:
+            area += b[2]*b[3]
+    return len(buildings), area/((EAST-WEST)*(SOUTH-NORTH))
+
+
 def files(seed,density):
     from .pack import route_bytes
     site,town,points,graph = generate(seed,density)
-    buildings = [b for b in site.buildings if inside(*b[:2]) and b[4]!='bridge']
-    coverage = sum(w*h for _,_,w,h,_ in buildings)/((EAST-WEST)*(SOUTH-NORTH))
-    return (site.encode(),route_bytes(points,graph),town.mesh(),site.overview().encode()), len(buildings), coverage
+    return (site.encode(),route_bytes(points,graph),town.mesh(),site.overview().encode()), *stats(site)
 
 
 def bundle(seed,density):

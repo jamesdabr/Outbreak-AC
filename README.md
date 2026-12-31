@@ -16,7 +16,7 @@ For an existing checkout, run `./play-browser.sh` from the repository root. The 
 
 Press **Esc** to release the mouse and **Ctrl+C** in Terminal to stop the launcher.
 
-**Cedar Heights** is part of the regular Blackwood map. Choose **Play vs CPU** to spawn beside the three-story clinic and the parking garage. Take the stairs and cross the skybridge between them. Expand **Cedar Heights · Dense** in Match briefing to compare three building densities on the same streets. Online matches use Dense on seed 173 so everyone shares one layout.
+**Cedar Heights** is part of the regular Blackwood map. Choose **Play vs CPU** to spawn beside the three-story clinic and the parking garage. Cross the skybridge into the ward or turn northwest for the brick apartments. Both apartment blocks have indoor stairs and upstairs loot. Expand **Cedar Heights · Dense** in Match briefing to compare three building densities on the same streets. Online matches use Dense on seed 173 so everyone shares one layout.
 
 In Squads you start with a knife alongside three CPU teammates in a field of 16. In Rogues you start alone against 31 CPUs and can form a two-person pact. Press **E** near a firearm to collect it, then use **1**, **2** or the mouse wheel to equip it. Walk over a matching gun for extra reserve ammo. **3** always selects the knife. Hold **E** to swap when full, press **G** to drop a firearm and **R** to reload. Hold **Caps Lock** for the map and **Tab** for squad and total alive counts. In Blackwood Solo, the Director sets the number of seats. Defend the exit for 60 seconds, then board before the seats fill or time runs out. Open **Settings → Director logs** to copy a previous round. See the [full controls and extraction rules](web/solo/README.md).
 

@@ -47,7 +47,7 @@ async function encounter(name,player,spawns,noise,drive) {
     console.log('Swept',block.edges,'edges both ways for Walker and Apex. Deck ray checks passed.');
   }
   assert.equal(game._block_player(...world(player)),1);
-  const slots=spawns.map((point,i)=>game._block_infected(...world(point),name==='apex'?-1:i));
+  const slots=spawns.map((point,i)=>game._block_infected(...world(point),name.startsWith('apex')?-1:i));
   assert(slots.every(slot=>slot>0),name+' failed to stage infected');
   const slot=slots[0]||0;
   if(noise) game._block_noise(...world(noise));
@@ -135,13 +135,16 @@ async function highway(){
 }
 
 async function town(){
-  const g=block.gap+18;
-  const start=[g,-48,0], hall=[-g,0,12], top=[-g,-12,24];
-  const path=[[g,0,12],[0,0,12],hall];
-  if(block.floors===3) path.push([-g,24,12],[-g-24,24,12],[-g-24,-12,24],top,
-                               [-g-24,-12,24],[-g-24,24,12],[-g,24,12],hall);
-  path.push([-g,-48,0]);
-  await encounter('traverse',start,[],null,({player:[x,y,z]})=>{
+  const linked=!!block.gap;
+  const bx=linked?-block.gap-block.width:0, by=linked?-24:0;
+  const at=(x,y,z)=>[bx+x,by+y,z];
+  const g=block.gap+18, garage=[g,-48,0], street=at(24,-9,0);
+  const path=[at(24,9,0),at(9,9,0),at(9,39,12),at(21,39,12)];
+  if(block.floors===3) path.push(at(21,9,12),at(9,9,12),at(9,39,24),at(21,39,24),
+                               at(9,39,24),at(9,7,12),at(21,7,12),at(21,39,12));
+  if(linked) path.push(at(21,24,12),[0,0,12],[g,0,12],garage);
+  else path.push(at(9,39,12),at(9,9,0),at(24,9,0),street);
+  await encounter('traverse',street,[],null,({player:[x,y,z]})=>{
     if(Math.hypot(x-path[0][0],y-path[0][1])<=1.5){
       assert(Math.abs(z-path[0][2])<.1,'wrong level at '+path[0]);
       path.shift();
@@ -150,15 +153,28 @@ async function town(){
     return Math.atan2(path[0][0]-x,y-path[0][1])*180/Math.PI;
   });
   assert.equal(path.length,0,block.name+' blocked before '+path[0]);
-  const under=await encounter('under',[0,0,12],[[0,0,0]],null,f=>f.ms>=800?'finish':null);
-  assert(under.frames.every(f=>f.focus===-1 && f.hp===100),'deck leaked sight');
-  for(const [name,target,origin] of [
-    ['stairs',hall,[-g,-48,0]],['skybridge',hall,[g,0,12]],
-    ['garage',[g,0,12],start],['apex',hall,start],
-    ...(block.floors===3?[['upper',top,hall],['return',hall,top]]:[])
-  ]){
-    const {last}=await encounter(name,target,[origin],target);
-    assert(last.hp<100 && last.walker[2]===target[2],block.name+' unreachable '+name);
+  const hall=at(21,39,12), top=at(33,39,24);
+  const cases=[['stairs',hall,street],['apex-stairs',hall,street],['down',street,hall]];
+  if(block.floors===3) cases.push(['upper',top,hall],['apex-upper',top,hall],['return',hall,top]);
+  if(block.name==='APARTMENTS'){
+    // One cue from the top room must draw both pursuers up from the street.
+    if(block.floors===3) cases.push(['street-to-top',top,street],['apex-street-to-top',top,street]);
+    // A survivor standing on the mattress must still be reachable.
+    const front=block.rooms[1][0]==='bedroom';
+    const bed=at((front?block.width:block.rear)-6,front?6:36,13);
+    cases.push(['mattress',bed,at(21,front?9:39,12)]);
+  }
+  if(linked){
+    const under=await encounter('under',[0,0,12],[[0,0,0]],null,f=>f.ms>=800?'finish':null);
+    assert(under.frames.every(f=>f.focus===-1 && f.hp===100),'deck leaked sight');
+    cases.push(['skybridge',at(21,24,12),[g,0,12]],['garage',[g,0,12],garage],
+               ['apex-bridge',at(21,24,12),garage]);
+  }
+  for(const [name,target,origin] of cases){
+    const {last,events,slot}=await encounter(name,target,[origin],target);
+    assert(last.hp<100 && Math.abs(last.walker[2]-target[2])<.05 &&
+           events.some(e=>e.kind==='damage' && e.actor===-slot && e.target===0),
+           block.name+' unreachable '+name);
   }
 }
 

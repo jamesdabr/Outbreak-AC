@@ -2,9 +2,16 @@
 
 ## Playable town checks
 
-Run `python3 -B tests/outbreak/blackwood-vertical/run.py --out /tmp/outbreak-town --town 173 --density dense` with the browser toolchain active. Repeat with seeds 421, 934 and 92356 to exercise all four orientations and both bridge lengths. The town option uses the same map and route generator as Blackwood in the player and match builds. Each connected pair gets a separate trace folder.
+Run `python3 -B tests/outbreak/blackwood-vertical/run.py --out /tmp/outbreak-town --town 173 --density dense` with the browser toolchain active. Repeat with seeds 421, 934 and 92356 to exercise all four orientations and both bridge lengths. The town option uses the same map and route generator as Blackwood in the player and match builds. Each connected pair and standalone multi-story building gets a separate trace folder.
 
-The survivor walks up from the street, crosses the bridge, climbs to the third floor where present and returns to street level. Separate encounters check deck occlusion, Walker pursuit on each staircase and across the bridge, and an Apex starting outside the garage. Infected start with one investigation cue. They must damage the stationary survivor on the intended floor without stalling. These checks stage the actors and suppress Director orders. Play a regular CPU round to assess natural crowd pressure.
+The survivor walks in through the front door, climbs each internal flight and returns to the street via the connected garage or the same stairwell. Separate encounters check deck occlusion, Walker and Apex stair pursuit, garage access, skybridge crossings and Walker attacks on survivors standing on beds. A separate chase tests both flights from the street to a third-floor apartment. Infected start with one investigation cue. They must damage the stationary survivor on the intended floor without stalling. These checks stage the actors and suppress Director orders. Play a regular CPU round to assess natural crowd pressure.
+
+## Adding a building to Cedar Heights
+
+1. Add the building's materials to `STYLES` in [town_buildings.py](../../../tools/content/town_buildings.py). In `plan`, compose a list of floors. For example, `Floor('desk','records',('rear',))` puts workstations in the open front room and a file room behind a partition with a hall door. The lot's random stream controls compatible front and rear swaps.
+2. Reuse furniture in [town_interiors.py](../../../tools/content/town_interiors.py) or add a room to `furnish`. Place blocking pieces with `solid` and use `box` or `face` for details. Keep the doorway approaches clear at local x 33, y 9 and 39. Test raised furniture from the middle and edges.
+3. Assign a lot in [town.py](../../../tools/content/town.py). The current core fits widths of 48, 54 or 60 units and depths of 48 or 54. Use `emit` for a standalone building or `pair` to connect a garage. Only a connected building opens its east wall in local coordinates on floor two. The depot's partial deck is an example of a different structural layout.
+4. Run the town checks above, then inspect the result in regular Blackwood. On seed 173, compare Open, Mixed and Dense to confirm the same apartments persist. If footprints change, update the standard menu coverage and player guide from `town.stats(site)`. Alternate layouts display the coverage stored in their generated bundles.
 
 ## Isolated test block
 

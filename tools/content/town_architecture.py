@@ -22,6 +22,8 @@ class Architecture:
         self.hulls = []
         self.groups = defaultdict(bytearray)
         self.plans = []
+        self.structures = []
+        self.anchors = []
 
     def place(self, x, y, turns):
         self.origin = x, y
@@ -100,16 +102,19 @@ class Architecture:
                        (a,y+direction*24,z+15.15),(a,y,z+3.15)),cp.WHITE,AMBER)
             self.solid(a-1,y+direction*18-1,a+1,y+direction*18+1,0,z+8,cp.TIN,STEEL)
 
-    def facade(self, x, y, z, material, trim):
-        self.solid(x,y,x+12,y+2,z,z+11,material)
-        for north in (True,False):
-            face = y-.04 if north else y+2.04
-            self.box(x+1,face-.04,x+11,face+.04,z+2.8,z+8.9,cp.WHITE,STEEL)
-            for j in range(3):
-                a=x+1.3+3.2*j
-                t=face+(-.1 if north else .1)
-                self.box(a,t-.03,a+2.95,t+.03,z+3.1,z+8.6,cp.WHITE,GLASS if j!=1 else (44,73,81))
-            self.box(x+.8,face-.36,x+11.2,face+.36,z+2.5,z+2.9,cp.WHITE,trim)
+    def window(self, x, y, z, trim, wide, interior=False):
+        # Panel faces avoid hidden box geometry on the flat window panes.
+        side = -1 if y<0 or interior else 1
+        def panel(lo,hi,b,t,offset,color):
+            v=y+side*offset
+            self.face(((hi,v,t),(lo,v,t),(lo,v,b),(hi,v,b)),cp.WHITE,color)
+        panel(x,x+10,z+2.8,z+9,0,STEEL)
+        n = 3 if wide else 2
+        for i in range(n):
+            lo=x+.28+i*9.7/n
+            panel(lo,lo+9.7/n-.27,z+3.1,z+8.7,.05,GLASS if i%2 else (43,73,82))
+        panel(x,x+10,z+7.1,z+7.35,.09,STEEL)
+        self.box(x-.2,y-.4,x+10.2,y+.4,z+2.5,z+2.9,cp.WHITE,trim)
 
     def marker(self, x, y, z, symbol, color):
         """North-facing enamel floor numbers, parking signs and stair arrows."""
@@ -122,91 +127,40 @@ class Architecture:
                     self.face(((a,y-.14,b),(a-.8,y-.14,b),(a-.8,y-.14,b-.8),(a,y-.14,b-.8)),
                               cp.WHITE,(168,166,146))
 
-    def building(self, d, floors, name):
-        x = -d-36
-        trim,material = {'CLINIC':(RED,cp.BRICK),'MARKET':(TEAL,cp.SIDING),'DEPOT':(AMBER,cp.BLOCK)}[name]
-        self.ground(x,-18,x+36,18,cp.TILE,name.lower())
-        for i in range(floors):
-            z = 12*i
-            self.slab(x,-18,x+36,18,z+12,cp.TRIM)
-            for y in (-18,16):
-                for a in (x,x+24):
-                    self.facade(a,y,z,material,trim)
-                self.box(x-.3,y-.3,x+36.3,y+2.3,z+10.6,z+11.95,cp.WHITE,trim)
-            for a in (x,x+34):
-                # Cross hall opens onto the bridge. The top landing has its
-                # own west door, aligned with the return flight of stairs.
-                for y in (-18,6):
-                    if i==2 and a==x and y==-18:
-                        continue
-                    self.solid(a,y,a+2,y+12,z,z+11,material)
-                    self.box(a-.1,y,a+2.1,y+12,z+8,z+8.5,cp.WHITE,trim)
-            # Alternating reception counters leave the two central lanes open.
-            side = x+4 if i%2==0 else x+24
-            self.solid(side,8,side+8,10,z,z+2.6,cp.PLANK)
-            self.box(side-.2,7.8,side+8.2,10.2,z+2.6,z+2.85,cp.WHITE,trim)
-            self.box(x+12,-3,x+24,-2,z+10.7,z+10.95,cp.WHITE,(190,191,158))
-            self.marker(x+9,15.7,z+3,str(i+1),trim)
-            if i==1 and floors==3:
-                self.marker(x+27,15.7,z+3,'>',STEEL)
-                self.marker(x+18,27.9,z+1.7,'>',STEEL)
-                self.marker(x+22,27.9,z+1.7,'3',trim)
-            # Tall lockers leave both halls open, with no room to stand on top.
-            self.solid(x+26,-16,x+32,-14,z,z+7,cp.TIN)
-            for j in (26,28,30):
-                self.box(x+j+.1,-14,x+j+1.9,-13.9,z+.3,z+6.8,cp.WHITE,trim)
-                self.box(x+j+.6,-13.9,x+j+1.4,-13.8,z+5.9,z+6.15,cp.WHITE,STEEL)
-            if i:
-                for y in (-18,16):
-                    if y==16 and i==1 and floors==3 or y==-18 and i==1:
-                        continue  # door to a landing
-                    self.solid(x+12,y,x+24,y+2,z,z+2.4,cp.TRIM)
-        self.sign(x+18,-18.4,21.5,name)
-        if name=='CLINIC':
-            # Projecting pharmacy cross visible along the street.
-            self.box(x+36,-17,x+41,-16.55,17,22,cp.WHITE,RED)
-            for a,b,c,d in ((38,17.6,39,21.4),(36.6,19,40.4,20)):
-                self.box(x+a,-17.1,x+c,-16.45,b,d,cp.WHITE,IVORY)
-        self.landing(x+18,-42,0,1)
-        if floors==3:
-            self.slab(x-12,18,x+24,30,12)
-            self.landing(x-6,18,12,-1)
-            self.slab(x-12,-18,x,-6,24)
-            # The rear landing is visible from the second-floor hall.
-            self.solid(x-12,28,x+24,30,12,14.4,cp.TRIM)
-            self.box(x-12,27.95,x+24,30,14.25,14.5,cp.WHITE,trim)
-            for a,b in ((x-10,23),(x+20,23),(x-10,-15)):
-                self.solid(a-1,b-1,a+1,b+1,0,11 if b>0 else 23,cp.BLOCK)
-        self.box(x-.5,-18.5,x+36.5,18.5,floors*12,floors*12+.55,cp.TIN)
-
-    def garage(self, d):
+    def garage(self, d, width):
         x = d
-        self.ground(x,-18,x+36,18,cp.ROAD,'garage')
+        self.ground(x,-18,x+width,18,cp.ROAD,'garage')
+        self.outline([(x,-18),(x+width,-18),(x+width,18),(x,18)],
+                     [(x+18,-18,x+18,-12),(x,0,x+6,0)])
         self.landing(x+18,-42,0,1)
-        self.slab(x,-18,x+36,18,12)
-        for a in (x+1,x+35):
+        self.slab(x,-18,x+width,18,12)
+        for a in (x+1,x+width-1):
             for y in (-17,-7,7,17):
                 self.solid(a-1,y-1,a+1,y+1,0,11)
                 self.box(a-1.05,y-1.05,a+1.05,y+1.05,2,4,cp.WHITE,AMBER)
         for z in (0,12):
-            for a in (x+2,x+26):
+            for a in (x+2,x+width-10):
                 for b in (-16,-7,7,16):
                     self.box(a,b,a+8,b+.24,z+.025,z+.04,cp.WHITE,IVORY)
             for y in (-12,12):
-                self.box(x+10,y-.18,x+26,y+.18,z+.03,z+.06,cp.WHITE,AMBER)
+                self.box(x+10,y-.18,x+width-10,y+.18,z+.03,z+.06,cp.WHITE,AMBER)
         # Open-sided garage, parking curbs, and a striped concrete parapet.
         for y in (-18,16):
             for a in (x,x+24):
-                self.solid(a,y,a+12,y+2,12,14.4,cp.TRIM)
-                self.box(a,y-.08,a+12,y+2.08,13.45,13.96,cp.WHITE,AMBER)
-        for a in (x,x+34):
+                end = x+12 if a==x else x+width
+                self.solid(a,y,end,y+2,12,14.4,cp.TRIM)
+                self.box(a,y-.08,end,y+2.08,13.45,13.96,cp.WHITE,AMBER)
+        for a in (x,x+width-2):
             for y in (-16,6):
                 self.solid(a,y,a+2,y+10,12,14.4,cp.TRIM)
+        # The bridge and front stairs are the only breaks in the roof curbs.
+        self.solid(x+width-2,-6,x+width,6,12,14.4,cp.TRIM)
+        self.solid(x+12,16,x+24,18,12,14.4,cp.TRIM)
         self.sign(x+6,-18.3,14,'GARAGE',6)
         self.marker(x+30,-18.25,10,'P',TEAL)
         for a in (x+1,x+11):
             self.box(a-.25,-18.25,a+.25,-17.75,12,18,cp.WHITE,STEEL)
-        self.box(x,-18.1,x+36,-17.9,10.9,11.7,cp.WHITE,TEAL)
+        self.box(x,-18.1,x+width,-17.9,10.9,11.7,cp.WHITE,TEAL)
         # A parked utility van on the street level. The terrain body is
         # climbable low cover, just like the trucks at Highway Gate.
         a,b,c,d = self.bounds(x+21,6,x+31,14)
@@ -227,6 +181,7 @@ class Architecture:
         self.slab(-d,-6,d,6,12,cp.TIN)
         a,b,c,e = self.bounds(-d,-6,d,6)
         self.site.buildings.append((a,b,c-a,e-b,'bridge'))
+        self.outline([(-d,-6),(d,-6),(d,6),(-d,6)])
         for side in (-1,1):
             y=side*6
             self.solid(-d,y-1,d,y+1,12,14.4,cp.TIN,STEEL)
@@ -243,17 +198,27 @@ class Architecture:
         for x in range(-d,d,6):
             self.box(x,-.16,x+3,.16,12.02,12.04,cp.WHITE,AMBER)
 
+    def outline(self, polygon, doors=()):
+        """Draw the actual street footprint and entrances on the tactical map."""
+        self.site.outlines[self.site.buildings[-1]] = (
+            [self.point(x,y)[:2] for x,y in polygon],
+            [(self.point(x,y)[:2],self.point(u,v)[:2]) for x,y,u,v in doors])
+
     def ground(self, x, y, u, v, material, use):
         a,b,c,d = self.bounds(x,y,u,v)
         self.site.rect(a,b,c-a,d-b,material,ceiling=48)
         self.site.buildings.append((a,b,c-a,d-b,use))
 
-    def pair(self, cx, cy, turns, d, floors, name):
+    def pair(self, cx, cy, turns, d, building, garage_width):
         self.place(cx,cy,turns)
-        self.building(d,floors,name)
-        self.garage(d)
+        self.garage(d, garage_width)
         self.bridge(d)
-        self.plans.append(dict(name=name, origin=[cx,cy], turns=turns, gap=d, floors=floors))
+        x,y,_ = self.point(-d-building.width,-24)
+        self.place(x,y,turns)
+        building.emit(self, linked=True)
+        self.plans.append(dict(name=building.kind.upper(), origin=[cx,cy], turns=turns,
+                               gap=d, floors=len(building.levels), width=building.width,
+                               garage=garage_width))
 
     def mesh(self):
         # Match the engine's interleaved vertex and material batch layout.
