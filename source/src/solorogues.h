@@ -1,7 +1,7 @@
 // Included inside the Blackwood Solo namespace after navigation and tactics.
 static int rogueStart(client &c)
 {
-    const auto &pads=outbreak_layout::rogue_starts;
+    const auto &pads=outbreak_layout::active_starts().rogue;
     static_assert(sizeof(pads)/sizeof(pads[0])==solo_pacts::PLAYERS, "Missing independent starts");
     const int home=roguePads[c.clientnum];
     if(c.life.slot<0) return c.life.slot=home;

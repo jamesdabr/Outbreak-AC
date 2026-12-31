@@ -52,8 +52,9 @@ def couch(a,x,y,z,cloth):
 
 
 def shelving(a,x,y,z,length,stock):
-    a.solid(x,y,x+length,y+2,z,z+6,cp.WHITE,STEEL)
-    for row in range(3):
+    # Full-height racking keeps the top shelf from becoming a safe ledge.
+    a.solid(x,y,x+length,y+2,z,z+10,cp.WHITE,STEEL)
+    for row in range(5):
         h=z+.4+row*1.8
         a.box(x-.1,y-.18,x+length+.1,y+2.2,h,h+.22,cp.WHITE,IVORY)
         for j in range(length//2):

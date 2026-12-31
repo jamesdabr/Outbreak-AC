@@ -7,7 +7,7 @@ static bool seeksPartner(int id)
 
 static const outbreak_layout::point &homepad(const client &c)
 {
-    if(ob_browser_map::rogues) return outbreak_layout::rogue_starts[roguePads[c.clientnum]];
+    if(ob_browser_map::rogues) return outbreak_layout::active_starts().rogue[roguePads[c.clientnum]];
     return outbreak_layout::start(sg->areas[team_base(c.team)],0);
 }
 

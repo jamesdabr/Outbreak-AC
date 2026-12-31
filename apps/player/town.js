@@ -1,7 +1,7 @@
 // The standard Blackwood district ships inside game.data and the room engine.
 // Optional CPU layouts come from static files or the local seed generator.
 (() => {
-  const {seeds,standard:[baseSeed,baseDensity]}=window.blackwoodTown;
+  const {seeds,orders,districts,standard:[baseSeed,baseDensity]}=window.blackwoodTown;
   const local=!!byId('map'), density=byId('density'), options=byId('townOptions');
   const stats=byId('townStats'), menu=byId('menu');
   let seed=byId('townSeed');
@@ -19,6 +19,14 @@
   if(restore && site) site.value='3';
 
   let key, current, preview, imageURL;
+  function showDistricts(plan) {
+    const corners=['NW','NE','SW','SE'];
+    orders[plan].forEach((corner,i)=>{
+      const label=districts[i]+' · '+corners[corner];
+      startDistrict.options[i].textContent=label;
+      if(site) site.querySelector('option[value="'+(i+3)+'"]').textContent=label;
+    });
+  }
   function showPreview() {
     const active=options.open && map.value==='checkpoint';
     menu.classList.toggle('town',active && !!preview);
@@ -43,13 +51,14 @@
       const hash=standard ? '' : next;
       if(location.hash!==hash) history.replaceState(null,'',location.pathname+location.search+hash);
     }
-    byId('townLabel').textContent='Blackwood · '+d[0].toUpperCase()+d.slice(1);
+    byId('townLabel').textContent='Blackwood · '+d[0].toUpperCase()+d.slice(1)+' · '+n;
     if(key===next) { showPreview(); return current; }
     key=next;
     preview=null;
     showPreview();
     if(standard) {
-      stats.textContent='86 buildings · 13.5% land coverage';
+      showDistricts(0);
+      stats.textContent='98 buildings · 15.6% land coverage';
       current=null;
       terrain.decode().then(()=>{ if(key===next) drawPreview(terrain); }).catch(()=>{});
       return;
@@ -75,6 +84,8 @@
       result[name]=new Uint8Array(bytes,start,size);
       start+=size;
     }
+    result.plan=sizes.getUint8(start);
+    if(start+1!==bytes.byteLength || !orders[result.plan]) throw Error('Invalid district layout');
     if(request!==key) return;
     const url=URL.createObjectURL(new Blob([result.overview],{type:'image/svg+xml'}));
     const radar=new Image();
@@ -84,6 +95,7 @@
     if(request!==key) { URL.revokeObjectURL(url); return; }
     if(imageURL) URL.revokeObjectURL(imageURL);
     imageURL=url;
+    showDistricts(result.plan);
     drawPreview(radar);
     stats.textContent=sizes.getUint32(16,true)+' buildings · '+sizes.getUint32(20,true)/10+'% land coverage';
     return {result,radar,url};

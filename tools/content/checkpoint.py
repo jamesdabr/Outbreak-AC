@@ -45,18 +45,29 @@ ROGUE_STARTS = [(x, y, 0) for x, y in [
 
 
 def layout():
+    from .town_layout import ORDERS, Placement
+
     def array(values):
         return '{' + ', '.join(map(str, values)) + '}'
-    starts = array(array(array(p) for p in group) for group in STARTS)
-    return (f'static const point checkpoint_starts[4][4] = {starts};\n'
-            f'static const point rogue_starts[] = {array(array(p) for p in ROGUE_STARTS)};\n'
-            f'static const int checkpoint_yaw[] = {array(yaw for _, _, yaw in SQUADS)};\n'
+
+    def starts(order):
+        squads,rogues,walks,yaws = Placement(order).starts()
+        return array([array(array(array(p) for p in group) for group in squads),
+                      array(map(array,rogues)), array(map(array,walks)), array(yaws)])
+
+    # Emit the same transformed coordinates used by the route and spawn checks.
+    # Layout zero is the fixed town shared with online rooms.
+    layouts = ',\n'.join(starts(order) for order in ORDERS)
+    return (f'struct town_starts {{ point squads[4][4], rogue[{len(ROGUE_STARTS)}], walks[{len(WALKS)}]; int yaw[4]; }};\n'
+            f'static const int town_count = {len(ORDERS)};\n'
+            f'inline const town_starts &layout_for(int plan) {{\n'
+            f'    static const town_starts layouts[town_count] = {{\n{layouts}\n}};\n'
+            f'    return layouts[plan];\n}}\n'
             f'static const point checkpoint_exits[] = {array(array(p) for p in EXITS)};\n'
             f'static const point checkpoint_hubs[] = {array(array(p) for p in HUBS)};\n'
             f'static const point checkpoint_terminals[] = {array(array(p) for p in TERMINALS)};\n'
             f'static const unsigned char loot_limits[] = {array(limit for limit, _, _ in candidates())};\n'
-            f'static const int cache_size = {len(CACHE_LOAD)}, cache_sites = {len(CACHE_OFFSETS)};\n'
-            f'static const point walkthrough_starts[] = {array(array(p) for p in WALKS)};\n')
+            f'static const int cache_size = {len(CACHE_LOAD)}, cache_sites = {len(CACHE_OFFSETS)};\n')
 
 
 # Cell materials. The indices in the geometry match the emitted map config.
@@ -240,6 +251,9 @@ def markings(folder):
 
 
 class Site:
+    door_height = 8
+    route_height = 0
+
     def __init__(self):
         self.cells = [[BORDER] * SIZE for _ in range(SIZE)]
         self.entities = []
@@ -278,7 +292,7 @@ class Site:
         self.rect(x, y, 24, 24, TIN, 12, material, 14, SKY, SKY)
         self.rect(x+2, y+2, 20, 20, CONCRETE, 0, material, 10, TIN, TIN)
         for dy in (0, 22):
-            self.rect(x+8, y+dy, 8, 2, CONCRETE, 0, material, 8, TIN, material)
+            self.rect(x+8, y+dy, 8, 2, CONCRETE, 0, material, self.door_height, TIN, material)
         for dx in (0, 22):
             self.rect(x+dx, y+8, 2, 8, CONCRETE, 3, material, 7, TIN, material)
         self.rect(x+3, y+3, 4, 5, CRATE, 4, CRATE, 10, TIN)
@@ -523,6 +537,10 @@ class Site:
             for x in (422, 548):
                 self.rect(x, y, 54, 86, CONCRETE)
                 self.rect(x+5, y+6, 44, 74, GRASS if y == 176 else DIRT)
+        self.roads()
+        self.road_furniture()
+
+    def roads(self):
         # Secondary roads form a bypass on each side of the central highway.
         for flip in (False, True):
             def mirror(path):
@@ -536,6 +554,8 @@ class Site:
                 self.road([(x, y), (inward, cross)])
             self.road([(144, cross), (880, cross)])
         self.road([(512, 80), (512, 944)], 32)
+
+    def road_furniture(self):
         for y in (320, 704):
             for x in (144, 256, 320, 512, 704, 768, 880):
                 w = 32 if x == 512 else 20
@@ -577,7 +597,7 @@ class Site:
         """One open interval per cell. Keep a clear central aisle between opposite doors."""
         x, end = cx-width//2, y+depth
         large = use in ('barn', 'workshop', 'depot', 'gym')
-        high = 16 if large else clearance+2
+        high = 16 if large else max(self.door_height,clearance)+2
         door = 8 if large else 5
         floor = PLANK if use in ('house', 'lodge', 'school') else TILE if use in ('clinic', 'shop') else CONCRETE
         trim = WHITE if material in (SIDING, BARN, BRICK) else TIN
@@ -608,7 +628,7 @@ class Site:
             # Top and bottom of the hanging sign align with the repeating texture.
             left = round((cx-8)/16)*16
             self.rect(left-1, end+6, 18, 3, CONCRETE, ceiling=16, upper=SKY)
-            self.rect(left, end+7, 16, 1, CONCRETE, ceiling=8, roof=BLACK, upper=SHOP+SHOPS.index(name))
+            self.rect(left, end+7, 16, 1, CONCRETE, ceiling=self.door_height, roof=BLACK, upper=SHOP+SHOPS.index(name))
         else:
             self.rect(x+3, y+1, 4, 4, BLACK, high+7, BRICK)
             for side in (cx-door-7, cx+door+7):
@@ -769,14 +789,17 @@ class Site:
                 self.rect(x-6, y, 12, 3, PLANK, 3, CRATE, 9, AWNING)
                 self.model(x+3, y+1, 69)
                 self.model(x-4, y+1, 131, radius=1)
-        # Short blocks flank the ridges. Courtyards allow rotations between exit lanes.
-        for x in (356, 470, 554, 668):
-            for y in (350, 628):
-                self.building(x, y, 34, 34, BRICK if x in (470, 554) else SIDING, 'house')
+        self.houses()
         for x in (252, 346, 486, 538, 678, 772):
             for y in (300, 716):
                 self.model(x, y, 143)
                 self.light(x, y, 9, 18, (132, 114, 84))
+
+    def houses(self):
+        # Short blocks flank the ridges. Courtyards allow rotations between exit lanes.
+        for x in (356, 470, 554, 668):
+            for y in (350, 628):
+                self.building(x, y, 34, 34, BRICK if x in (470, 554) else SIDING, 'house')
 
     def bypasses(self):
         # A woodland ranger station and a logging camp flank the western trail.
@@ -1013,13 +1036,14 @@ class Site:
                          f'<text x="{x}" y="{y+3}" fill="{color}" font-size="21">{text}</text>')
 
         parts.append('<g class="overview">')
-        for x, y, _ in SQUADS:
+        starts = [group[0] for group in getattr(self,'squads',STARTS)]
+        for x, y, _ in starts:
             parts.append(f'<path d="M{x} {y-12}l12 12 -12 12 -12 -12Z" fill="#8fdafa" stroke="#142a34" stroke-width="3"/>')
         for (x, y, _), name in zip(EXITS, ('A · Gate', 'B · Helipad', 'C · Rail yard')):
             parts.append(f'<circle cx="{x}" cy="{y}" r="12" fill="#c8fb76" stroke="#183f2b" stroke-width="4"/>')
             label(x, y+53, name, '#c8fb76')
         parts.append('</g>')
-        for (x, y, _), name in zip(SQUADS, DISTRICTS):
+        for (x, y, _), name in zip(starts, DISTRICTS):
             label(x, y-38 if y < 512 else y+50, name, '#8fdafa')
         for x, y, text in [(512, 154, 'School + clinic'), (512, 872, 'Market square'),
                            (124, 471, 'Pine trail'), (892, 471, 'Freight road'),
@@ -1055,7 +1079,8 @@ class Site:
         # Keep a two-unit clearance envelope along the entire edge, including
         # doorways. Flood from extraction so patrol goals cannot be isolated.
         # A byte mask keeps clearance checks cheap across the full grid.
-        clear = [bytearray(cell[0] != 0 and cell[1] == 0 for cell in row) for row in self.cells]
+        clear = [bytearray(cell[0] != 0 and cell[1] == 0 and cell[2]>=self.route_height
+                           for cell in row) for row in self.cells]
         for x, y in self.blocked:
             clear[y][x] = 0
 

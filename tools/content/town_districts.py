@@ -4,7 +4,10 @@ from random import Random
 from . import checkpoint as cp
 from .town_architecture import AMBER
 from .town_buildings import plan
+from .town_details import approaches, yards
 from .town_halls import hall
+from .town_places import ridge, terminals, woods
+from .town_streets import homes, neighborhoods
 
 
 class Districts:
@@ -52,10 +55,14 @@ class Districts:
         self.parcel(x,y,turns,(-5,-6,w+5,d+6),surface)
         hall(self.a,use,w,d)
 
-    def block(self, kind,x,y,turns,widths,roll,depths=(48,54)):
+    def block(self, kind,x,y,turns,widths,roll,depths=(48,54),extensions=(0,)):
         rng = self.stream(kind)
-        b = plan(rng,kind,rng.choice(widths),rng.choice(depths))
-        self.parcel(x,y,turns,(-3,-12,b.width+3,b.depth+3))
+        b = plan(rng,kind,rng.choice(widths),rng.choice(depths),
+                 extension=self.stream(kind+'-wing').choice(extensions))
+        # The diner has a rear delivery door. Grade the apron through to
+        # the service road instead of leaving a strip of the original ridge.
+        rear = 942-y if kind=='diner' else b.depth+b.extension+(12 if b.extension else 3)
+        self.parcel(x,y,turns,(-3,-12,b.width+3,rear))
         b.emit(self.a)
         self.drops[roll] = self.a.point(21,39,12)
 
@@ -85,8 +92,10 @@ class Districts:
             self.lane([(x,735),(x,704)],cp.ROAD,14)
         a.place(x,y,2)
         garage = rng.choice((36,42))
-        self.parcel(x,y,2,(-w-gap-4,-54,garage+gap+4,28),cp.ROAD)
+        self.parcel(x,y,2,(-w-gap-4,-54,garage+gap+28,40),cp.ROAD)
+        a.ceiling = 48
         a.pair(x,y,2,gap,depot,garage)
+        a.ceiling = 32
         a.place(x,y,2)
         self.drops[920,798] = a.point(-gap-15,3,12)
         self.drops[926,916] = a.point(gap+15,3,12)
@@ -94,8 +103,7 @@ class Districts:
             self.shed('freight',797,747,rng.choice((36,48)),18)
             self.shed('freight',719,891,48,48)
         if self.density>=3:
-            self.shed('freight',905,651,48,36)
-            self.shed('freight',725,651,36,36)
+            self.shed('freight',905,639,48,36)
             for j in (698,756):
                 self.lane([(880,j),(932,j)])
             self.house(932,704,'foreman')
@@ -108,8 +116,6 @@ class Districts:
         self.shed('freight',893,405,rng.choice((36,48)),36)
         if self.density>=2:
             self.shed('freight',941,519,36,48,1)
-        if self.density>=3:
-            self.shed('freight',737,363,36,48)
 
     def rural(self):
         rng = self.stream('dairy')
@@ -137,10 +143,9 @@ class Districts:
         self.shed('milking',203,837,rng.choice((36,48)),30,surface=cp.DIRT)
         if self.density>=2:
             self.house(296,900,'dairy-house')
-            self.shed('sawmill',191,657,36,30,surface=cp.DIRT)
+            self.shed('sawmill',191,639,36,30,surface=cp.DIRT)
         if self.density>=3:
-            self.house(272,655,'farmhand')
-            self.shed('milking',77,657,36,36,surface=cp.DIRT)
+            self.shed('milking',77,639,36,36,surface=cp.DIRT)
         # Pine Trail retains a long, wooded approach on the west side.
         x = rng.choice((104,116))
         self.lane([(176,444),(x,444),(x,564),(176,564)],width=8)
@@ -167,7 +172,8 @@ class Districts:
             self.lane([(704,288),(x,288)])
         else:
             self.lane([(x,288),(x,320)])
-        self.block('farmhouse',785,129,2,(48,54),(920,92),(48,))
+        # Keep the back wall south of the independent spawn at (734,72).
+        self.block('farmhouse',785,141,2,(48,54),(920,92),(48,60))
         self.shed('packing',725,207,rng.choice((48,60)),48,surface=cp.DIRT)
         if self.density>=2:
             self.shed('coldstore',815,225,36,36)
@@ -175,8 +181,8 @@ class Districts:
                 self.lane([(880,j),(938,j)])
             self.house(938,274,'grower')
         if self.density>=3:
-            self.shed('packing',899,339,48,36,surface=cp.DIRT)
-            self.house(836,344,'orchard-house')
+            self.shed('packing',899,351,48,36,surface=cp.DIRT)
+            self.house(836,350,'orchard-house')
 
         # The old gym was cut in half at the Cedar Heights boundary. Rebuild
         # it with a full court and north/south portals beside the school.
@@ -185,10 +191,10 @@ class Districts:
         hall(self.a,'gym',36,48)
         self.lane([(386,162),(386,180)],cp.CONCRETE)
         self.lane([(386,246),(386,274)],cp.CONCRETE)
-        self.lane([(388,162),(388,76),(481,76),(481,162)],cp.CONCRETE)
-        self.block('school',473,147,2,(54,60),(440,196))
-        self.lane([(544,162),(544,81),(622,81),(622,162)],cp.CONCRETE)
-        self.block('hospital',611,147,2,(54,60),(578,234))
+        self.lane([(388,162),(388,57),(481,57),(481,162)],cp.CONCRETE)
+        self.block('school',473,147,2,(60,66),(440,196),(48,),(24,30))
+        self.lane([(526,162),(526,57),(622,57),(622,162)],cp.CONCRETE)
+        self.block('hospital',611,147,2,(72,78),(578,234),(48,),(24,30))
         if self.density>=2:
             self.lane([(652,162),(652,81),(622,81)],cp.CONCRETE,12)
             self.shed('triage',635,93,36,48)
@@ -203,12 +209,12 @@ class Districts:
         self.lane([(397,842),(397,936),(490,936),(490,842)],cp.ROAD)
         self.lane([(578,842),(578,936),(640,936),(640,842)],cp.CONCRETE)
         self.lane([(490,912),(512,912)],cp.ROAD)
-        self.block('diner',413,y,0,(54,60),(452,760))
-        self.block('shopflat',581,y,0,(48,54),(650,788))
+        self.block('diner',413,y-6,0,(42,48),(452,760),(60,66))
+        self.block('shopflat',581,y,0,(48,54),(650,788),(54,60))
         if self.density>=2:
-            self.shed('arcade',659,867,36,48)
+            self.shed('arcade',641,867,36,48)
             self.lane([(358,842),(358,876),(397,876)],cp.CONCRETE,12)
-            self.shed('arcade',341,885,36,48)
+            self.shed('arcade',347,885,36,48)
         # Linked service courts, with the original houses' rear doors intact.
         for x in (356,554):
             self.lane([(x,676),(x+114,676)],cp.CONCRETE,12)
@@ -237,5 +243,12 @@ class Districts:
         self.rural()
         self.north()
         self.market()
+        homes(self)
+        neighborhoods(self)
+        yards(self)
         self.exits()
+        approaches(self)
+        ridge(self)
+        woods(self)
+        terminals(self)
         return self.drops

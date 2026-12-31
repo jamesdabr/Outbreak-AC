@@ -218,6 +218,26 @@ static int pathstep(int here, int goal, bool reverse = false)
     return paths[nextpath].step(here,goal,-1,reverse);
 }
 
+// At a fork use the other shortest path when a body is already on the
+// preferred landing. The two cached floods have the same destination and
+// both follow real graph edges, including stairs and bridge approaches.
+static int pursuitstep(const infected &w, int here, int goal)
+{
+    if(!layered || w.kind!=WALKER) return pathstep(here,goal);
+    const bool reverse = (&w-&zombie(0))&1;
+    const int first = pathstep(here,goal,reverse);
+    if(first<0 || first==goal) return first;
+    auto crowded = [&](int node)
+    {
+        vec center(nodes[node]);
+        center.z += w.eyeheight-2;
+        return walker_grid::blocker(w,center,0,true)!=NULL;
+    };
+    if(!crowded(first)) return first;
+    const int other = pathstep(here,goal,!reverse);
+    return other>=0 && other!=first && !crowded(other) ? other : first;
+}
+
 static bool available(client *);
 static bool inreach(const infected &,const client &,float);
 static void investigate(infected &,const vec &,int);
@@ -887,10 +907,7 @@ static void track(infected &w, int now)
             // the turn on the graph before steering directly for the last step.
             const bool direct = w.focus >= 0 && (!layered ||
                 (!changeLevel && vec(w.target).sub(w.o).sqrxy() <= horde_routes::STEP*horde_routes::STEP));
-            // Let both sides of a pack use parallel paths to the same point
-            // without changing the destination or falling back to a longer route.
-            const bool reverse = layered && w.kind==WALKER && ((&w-&zombie(0))&1);
-            w.waypoint = w.waypoint == goal || direct ? -1 : pathstep(w.waypoint,goal,reverse);
+            w.waypoint = w.waypoint == goal || direct ? -1 : pursuitstep(w,w.waypoint,goal);
         }
         if(w.waypoint >= 0) w.aim = nodes[w.waypoint];
     }
@@ -1193,7 +1210,14 @@ static void moveinfected(int now)
         }
         // Reaching an old sighting or sound can precede its timeout.
         if(w.focus < 0 && w.marchGoal < 0 && w.lureUntil <= now && w.lurkUntil <= now &&
-           w.forget > now && !differentFloor(w) && vec(w.o).sub(w.target).sqrxy() < .16f) w.forget = now;
+           w.forget > now && !differentFloor(w))
+        {
+            // A remembered shot can end under another Walker. Once close
+            // enough to see that spot, stop queuing for its exact center.
+            const float gap = vec(w.o).sub(w.target).sqrxy();
+            if(gap < .16f || (layered && w.kind==WALKER && gap<6*6 &&
+               walker_grid::blocker(w,w.target,0,true) && visible(w.o,w.target))) w.forget = now;
+        }
         if(now >= w.forget)
         {
             if(now < w.lurkUntil || now < w.lureUntil) w.animate(ANIM_IDLE);

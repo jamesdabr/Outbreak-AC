@@ -13,7 +13,13 @@ const Field = (() => {
   function zone(x,y) {
     for(const [a,b,name] of [[512,456,'Highway Gate'],[320,504,'Helipad'],[704,504,'Rail Yard']])
       if(Math.hypot(x-a,y-b)<65) return name;
-    return zones[BlackwoodDirector.region([x,y])];
+    const region=BlackwoodDirector.region([x,y]);
+    const corner=['NW','NE','SW','SE'].indexOf(region);
+    if(corner>=0 && Module.town?.plan) {
+      const {districts,orders}=window.blackwoodTown;
+      return districts[orders[Module.town.plan].indexOf(corner)];
+    }
+    return zones[region];
   }
   function point(group,id,type) {
     if(!group.has(id)) {

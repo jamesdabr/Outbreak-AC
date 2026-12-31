@@ -19,6 +19,12 @@ namespace outbreak_layout
     static const point exits[] = { {85,117,0}, {120,122,-2}, {160,147,0} };
 #ifdef OUTBREAK_BROWSER_SOLO
     #include "checkpoint_layout.h" // generated alongside the solo map by checkpoint.py
+    inline int &townplan()
+    {
+        static int selected = 0;
+        return selected;
+    }
+    inline const town_starts &active_starts() { return layout_for(townplan()); }
 #endif
     inline bool configured(const char *name)
     {
@@ -32,7 +38,7 @@ namespace outbreak_layout
     {
 #ifdef OUTBREAK_BROWSER_SOLO
         if(ob_browser_map::checkpoint)
-            return ob_browser_map::walkthrough ? walkthrough_starts[ob_browser_map::walksite] : checkpoint_starts[area][slot];
+            return ob_browser_map::walkthrough ? active_starts().walks[ob_browser_map::walksite] : active_starts().squads[area][slot];
 #endif
         return starts[area][slot];
     }
@@ -41,9 +47,9 @@ namespace outbreak_layout
 #ifdef OUTBREAK_BROWSER_SOLO
         if(ob_browser_map::checkpoint)
         {
-            if(!ob_browser_map::walkthrough) return checkpoint_yaw[area];
+            if(!ob_browser_map::walkthrough) return active_starts().yaw[area];
             int district = ob_browser_map::walksite - 3;
-            return district >= 0 && district < 4 ? checkpoint_yaw[district] : 0;
+            return district >= 0 && district < 4 ? active_starts().yaw[district] : 0;
         }
 #endif
         return yaw[area];

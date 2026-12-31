@@ -8,6 +8,8 @@ from . import checkpoint as cp
 from .town_architecture import Architecture
 from .town_buildings import plan
 from .town_districts import Districts
+from .town_layout import ORDERS, Placement, connect, order
+from .town_streets import TownSite
 
 DENSITIES = ('open', 'mixed', 'dense')
 SEEDS = (173, 421, 934, 92356)
@@ -114,10 +116,36 @@ def road(site, x, y, length, vertical):
         stripe(0,j,1,5,cp.YELLOW)
 
 
+def check_approaches(points, graph):
+    """Trace opposing flanks beyond the last row of extraction cover."""
+    def reaches(start,axis,sign):
+        center = points[start]
+        queue,seen = [start],{start}
+        for i in queue:
+            for j in graph[i]:
+                if j in seen or points[j][2]!=2:
+                    continue
+                seen.add(j)
+                delta = (points[j][axis]-center[axis])*sign
+                # Except at the boarding point the two routes must stay in
+                # opposite half-planes. Two doors onto one lane do not count.
+                if delta<=0 or abs(points[j][1-axis]-center[1-axis])>36:
+                    continue
+                if delta>=36:
+                    return True
+                queue.append(j)
+        return False
+
+    for x,y,_ in cp.EXITS:
+        start = points.index((x,y,2))
+        if not any(all(reaches(start,axis,sign) for sign in (-1,1)) for axis in (0,1)):
+            raise ValueError(f'Single approach to extraction at {(x,y)}')
+
+
 def generate(seed, density):
     rng = Random(seed)
     count = DENSITIES.index(density)+1
-    site = cp.Site()
+    site = TownSite(seed)
     site.build()
     # The game indexes rolls and mission caches backwards from the last item.
     # Keep that suffix intact, including the existing gun/ammo probabilities.
@@ -129,23 +157,20 @@ def generate(seed, density):
     site.trees = [p for p in site.trees if not inside(*p)]
     site.buildings = [b for b in site.buildings if not inside(*b[:2])]
     site.rect(WEST,NORTH,EAST-WEST,SOUTH-NORTH,cp.MOSS,ceiling=48)
-    # The raised outdoor ceiling around three-storey buildings meets the
-    # original 32-unit sky here. Never texture that seam with grass or road.
-    for x,y in [*((x,y) for x in range(WEST,EAST) for y in (NORTH-1,SOUTH)),
-                *((x,y) for y in range(NORTH,SOUTH) for x in (WEST-1,EAST))]:
-        cell = site.cells[y][x]
-        if cell[0] and cell[5]==cp.SKY and cell[2]==32:
-            site.cells[y][x] = cell[:7]+bytes([cp.SKY])+cell[8:]
     town = Architecture(site)
 
     # Draw the street plan before choosing how many lots to fill. Matched
     # densities share the streets, first staircase and survivor spawn.
     x1, y1 = rng.choice((161,167,173)), rng.choice((201,207))
     x2, y2 = rng.choice((281,287,293)), rng.choice((129,135,141))
-    x3, y3 = rng.choice((287,293,299)), rng.choice((285,291))
+    x3, y3 = rng.choice((275,281)), rng.choice((285,291))
     plans = [(x1,y1,0,rng.choice((12,18)),'clinic'),
              (x2,y2,rng.choice((1,3)),rng.choice((12,18)),'market'),
              (x3,y3,rng.choice((0,2)),rng.choice((12,18)),'depot')]
+    # The depot and its return stair must fit inside the district, with
+    # clearance on both sides when the district changes corners.
+    if plans[2][3]==18:
+        plans[2] = (x3,y3,0 if x3==281 else 2,18,'depot')
     # The east stair spans 24 by 12. Keep the six-unit approaches and
     # two-unit body clearance around the Rogue pad free on every seed.
     _,_,turns,gap,name = plans[1]
@@ -181,9 +206,9 @@ def generate(seed, density):
         lots = Random(f'{seed}/{kind}')
         width = 54 if kind=='clinic' else 48
         if kind=='depot':
-            available = (x-215 if turns==0 else 365-x)-d
+            available = (x-215 if turns==0 else 341-x)-d
             width = lots.choice([w for w in (48,54,60) if w<=available])
-        max_garage = (227-x if i==0 else 207-y if i==1 else 365-x)-d
+        max_garage = (227-x if i==0 else 207-y if i==1 else 341-x if turns==0 else x-215)-d
         garage = lots.choice([w for w in (36,42,48) if w<=max_garage])
         building = plan(lots,kind,width)
         town.place(x,y,turns)
@@ -198,7 +223,7 @@ def generate(seed, density):
     second = homes.choice([w for w in (48,54,60) if w!=first])
     # Swap complete plans between the two residential lots independently
     # of the room draws, keeping each entrance oriented toward the road.
-    residential = [(125,111,2),(65,267,0)]
+    residential = [(125,111,2),(65,261,0)]
     if seed%2==0:
         residential.reverse()
     for x,y,turns,kind,width,depth,height in [
@@ -210,7 +235,8 @@ def generate(seed, density):
         town.place(x,y,turns)
         a,b,c,e = town.bounds(16,-9,32,0)
         site.rect(a,b,c-a,e-b,cp.CONCRETE,ceiling=48)
-        plan(homes,kind,width,depth,height).emit(town)
+        extension = 24 if kind=='apartments' and turns==0 else 0
+        plan(homes,kind,width,depth,height,extension=extension).emit(town)
     if count==3:
         site.building(143,66,24,30,cp.SIDING,'shop','FRUIT')
         site.building(146,270,24,36,cp.BRICK,'house',clearance=10)
@@ -262,14 +288,19 @@ def generate(seed, density):
             raw = cp.ENTITY.pack(x,y,z,h*10,*attrs)
         pickups.add((x,y,z-1))
         site.entities.append(raw)
+    layout = Placement(order(seed))
+    layout.install(site,town)
+    connect(site)
+    pickups = {layout.point(*p) for p in pickups}
     points, graph = network(site,town)
+    check_approaches(points,graph)
     ground = {p[:2] for p,row in zip(points,graph) if p[2]==2 and len(row)==4}
-    for x,y,_ in cp.ROGUE_STARTS:
+    for x,y,_ in site.rogues:
         if (x,y) not in ground:
             raise ValueError(f'Obstructed Rogue start at {(x,y)}')
     positions = set(points)
-    for p in [*cp.EXITS,*cp.HUBS,*cp.TERMINALS,*cp.WALKS,*pickups,
-              *(p for group in cp.STARTS for p in group)]:
+    for p in [*cp.EXITS,*cp.HUBS,*cp.TERMINALS,*site.walks,*pickups,
+              *(p for group in site.squads for p in group)]:
         x,y,h = p
         if not any((u,v,h+2) in positions and (x-u)**2+(y-v)**2<=36
                    for u in range(x-6+(2-x)%6,x+7,6) for v in range(y-6+(-y)%6,y+7,6)):
@@ -298,4 +329,6 @@ def files(seed,density):
 
 def bundle(seed,density):
     parts, count, coverage = files(seed,density)
-    return pack('<6I', *(len(part) for part in parts), count, round(coverage*1000)) + b''.join(parts)
+    # Append the start-table index, keeping all existing section offsets.
+    header = pack('<6I', *(len(part) for part in parts), count, round(coverage*1000))
+    return header + b''.join(parts) + bytes([ORDERS.index(order(seed))])

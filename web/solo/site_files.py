@@ -57,7 +57,8 @@ def site_routes(bundle, *, local=False):
 
 def response_prefix(url):
     if url == '/town.js':
-        config = dict(seeds=town.SEEDS, standard=town.DEFAULT)
+        config = dict(seeds=town.SEEDS, standard=town.DEFAULT,
+                      orders=town.ORDERS, districts=town.cp.DISTRICTS)
         return ('globalThis.blackwoodTown=' + json.dumps(config) + ';\n').encode()
     if url == '/locker.js':
         models = json.dumps(preview(PACKAGES / 'models'), separators=(',', ':'))

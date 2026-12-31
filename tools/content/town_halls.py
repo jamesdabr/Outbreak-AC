@@ -72,8 +72,14 @@ def fittings(a, use, x, y, side):
         a.box(x,y,x+.3,y+12,.02,.05,cp.WHITE,IVORY)
         a.solid(x+3,y+1,x+5,y+11,0,1,cp.PLANK)
     elif use=='hangar':
-        a.solid(x+1,y,x+3,y+12,0,5,cp.MEDICAL)
-        a.box(x+.85,y,x+3.15,y+12,4,4.7,cp.WHITE,RED)
+        # A pair of wheeled litters and a bank of oxygen cabinets.
+        if side:
+            a.solid(x+1,y,x+3,y+12,0,11,cp.MEDICAL)
+            for k in (0,4,8):
+                a.box(x+.85,y+k,x+3.15,y+k+3.85,4,4.7,cp.WHITE,RED)
+                a.box(x+.8,y+k+.7,x+1,y+k+1,5,7,cp.TIN,STEEL)
+        else:
+            bed(a,x,y+4,0,True)
 
 
 def hall(a, use, width, depth):

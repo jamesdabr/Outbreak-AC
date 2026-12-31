@@ -74,6 +74,8 @@ def engine(folder, cache):
 def motor_works(folder, seed):
     """Regular town bundles. Use identical Rail Yard approaches and crowd origins."""
     from tools.content import town
+    if town.order(seed)[3]!=3:
+        raise ValueError('The Rail Yard study needs Motor Works in the southeast. Use seed 173.')
     shared = None
     coverage = {}
     pads = {(x+dx, y) for x in (704,764,824) for dx in (0,6) for y in (852,858)}

@@ -124,7 +124,15 @@ bool plcollide(physent *d, playerent *o, float &headspace, float &hi, float &lo)
         if(d->o.z-deyeheight<o->o.z-oeyeheight) { if(o->o.z-oeyeheight<hi) hi = o->o.z-oeyeheight-1; }
         else if(o->o.z+o->aboveeye>lo) lo = o->o.z+o->aboveeye;
 
-        if(fabs(o->o.z-d->o.z)<o->aboveeye+deyeheight) { hitplayer = o; return true; }
+#ifdef OUTBREAK_BROWSER_SOLO
+        // Eye heights differ. In particular an Apex underneath a survivor
+        // on a deck must compare its crown with the survivor's feet.
+        const bool overlap = d->o.z+d->aboveeye > o->o.z-oeyeheight &&
+                             o->o.z+o->aboveeye > d->o.z-deyeheight;
+#else
+        const bool overlap = fabs(o->o.z-d->o.z)<o->aboveeye+deyeheight;
+#endif
+        if(overlap) { hitplayer = o; return true; }
         headspace = d->o.z-o->o.z-o->aboveeye-deyeheight;
         if(headspace<0) headspace = 10;
     }

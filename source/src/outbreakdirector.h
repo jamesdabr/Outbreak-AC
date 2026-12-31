@@ -128,11 +128,11 @@ namespace solo_director
 #ifndef OUTBREAK_AUTHORITY
             // Give the CPU playlist's human the independent pad closest to
             // the selected squad start. Keep online Rogues randomized.
-            const auto &start=outbreak_layout::checkpoint_starts[ob_browser_map::startdistrict][0];
+            const auto &start=outbreak_layout::active_starts().squads[ob_browser_map::startdistrict][0];
             int closest=0, distance=INT_MAX;
             loopi(solo_pacts::PLAYERS)
             {
-                const auto &p=outbreak_layout::rogue_starts[roguePads[i]];
+                const auto &p=outbreak_layout::active_starts().rogue[roguePads[i]];
                 int d=abs(p.x-start.x)+abs(p.y-start.y);
                 if(d<distance) { closest=i; distance=d; }
             }

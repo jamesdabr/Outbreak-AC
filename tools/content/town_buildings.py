@@ -1,13 +1,13 @@
 """Seeded floor plans for the multi-storey lots in Blackwood.
 
-Coordinates face into the front door. The 18-unit stair core and 12-unit
-hall stay aligned between storeys. The right wing can step back at y=32.
+Coordinates face into the front door. A linked block, a walk-up and a
+through shop can share furnishings without sharing a circulation plan.
 """
 from dataclasses import dataclass
 
 from . import checkpoint as cp
 from .town_architecture import AMBER, GLASS, IVORY, RED, STEEL, TEAL
-from .town_interiors import furnish
+from .town_interiors import LINEN, OAK, bed, couch, counter, furnish, shelving
 
 SLATE = (48, 65, 83)
 SAGE = (66, 99, 77)
@@ -37,7 +37,7 @@ class Floor:
     enclosed: tuple = ()
 
 
-def plan(rng, kind, width, depth=48, floors=2):
+def plan(rng, kind, width, depth=48, floors=2, *, extension=0):
     """Assemble rooms by function, then mirror compatible floor plans."""
     if kind=='apartments':
         levels = [Floor('lounge','kitchen',('rear',))]
@@ -68,7 +68,8 @@ def plan(rng, kind, width, depth=48, floors=2):
     elif kind=='hospital':
         levels = [Floor('registration','treatment'),Floor('ward','ward',('rear',))]
     elif kind=='diner':
-        levels = [Floor('booths','kitchen'),Floor('bedroom','lounge',('front',))]
+        return Diner(kind,width,24,depth,(Floor('booths','kitchen'),
+                                           Floor('bedroom','lounge',('front',))))
     else:
         raise ValueError(f'Unknown Blackwood building {kind}')
     for i,level in enumerate(levels):
@@ -76,9 +77,9 @@ def plan(rng, kind, width, depth=48, floors=2):
             enclosed = tuple('front' if room=='rear' else 'rear' for room in level.enclosed)
             levels[i] = Floor(level.rear, level.front, enclosed)
     rear = width
-    if width>48 and (kind=='clinic' or (kind not in ('depot','hayloft') and rng.randrange(2))):
+    if width>48 and (kind=='clinic' or (kind not in ('depot','hayloft','hospital') and rng.randrange(2))):
         rear = 48
-    return Building(kind,width,rear,depth,tuple(levels))
+    return Building(kind,width,rear,depth,tuple(levels),extension)
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,15 @@ class Building:
     rear: int
     depth: int
     levels: tuple
+    extension: int = 0
+
+    def wings(self):
+        if not self.extension:
+            return ()
+        # Local left/right walls, internal door and outer street door.
+        if self.kind=='hospital':
+            return ((0,30,18,6),(self.width-24,self.width,self.width-18,self.width-18))
+        return ((0,36,18,6),)
 
     def emit(self,a,linked=False):
         shell, tile, accent = STYLES[self.kind]
@@ -95,18 +105,30 @@ class Building:
             shell,accent = cp.BLOCK,SLATE
         w,r,d = self.width,self.rear,self.depth
         assert w>=r>=48 and d>=48 and w%6==r%6==d%6==0
-        a.ground(0,0,w,d,tile,self.kind)
+        a.ground(0,0,w,d+self.extension,tile,self.kind)
         if r<w:
             x,y,u,v = a.bounds(r,32,w,d)
             a.site.rect(x,y,u-x,v-y,cp.CONCRETE,ceiling=a.ceiling)
-        shape = [(0,0),(w,0),(w,32),(r,32),(r,d),(0,d)]
+        shape = [(0,0),(w,0),(w,32),(r,32),(r,d)]
         doors = [(24,0,24,6)]
+        end = r
+        for l,b,door,exit_x in reversed(self.wings()):
+            if b<end:
+                x,y,u,v = a.bounds(b,d,end,d+self.extension)
+                a.site.rect(x,y,u-x,v-y,cp.CONCRETE,ceiling=a.ceiling)
+                shape.append((b,d))
+            shape.extend([(b,d+self.extension),(l,d+self.extension),(l,d)])
+            doors.append((exit_x+6,d+self.extension,exit_x+6,d+self.extension-6))
+            end = l
+        if end:
+            shape.append((0,d))
         if linked:
             doors.append((w,24,w-6,24))
         a.outline(shape,doors)
         a.structures.append(dict(name=self.kind.upper(),origin=a.origin,turns=a.turns,
                                  floors=len(self.levels),width=w,depth=d,rear=r,linked=linked,
-                                 rooms=[(f.front,f.rear) for f in self.levels]))
+                                 rooms=[(f.front,f.rear) for f in self.levels],
+                                 extension=self.extension,wings=list(self.wings())))
         for i,level in enumerate(self.levels):
             z = 12*i
             if i:
@@ -115,17 +137,77 @@ class Building:
             self.stairwell(a,i,accent)
             self.rooms(a,level,z,accent)
             self.finish(a,level,z,accent,linked and i==1)
+            for wing in self.wings():
+                self.add_wing(a,z,shell,tile,accent,*wing)
             # Check reachability from the street for landings and each wing.
             for x,y in [(21,9),(21,39),(27,21),(9,39)]:
                 a.anchors.append(a.point(x,y,z))
             if i+1<len(self.levels):
                 a.anchors.append(a.point(9,9,z))
         h = len(self.levels)*12
+        if self.kind=='hospital' and self.extension:
+            # A stretcher stair in the courtyard shortens the pursuit from
+            # the far ward. A defender at the lobby cannot watch this turn.
+            a.slab(32,d,46,d+6,12,cp.TIN)
+            a.landing(39,d+30,0,-1)
+            for x in (31,45):
+                a.solid(x,d,x+2,d+6,12,15,cp.TIN,TEAL)
+            a.box(33,d,45,d+1,12.02,12.05,cp.STRIPE)
+            for point in ((39,d+33,0),(39,d+3,12),(39,d-9,12)):
+                a.anchors.append(a.point(*point))
         # A continuous cap, without a stair or door onto the roof.
         a.slab(0,0,w,30,h,cp.TIN)
         a.slab(0,30,r,d,h,cp.TIN)
         a.box(-.45,-.48,w+.45,.4,h-.56,h+.3,cp.WHITE,accent)
         self.entry(a,accent)
+
+    def add_wing(self,a,z,shell,tile,accent,l,r,door,exit_x):
+        """Continue a floor into a wing. Only its ground floor opens outdoors."""
+        d = self.depth
+        end = d+self.extension
+        a.slab(l,d,r,end,z+12,tile if z+12<len(self.levels)*12 else cp.TIN)
+        for x in (l,r-2):
+            a.solid(x,d,x+2,end-2,z,z+12,shell)
+        a.portals(l,r,end-2,z,[] if z else [(exit_x,exit_x+12)],shell,accent)
+        if z:
+            # An upper window covers the outer yard, leaving a blind side
+            # on the courtyard approach and no unsupported upstairs door.
+            a.window(l+3,end+.07,z,accent,False)
+            a.window(r-13,end+.07,z,accent,False)
+        else:
+            a.box(exit_x-1,end,exit_x+13,end+3,10,10.5,cp.WHITE,accent)
+            a.anchors.append(a.point(exit_x+3,end+3))
+        for x in (door+9 if l else door+3,exit_x+9):
+            a.anchors.append(a.point(x,d+9,z))
+        a.box(l+2,d+2,r-2,d+2.6,z+10.7,z+11,cp.WHITE,(191,174,134))
+        if self.kind=='hospital':
+            x = l+2
+            for y in (d+3,end-10):
+                bed(a,x,y,z,True)
+                a.box(x,y-1,x+8,y-.55,z+1,z+6,cp.WHITE,TEAL)
+                a.solid(x,y-2,x+8,y,z,z+6,cp.WHITE,TEAL)
+            # A shared treatment wall with a central oxygen line.
+            a.box(x,d+1,x+.25,end-3,z+8,z+8.4,cp.WHITE,AMBER)
+        elif self.kind=='school':
+            if z:
+                for y in (d+2,end-5):
+                    shelving(a,l+2,y,z,14,(TEAL,RED,OAK,IVORY))
+            else:
+                for y in (d+3,end-9):
+                    counter(a,r-10,y,0,8,STEEL,True)
+                a.box(l+2,d+1,l+2.4,end-2,3,8,cp.WHITE,(32,62,52))
+        elif z:
+            bed(a,r-11,d+3,z,False)
+            couch(a,l+3,end-8,z,TEAL)
+            a.portals(l+2,r-2,d+12,z,[(12,24)],cp.PLANK)
+        else:
+            # Laundry machines under the apartments with a through lobby.
+            for y in (d+2,d+8,d+14):
+                a.solid(r-8,y,r-2,y+6,0,10,cp.WHITE,IVORY)
+                for h in (0,5):
+                    a.box(r-8.1,y+1,r-8,y+5,h+1,h+4,cp.WHITE,STEEL)
+                    a.box(r-8.2,y+1.5,r-8.1,y+4.5,h+1.4,h+3.6,cp.WHITE,GLASS)
+                    a.box(r-8.2,y+1,r-8.1,y+2,h+4.3,h+4.6,cp.WHITE,AMBER)
 
     def deck(self,a,z,tile):
         # Leave the full stair flight open, with a landing at either end.
@@ -161,6 +243,12 @@ class Building:
             a.solid(r,30,w,32,z,z+12,shell)
         a.solid(r-2,30,r,d-2,z,z+12,shell)
         for y,width in ((0,w),(d-2,r)):
+            if y and self.extension:
+                gaps = [(p,p+12) for _,_,p,_ in self.wings()]
+                if self.kind=='hospital' and z==12:
+                    gaps.insert(1,(32,44))
+                a.portals(0,width,y,z,gaps,shell,accent)
+                continue
             if not y and not z:
                 a.solid(0,0,18,2,0,12,shell)
                 a.solid(30,0,w,2,0,12,shell)
@@ -221,7 +309,8 @@ class Building:
                     a.box(x-.48,edge,x-.21,edge+1.3,z+2,z+9.4,cp.WHITE,accent)
             a.box(33,center-1,39,center+.2,z+10.78,z+10.98,cp.WHITE,(190,176,138))
         # Back wall of the hall has a matching window beyond the stair return.
-        a.window(19,d-2.08,z,accent,False,interior=True)
+        if not self.extension:
+            a.window(19,d-2.08,z,accent,False,interior=True)
         if level.rear=='bedroom' or level.front=='bedroom':
             y=32 if level.rear=='bedroom' else 2
             x=(r if y==32 else w)-13
@@ -322,10 +411,7 @@ class Building:
         # Stagger stacked flights by one tread for Apex headroom. Each
         # step has a full riser so the engine detects it as a step up.
         start = 14 if i==0 else 12
-        for j in range(12):
-            y,h=start+2*j,z+j+1
-            a.solid(2,y,16,y+2,h-1,h,cp.TRIM,floor=True)
-            a.box(2,y-.05,16,y+.23,h-.18,h+.02,cp.WHITE,AMBER)
+        a.flight(2,16,start,1,z)
         if i==0:
             a.solid(2,34,16,36,0,10,cp.WHITE,PLASTER)
         for x in (2.28,15.72):
@@ -350,3 +436,90 @@ class Building:
                 a.solid(30,start+4,32,start+12,z+10,z+11,cp.WHITE,accent)
             furnish(a,use,width,start,z,accent)
             a.anchors.append(a.point(33,start+7,z))
+
+
+class Diner(Building):
+    """A narrow counter-service diner with a single-storey scullery out back."""
+
+    def emit(self,a,linked=False):
+        w,d = self.width,self.depth
+        assert not linked and w in (42,48) and d in (60,66)
+        a.ground(0,0,w,d,cp.TILE,self.kind)
+        x,y,u,v = a.bounds(24,48,w,d)
+        a.site.rect(x,y,u-x,v-y,cp.CONCRETE,ceiling=a.ceiling)
+        a.outline([(0,0),(w,0),(w,48),(24,48),(24,d),(0,d)],
+                  [(24,0,24,6),(12,d,12,d-6)])
+        a.structures.append(dict(name='DINER',origin=a.origin,turns=a.turns,
+                                 floors=2,width=w,depth=d,rear=24,linked=False,
+                                 rooms=[(f.front,f.rear) for f in self.levels],
+                                 stair=w-9,service=(12,d)))
+        for z in (0,12):
+            a.portals(0,w,0,z,[] if z else [(18,30)],cp.TILE,RED)
+            a.solid(0,2,2,46 if z else d-2,z,z+12,cp.TILE)
+            a.solid(w-2,2,w,46,z,z+12,cp.TILE)
+            for x in (4,w-11):
+                a.window(x,-.08,z,RED,False)
+            for j in (6,18,30):
+                for h in (3,8):
+                    a.box(-.24,j,-.01,j+10,z+h,z+h+.4,cp.WHITE,RED)
+                a.box(-.1,j,.02,j+10,z+3.4,z+8,cp.WHITE,GLASS)
+                a.box(-.2,j+4.8,0,j+5.2,z+3.4,z+8,cp.WHITE,IVORY)
+            for j in (9,27,41):
+                a.box(13,j,19,j+.7,z+10.65,z+10.98,cp.WHITE,(202,184,138))
+        a.portals(0,w,46,0,[(6,18)],cp.TILE,RED)
+        a.solid(22,48,24,d-2,0,12,cp.TILE)
+        a.portals(0,24,d-2,0,[(6,18)],cp.TIN,RED)
+        a.portals(0,w,46,12,[],cp.TILE)
+        a.slab(0,48,24,d,12,cp.TIN)
+        a.solid(0,0,w,14,11.6,12,cp.PLANK,floor=True)
+        a.slab(0,14,w-16,38,12,cp.PLANK)
+        a.slab(w-2,14,w,38,12,cp.PLANK)
+        a.slab(0,38,w,48,12,cp.PLANK)
+        a.slab(0,0,w,48,24,cp.TIN)
+        self.entry(a,RED)
+        # The alley door can be seen from the kitchen, never from the front
+        # step. The stair returns into the flat, with no second-storey exit.
+        a.flight(w-16,w-2,14,1,0)
+        a.solid(w-18,12,w-16,36,0,23,cp.TRIM)
+        a.solid(w-16,34,w-2,36,0,10,cp.TILE)
+        a.solid(w-16,12,w-2,14,12,15,cp.TRIM)
+        a.marker(w-9,12,16,'2',RED)
+        a.portals(2,18,30,0,[(8,18)],cp.TILE,RED)
+        # Serve through a hatch onto the counter. A fighting retreat runs
+        # between the booths and the counter and bends around the hatch.
+        a.solid(18,30,w-18,32,0,3,cp.TILE)
+        a.solid(18,30,w-18,32,7,12,cp.TILE)
+        a.box(17.9,29.6,w-17.9,32.4,2.85,3.1,cp.WHITE,STEEL)
+        # The end post screens the delivery entrance from the front step
+        # while leaving a clear firing lane across the serving counter.
+        a.solid(17,28,19,30,2.6,11,cp.WHITE,RED)
+        for j in (4,18):
+            couch(a,3,j,0,RED)
+            couch(a,3,j+8,0,RED)
+            a.solid(4,j+5,10,j+7,0,2,cp.WHITE,LINEN)
+        counter(a,18,28,0,w-36,RED)
+        a.solid(20,16,22,28,0,2.6,cp.WHITE,RED)
+        a.box(19.8,15.8,22.2,28,2.6,2.9,cp.WHITE,IVORY)
+        for j in (17,21,25):
+            a.solid(17,j,19,j+2,0,1.4,cp.WHITE,STEEL)
+            a.box(16.8,j-.2,19.2,j+2.2,1.4,1.75,cp.WHITE,RED)
+        counter(a,2,33,0,6,STEEL)
+        counter(a,18,33,0,w-36,STEEL)
+        for x in range(19,w-19,3):
+            a.box(x,33.2,x+2,34.8,2.86,3,cp.WHITE,STEEL)
+        shelving(a,2,51,0,4,(LINEN,OAK,STEEL))
+        a.box(4,d,20,d+3,10,11,cp.TIN)
+        a.box(6,d-1,18,d+1,.02,.05,cp.STRIPE)
+        # Private quarters have a bedroom, wardrobe and lounge, separated
+        # from the restaurant's sightlines by a full-height partition.
+        a.portals(2,w-18,18,12,[(12,22)],cp.PLANK)
+        bed(a,4,5,12,False)
+        a.solid(w-13,3,w-5,7,12,20,cp.PLANK)
+        couch(a,4,26,12,TEAL)
+        a.box(5,31,16,39,12.02,12.06,cp.WHITE,RED)
+        counter(a,5,43,12,12,IVORY)
+        a.box(2,1,w-2,2,23.8,25,cp.WHITE,RED)
+        for x,y,z in [(21,9,0),(15,27,0),(15,39,0),(9,d-3,0),(9,d+3,0),
+                      (w-9,9,0),(w-9,39,12),(15,27,12),(15,9,12),
+                      (21,39,0),(21,39,12)]:
+            a.anchors.append(a.point(x,y,z))

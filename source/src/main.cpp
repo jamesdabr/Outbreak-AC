@@ -2022,6 +2022,8 @@ static int browsermain()
     solo_render::view.squads = ob_browser_map::checkpoint &&
         (ob_browser_map::online || (!ob_browser_map::walkthrough && !EM_ASM_INT({ return +!!Module.rogues; })));
     ob_browser_map::startdistrict = clamp(EM_ASM_INT({ return Module.startDistrict | 0; }), 0, 3);
+    outbreak_layout::townplan() = ob_browser_map::online ? 0 :
+        clamp(EM_ASM_INT({ return Module.town ? Module.town.plan | 0 : 0; }), 0, outbreak_layout::town_count-1);
     ob_browser_map::walksite = clamp(EM_ASM_INT({ return Module.walksite | 0; }), 0, ob_browser_map::predator_lineup);
 #endif
     const char *required[] = {

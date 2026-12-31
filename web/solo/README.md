@@ -19,21 +19,30 @@ Expand **Blackwood · Dense** in Match briefing. Choose **Starting district vs C
 
 On the standard layout, try these routes.
 
-- **Motor Works · SE** starts you southeast of the blue dispatch office. Take the front stair or cross from the garage roof. You can cut through the lift bays at ground level. Follow the service road to the loading sheds and turn west along the tracks to Rail Yard.
+- **Motor Works · SE** starts you southeast of the blue dispatch office. Take the stair or the turning vehicle ramp to the middle deck and cross the bridge into dispatch. Both the stair and ramp continue to the exposed roof. You can also cut through the lift bays at ground level and follow the service road to Rail Yard.
 - **Blackwood Dairy · SW** has a red barn with an interior stair and an outside loading stair. Cross the milking hall, then take the logging trail through the saw shed toward Helipad.
 - **North Orchard · NE** has a farmhouse west of spawn, with a packing line beside the harvest tracks. Follow the road west to the north campus. The classroom wing and hospital face the courtyard across from the existing school and clinic.
-- **Cedar Heights · NW** has a three-story clinic, a garage across the skybridge and two apartment blocks. Look northwest for the shorter brick apartments on seed 173. Seed 934 puts the taller building there.
-- **Market Square** lies south of the exits. Search the flats above the diner and grocery, then use the arcades and service courts to reach the south houses.
+- **Cedar Heights · NW** has a three-story clinic, a garage across the skybridge and two apartment blocks. Look northwest for the shorter brick apartments on seed 173.
+- **Market Square** lies south of the exits. Cut through the diner kitchen into the delivery court or take the private stair to search the flat. The townhouses near the highway have a rear exit and an upstairs study.
 
 The browser game includes four seeds at three densities. The local launcher accepts custom seeds from 0 to 999999 and offers a quiet walkthrough. Hold **Caps Lock** to see the streets in a match. Press **Esc** and choose **Back to menu** to compare layouts.
 
+The district selector follows the chosen neighborhood across seeds. Its compass direction updates when the map loads. Buildings, approaches, supplies and squad starts move together. The local generator can assign the four starting districts to the corners in 24 ways.
+
+| Seed | Northwest | Northeast | Southwest | Southeast |
+| --- | --- | --- | --- | --- |
+| 173 | Cedar Heights | North Orchard | Blackwood Dairy | Motor Works |
+| 421 | North Orchard | Cedar Heights | Motor Works | Blackwood Dairy |
+| 934 | Motor Works | Blackwood Dairy | Cedar Heights | North Orchard |
+| 92356 | Blackwood Dairy | Motor Works | North Orchard | Cedar Heights |
+
 | Density on seed 173 | Mapped buildings | Skybridges | Map covered |
 | --- | ---: | ---: | ---: |
-| Open | 54 | 2 | 9.1% |
-| Mixed | 69 | 3 | 11.3% |
-| Dense | 86 | 4 | 13.5% |
+| Open | 61 | 2 | 11.2% |
+| Mixed | 80 | 3 | 13.6% |
+| Dense | 98 | 4 | 15.6% |
 
-Coverage counts ground footprints on the full 1,024 × 1,024 map. It includes the two walk-through freight cars and the inspection booth. It excludes setbacks, bridges, exterior stairs and loose props. A seed holds the main crossings and starter buildings steady while density fills extra lots. **New town** varies side streets, footprints, upper rooms and bridge spans. The highways, spawn pads, task sites and extraction centers stay in place. See the [matched crowd tests](../../tests/outbreak/blackwood-density/README.md).
+Coverage counts ground footprints on the full 1,024 × 1,024 map. It includes the two walk-through freight cars and the inspection booth. It excludes setbacks, bridges, exterior stairs and loose props. A seed holds the main crossings and starter buildings steady while density fills extra lots. **New town** varies district neighbors, cross-town roads, junctions, storefronts, upper rooms and bridge spans. The central highway, task sites and extraction centers stay in place. The [previous crowd tests](../../tests/outbreak/blackwood-density/README.md) used an earlier map.
 
 ## Blackwood Rogues
 
@@ -337,16 +346,21 @@ Choose **World map** in the menu or hold **Caps Lock** during play. The red dot 
 
 The 1,024 × 1,024 grid now includes an outer ridge and a 16-unit solid engine border. Each corner has four spawn slots, a paved approach to a crossroad and a secondary route. The north and south crossroads meet the central highway. Pine Trail and Freight Road bypass the center to the west and east. The world map marks the new buildings in cream and the barns, workshops and depots in orange. Short dark lines mark entrances and bridge connections.
 
-| Area | Landmarks and routes |
+| Area on seed 173 | Landmarks and routes |
 | --- | --- |
 | Cedar Heights · NW | Apartments, clinic, parking garages, office, market, shop with upstairs flat and freight mezzanine in the Dense layout |
 | North Orchard · NE | Harvest tracks, packing conveyors, a two-story farmhouse and cold storage |
 | Blackwood Dairy · SW | Twin silos, milking stalls, a hayloft with two stairs and farmhouses |
-| Motor Works · SE | Hydraulic lifts, a garage roof linked to dispatch and loading sheds |
+| Motor Works · SE | Hydraulic lifts, a three-level garage linked to dispatch and loading sheds |
 | North campus | Classrooms, library and a gym cut-through west of the highway, wards and triage east of it |
 | Market square | Arcades, apartments over shops, a diner and two service courts |
 | Pine Trail | A ranger porch, saw sheds and a wooded bypass to the hangar at B |
 | Freight Road | Depot, loading sheds and two container cross-aisles leading to C |
+| North Ridge | Radio hut with a side door onto the school service road and a supply pickup behind the equipment bank |
+| South Woods | Timber shelter with a covered path between the two flanks of the market and supplies near the trail map |
+| Highway Gate | Raised toll arm, an inspection booth and a queue lane around the truck |
+| Helipad | Windsock over the hangar, a passage past the litters and a separate ambulance approach |
+| Rail Yard | Platform signals, two walk-through cars and a second track crossing west of the platform |
 
 Look for orange stair edges and floor numbers to find the upper routes. Most other buildings have ground-floor interiors with two opposing doors. Look for a small supply cabin south of Market Square and another among the containers on outer Freight Road. The upper walls and canopies on these small cabins are scenery.
 

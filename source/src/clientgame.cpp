@@ -1232,7 +1232,7 @@ void findplayerstart(playerent *d, bool mapcenter, int arenaspawn)
 #ifdef OUTBREAK_BROWSER_SOLO
     if(m_fourteam && ob_browser_map::rogues && !mapcenter && arenaspawn>=0 && arenaspawn<solo_pacts::PLAYERS)
     {
-        const auto &p=outbreak_layout::rogue_starts[arenaspawn];
+        const auto &p=outbreak_layout::active_starts().rogue[arenaspawn];
         d->o=vec(p.x,p.y,p.z+d->eyeheight);
         d->yaw=atan2f(512.f-p.y,512.f-p.x)/RAD+90;
         d->pitch=d->roll=d->movroll=d->effroll=0;

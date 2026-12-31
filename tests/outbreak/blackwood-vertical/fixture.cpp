@@ -115,3 +115,14 @@ extern "C" EMSCRIPTEN_KEEPALIVE float block_ray(float x,float y,float z,float en
     if(solo::visible(from,target)!=(end.dist(target)<.15f)) return -999;
     return end.z;
 }
+
+// A gunshot and infected sight must agree about cover in both directions.
+extern "C" EMSCRIPTEN_KEEPALIVE int block_sightline(float x,float y,float z,float u,float v,float h)
+{
+    const vec from(x,y,z),target(u,v,h);
+    vec end(target);
+    intersectgeometry(from,end);
+    sololoot::clipShot(from,end);
+    const bool open=end.dist(target)<.15f;
+    return solo::visible(from,target)==open ? int(open) : -1;
+}

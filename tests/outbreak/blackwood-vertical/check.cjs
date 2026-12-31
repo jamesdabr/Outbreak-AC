@@ -37,7 +37,24 @@ async function encounter(name,player,spawns,noise,drive) {
   assert.equal(game._match_init(0),1);
   ms=game._match_tick();
   const start=ms;
-  assert.equal(game._block_prepare(block.highway?0:1),block.nodes);
+  assert.equal(game._block_prepare(block.highway && !block.town ? 0 : 1),block.nodes);
+  function sightline(label,a,b,open){
+    for(const [start,end] of [[a,b],[b,a]])
+      assert.equal(game._block_sightline(...world(start),...world(end)),Number(open),label);
+  }
+  if(name==='parking'){
+    const x=block.gap;
+    sightline('bridge to landing',[0,0,16],[x+18,0,16],true);
+    sightline('core screens ramp turn',[0,0,16],[x+block.garage+6,-7,16],false);
+  }
+  if(name==='traverse' && block.name==='DINER'){
+    sightline('delivery flank',[24,-6,4.5],[12,block.depth+3,4.5],false);
+    sightline('serving hatch',[21,25,4.5],[21,37,4.5],true);
+  }
+  if(name==='traverse' && block.name==='TOWNHOUSE'){
+    sightline('upstairs street view',[36,9,16.5],[36,-9,16.5],true);
+    sightline('rear approach',[24,-6,4.5],[12,block.depth+3,4.5],false);
+  }
   if(name==='crossing') {
     for(const apex of [0,1])
       assert.equal(game._block_validate(apex),2*block.edges,'sweep every directed edge');
@@ -83,10 +100,10 @@ async function encounter(name,player,spawns,noise,drive) {
 }
 
 async function highway(){
-  // The five-unit crate sits beside a three-unit step. The same arrangement
-  // occurs ten times around Highway Gate. No sound or scripted target lock.
+  // The inspection lane and shelter replace two of the original stacks.
+  // Use every remaining stack, with no sound or scripted target lock.
   const top=[551,523,5];
-  assert(block.stacks.length>=10,'missing Highway crate stacks');
+  assert(block.stacks.length>=(block.town?8:10),'missing Highway crate stacks');
   for(const [name,player,walker] of [
     ...block.stacks.map(([x,y,z])=>['pile-'+x+'-'+y,[x,y,z],[x,y-9,0]]),
     ['crate',top,[540,523,0]],
@@ -113,7 +130,9 @@ async function highway(){
     if(name==='stack') assert(frames.some(f=>f.walker[2]===3),'use the lower crate');
   }
   // With both feet on the ground the crate must still block sight and damage.
-  const hidden=await encounter('hidden',[560,521,0],[[546,521,0]],null,
+  // Start opposite the middle of the crate so an idle patrol cannot
+  // walk past its corner during the observation window on another seed.
+  const hidden=await encounter('hidden',[560,523,0],[[546,523,0]],null,
                                f=>f.ms>=1500?'finish':null);
   assert(hidden.frames.every(f=>f.hp===100 && f.walker[2]===0 && f.focus===-1));
   // An investigation cue on the high perimeter wall must not grant wall climbing.
@@ -160,7 +179,50 @@ async function aisle(){
   }
 }
 
+async function traverse(name,start,checkpoints){
+  const path=checkpoints.slice();
+  await encounter(name,start,[],null,({player:[x,y,z]})=>{
+    if(Math.hypot(x-path[0][0],y-path[0][1])<=1.5){
+      assert(Math.abs(z-path[0][2])<.1,'wrong level at '+path[0]);
+      path.shift();
+      if(!path.length) return 'finish';
+    }
+    return Math.atan2(path[0][0]-x,y-path[0][1])*180/Math.PI;
+  });
+  assert.equal(path.length,0,block.name+' blocked before '+path[0]);
+}
+
+async function service(){
+  const diner=block.name==='DINER', x=block.stair;
+  const front=[24,-6,0],rear=[12,block.depth+3,0];
+  const flight=diner ? [[24,9,0],[x,9,0],[x,39,12],[21,39,12]]
+                     : [[24,15,0],[9,15,0],[9,30,0],[39,30,12],[39,15,12],[21,15,12]];
+  const kitchen=diner ? [[24,9,0],[14,9,0],[14,27,0],[13,39,0],[12,51,0]]
+                      : [[24,15,0],[9,15,0],[9,45,0],[12,45,0]];
+  await traverse('traverse',front,[...flight,...flight.slice(0,-1).reverse(),front]);
+  await traverse('back-door',front,[...kitchen,rear]);
+  for(const name of ['walker','apex']){
+    await pursue(name+'-up',flight.at(-1),front);
+    await pursue(name+'-rear',rear,front);
+    await pursue(name+'-down',front,flight.at(-1));
+  }
+}
+
+async function parkingRoute(){
+  const x=block.gap,u=x+block.garage;
+  const north=[u+6,32,0],turn=[u+6,-9,12],roof=[u+17,30,24],stairs=[x+29,24,24];
+  await traverse('parking',north,[turn,[u+17,-9,12],roof,stairs,
+    [x+29,-10,12],[x+18,-10,12],[x+18,-48,0]]);
+  for(const name of ['walker','apex']){
+    await pursue(name+'-ramp',turn,north);
+    await pursue(name+'-roof',roof,turn);
+    await pursue(name+'-street-to-roof',stairs,[x+18,-48,0]);
+  }
+}
+
 async function town(){
+  if(block.service) return service();
+  if(block.name==='DISPATCH') await parkingRoute();
   const linked=!!block.gap;
   const bx=linked?-block.gap-block.width:0, by=linked?-24:0;
   const at=(x,y,z)=>[bx+x,by+y,z];
@@ -171,15 +233,17 @@ async function town(){
   if(linked) path.push(at(21,24,12),[0,0,12],[g,0,12],garage);
   else if(block.name==='HAYLOFT') path.push(at(21,24,12),at(block.width+18,24,12),at(block.width+18,-12,0));
   else path.push(at(9,39,12),at(9,9,0),at(24,9,0),street);
-  await encounter('traverse',street,[],null,({player:[x,y,z]})=>{
-    if(Math.hypot(x-path[0][0],y-path[0][1])<=1.5){
-      assert(Math.abs(z-path[0][2])<.1,'wrong level at '+path[0]);
-      path.shift();
-      if(!path.length) return 'finish';
-    }
-    return Math.atan2(path[0][0]-x,y-path[0][1])*180/Math.PI;
-  });
-  assert.equal(path.length,0,block.name+' blocked before '+path[0]);
+  await traverse('traverse',street,path);
+  if(block.name==='HOSPITAL'){
+    const foot=at(39,block.depth+39,0),landing=at(39,block.depth+3,12);
+    await traverse('courtyard',foot,[landing,at(39,block.depth-9,12),landing,foot]);
+  }
+  for(const [i,[,,door,exit]] of (block.wings||[]).entries()){
+    const yard=at(exit+9,block.depth+block.extension+3,0);
+    const room=at(door+(i?9:3),block.depth+9,12);
+    await pursue('walker-wing-'+i,room,yard);
+    await pursue('apex-wing-'+i,room,yard);
+  }
   const hall=at(21,39,12), top=at(33,39,24);
   const cases=[['stairs',hall,street],['apex-stairs',hall,street],['down',street,hall]];
   if(block.floors===3) cases.push(['upper',top,hall],['apex-upper',top,hall],['return',hall,top]);
@@ -207,8 +271,8 @@ async function town(){
 async function main(){
   if(block.approaches) return approaches();
   if(block.aisle) return aisle();
-  if(block.town) return town();
   if(block.highway) return highway();
+  if(block.town) return town();
   // Offset the approach to keep the two crossing times aligned as the span varies.
   const crossing=await encounter('crossing',[G-12,0,12],[[0,-7-(G-36)/3,0]],[0,18,0],
     f=>f.player[0]<=-24?'finish':270);

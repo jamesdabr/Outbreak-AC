@@ -1,5 +1,6 @@
 """Build the Blackwood vertical navigation fixture and run headless checks."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import subprocess
@@ -20,7 +21,10 @@ def highway(folder):
     points, edges = site.routes()
     (folder/'block.cgz').write_bytes(site.encode())
     write_routes(folder/'block.routes', points, edges)
+    return dict(cover_cases(site), nodes=len(points))
 
+
+def cover_cases(site):
     def tall_crate(x, y):
         cell = site.cells[y][x]
         return cell[1] == 5 and cell[4] == checkpoint.CRATE
@@ -28,7 +32,7 @@ def highway(folder):
     # Find each stack in the generated district instead of copying its placement list.
     stacks = [[x+3, y+3, 5] for y in range(432, 592) for x in range(432, 592)
               if tall_crate(x, y) and not tall_crate(x-1, y) and not tall_crate(x, y-1)]
-    return dict(origin=[0,0], turns=0, nodes=len(points), highway=True, stacks=stacks)
+    return dict(name='cover',origin=[0,0],turns=0,highway=True,stacks=stacks)
 
 
 def main():
@@ -37,9 +41,12 @@ def main():
     parser.add_argument('--object-cache', type=Path)
     parser.add_argument('--town', type=int, help='test playable Blackwood districts for this seed')
     parser.add_argument('--density', choices=town.DENSITIES, default='dense')
+    parser.add_argument('--jobs', type=int, default=1, help='concurrent independent town fixtures')
     parser.add_argument('--matrix', action='store_true',
                         help='test three bridge spans in all four orientations')
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error('jobs must be positive')
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     build_fixture(HERE/'fixture.cpp', out/'vertical.cjs', (args.object_cache or out/'objects').resolve())
@@ -52,14 +59,26 @@ def main():
                 [(512,420),(458,546)], [(242,504),(320,558)], [(704,558),(704,444)]), strict=True):
             lots.append(dict(name='exit', origin=[x,y], turns=0,
                              approaches=[[a-x,b-y,0] for a,b in approaches]))
+        lots.append(cover_cases(site))
         terrain = site.encode()
-        for i,plan in enumerate(lots):
+        def check_lot(item):
+            i,plan = item
             folder = out/f"{plan['name'].lower()}-{i}"
             folder.mkdir(exist_ok=True)
             (folder/'block.cgz').write_bytes(terrain)
             write_routes(folder/'block.routes',points,graph)
             (folder/'block.json').write_text(json.dumps(dict(plan,town=True,nodes=len(points))))
-            subprocess.run(['node', str(HERE/'check.cjs'), str(folder), str(out)], check=True)
+            result = subprocess.run(['node', str(HERE/'check.cjs'), str(folder), str(out)],
+                                    stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+            (folder/'encounters.log').write_text(result.stdout)
+            if result.returncode:
+                print(folder.name, result.stdout[-1500:], flush=True)
+                return folder.name
+            print(folder.name,'passed',flush=True)
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            failed = list(filter(None,pool.map(check_lot,enumerate(lots))))
+        if failed:
+            raise SystemExit('Failed town encounters: '+', '.join(failed))
         return
     layouts = [(48,0,STEP//2,out), (0,0,0,out/'highway')]
     if args.matrix:
