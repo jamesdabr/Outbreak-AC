@@ -2,6 +2,8 @@
 // includes driver waits and is not a measurement of GPU execution time.
 const BlackwoodGraphics = (() => {
   const stages=['simulation/audio','visibility','terrain/sky','props','characters','items','effects/HUD','aim ray'];
+  const directorStages=['population and routes','spawn search','wave plan','placement','report and HUD'];
+  const directorCosts=(values,count=1)=>directorStages.map((s,i)=>s+' '+(values[i]/count).toFixed(1)).join(' | ')+' ms';
   function bucket() {
     return {count:0,elapsed:0,within:0,slow:0,miss:0,max:0,ms:new Uint32Array(501),
       lod:new Uint32Array(4),costs:new Float64Array(stages.length),draws:0,vertices:0,models:0,rejected:0};
@@ -37,6 +39,7 @@ const BlackwoodGraphics = (() => {
   function create() {
     const all=bucket(), angles=[bucket(),bucket(),bucket()], spikes=[];
     const crowds=Array.from({length:5},bucket), offers=bucket();
+    const searches={count:0,costs:new Float64Array(directorStages.length)};
     let prev=null, windowMs=0, count=0, peak=0, pending=null;
     function reset() { prev=pending=null; windowMs=count=peak=0; }
     function director(world,accepted) {
@@ -47,6 +50,12 @@ const BlackwoodGraphics = (() => {
         if(order.kind==='Redirect') pending.redirects++;
         else pending.spawns++;
       }
+    }
+    function directorTiming(scanning,...costs) {
+      if(!pending) return; // Hidden tab or a finished round.
+      if(!pending.costs) pending.costs=costs;
+      else for(let i=0;i<costs.length;i++) pending.costs[i]+=costs[i];
+      pending.scanning ||= scanning;
     }
     function frame(f) {
       const old=prev;
@@ -61,6 +70,10 @@ const BlackwoodGraphics = (() => {
         add(crowds[n===0?0:n<8?1:n<16?2:n<40?3:4],dt,old);
       }
       if(old.director?.sites) add(offers,dt,old);
+      if(old.director?.scanning) {
+        searches.count++;
+        for(let i=0;i<directorStages.length;i++) searches.costs[i]+=old.director.costs[i];
+      }
       // Keep the worst sample from each of twelve distinct seconds.
       if(dt>20 && (spikes.length<12 || dt>spikes[spikes.length-1].dt)) {
         const second=Math.floor(old.time/1000);
@@ -94,6 +107,8 @@ const BlackwoodGraphics = (() => {
       }
       crowds.forEach((b,i)=>workload('Infected submitted '+['0','1–7','8–15','16–39','40+'][i],b));
       workload('Director offered spawn sites',offers);
+      if(searches.count) lines.push('Director CPU within simulation/audio · '+searches.count+
+        (searches.count===1?' frame':' frames')+' with a spawn search · mean '+directorCosts(searches.costs,searches.count));
       if(spikes.length) lines.push('Slow frames by elapsed time · near aim is a model estimate, not a confirmed cause');
       for(const {second,dt,f} of spikes) {
         const i=f.costs.indexOf(Math.max(...f.costs));
@@ -103,11 +118,12 @@ const BlackwoodGraphics = (() => {
           ' yaw '+Math.round(f.yaw)+'° pitch '+Math.round(f.pitch)+'° · '+f.draws+' terrain draws, '+f.vertices+' vertices, '+
           f.models+' models · near aim '+(f.model||'none')+' · '+f.infected+' infected · submitted by detail '+(f.lod||[]).join('/')+
           ' · simulation/audio '+f.costs[0].toFixed(1)+' ms · characters '+f.costs[4].toFixed(1)+' ms'+
-          (f.director?' · sites '+f.director.sites+' · spawns '+f.director.spawns+' · redirects '+f.director.redirects:''));
+          (f.director?' · sites '+f.director.sites+' · spawns '+f.director.spawns+' · redirects '+f.director.redirects:'')+
+          (f.director?.costs?'\n  Director CPU within simulation/audio · '+directorCosts(f.director.costs):''));
       }
       return lines.join('\n');
     }
-    return {reset,frame,director,summary};
+    return {reset,frame,director,directorTiming,summary};
   }
   return {create};
 })();

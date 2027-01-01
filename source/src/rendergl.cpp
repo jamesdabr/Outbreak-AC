@@ -959,6 +959,9 @@ void drawminimap(int w, int h)
 
 void cleanupgl()
 {
+#ifdef OUTBREAK_BROWSER_SOLO
+    solo_town::cleanup();
+#endif
     if(reflecttex) glDeleteTextures(1, &reflecttex);
     if(refracttex) glDeleteTextures(1, &refracttex);
     if(minimaptex) glDeleteTextures(1, &minimaptex);

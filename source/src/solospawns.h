@@ -30,6 +30,7 @@ namespace spawn_sites
     {
         vec eye[SURVIVORS+1];
         int ids[SURVIVORS+1], count = 0;
+        int ordered[SURVIVORS][SURVIVORS+1];
         void collect()
         {
             count = 0;
@@ -42,6 +43,26 @@ namespace spawn_sites
                 ids[count++] = i;
             }
             if(camera1) { eye[CAMERA] = camera1->o; ids[count++] = CAMERA; }
+            // A nearby squadmate often sees a site hidden from its owner.
+            // Prepare the observer order once per wave, not once per site.
+            loopi(count)
+            {
+                const int owner=ids[i];
+                if(owner==CAMERA) continue;
+                int *order=ordered[owner];
+                loopj(count)
+                {
+                    const int id=ids[j];
+                    const float distance=eye[owner].squareddist(eye[id]);
+                    int k=j;
+                    while(k && eye[owner].squareddist(eye[order[k-1]])>distance)
+                    {
+                        order[k]=order[k-1];
+                        --k;
+                    }
+                    order[k]=id;
+                }
+            }
         }
     };
 
@@ -51,7 +72,41 @@ namespace spawn_sites
     enum { SLOPES = 9, BATCH = 192 };
     static uchar hints[MAX_NODES][4][SLOPES];
     static int prepared;
-    static void reset() { prepared = 0; }
+
+    // Generated towns have immutable terrain. Store two bits per axis for
+    // each plane across the entire street-level height band. Zero means the
+    // answer depends on height or shape and we must inspect the real cells.
+    enum { MAP_LIMIT = 1024, LOW = 2, HIGH = 8, OPEN = 1, BLOCKED = 2 };
+    static uchar streets[MAP_LIMIT][MAP_LIMIT];
+    static int rows;
+    static void reset() { prepared = rows = 0; }
+
+    static int ground(const sqr *q)
+    {
+        if(SOLID(q)) return BLOCKED;
+        if(q->type!=SPACE) return 0;
+        if(q->ceil<LOW || q->floor>HIGH) return BLOCKED;
+        return q->floor<=LOW && q->ceil>=HIGH ? OPEN : 0;
+    }
+
+    static int face(int a, int b)
+    {
+        // Both cells must be open. One solid cell is enough to block.
+        return ((a|b)&BLOCKED) ? BLOCKED : (a&b);
+    }
+
+    static void prepareStreets(int now)
+    {
+        if(ssize>MAP_LIMIT || rows==ssize) return;
+        const int end=min(rows+16,min(now,5000)*ssize/5000);
+        // The outermost row and column are outside every legal ray.
+        if(!rows) rows=1;
+        for(; rows<end; ++rows) for(int x=1; x<ssize; ++x)
+        {
+            const int here=ground(S(x,rows));
+            streets[rows][x]=face(here,ground(S(x-1,rows))) | (face(here,ground(S(x,rows-1)))<<2);
+        }
+    }
 
     static bool wall(int x, int y, float z)
     {
@@ -63,6 +118,7 @@ namespace spawn_sites
     // up in a single frame or hold a wave while a slow client finishes.
     static void prepare(int now)
     {
+        if(layered) { prepareStreets(now); return; }
         if(prepared==nodecount) return;
         const int end = min(prepared+BATCH, min(now,5000)*nodecount/5000);
         for(; prepared<end; ++prepared)
@@ -86,7 +142,7 @@ namespace spawn_sites
     // Once cover hints run out, an unobstructed street needs no full hit
     // reconstruction. Check precisely the same two cells per integer plane
     // as intersectgeometry. Delegate corners, slopes and endpoint tolerance.
-    static bool street(const vec &from, const vec &to)
+    template<bool groundLevel> static bool street(const vec &from, const vec &to)
     {
         const vec delta=vec(to).sub(from);
         loop(axis,2)
@@ -94,8 +150,7 @@ namespace spawn_sites
             const float start=axis ? from.y : from.x, span=axis ? delta.y : delta.x;
             if(fabsf(span)<NEARZERO) return visible(from,to);
             const int direction=span<0 ? -1 : 1;
-            int plane=int(start);
-            loopi(int(fabsf(span))+1)
+            for(int i=0, plane=int(start); i<=int(fabsf(span)); ++i, plane+=direction)
             {
                 const float t=(plane-start)/span;
                 if(t>1) break;
@@ -104,6 +159,12 @@ namespace spawn_sites
                     const int x=axis ? int(from.x+delta.x*t) : plane;
                     const int y=axis ? plane : int(from.y+delta.y*t);
                     if(OUTBORD(x,y)) return visible(from,to);
+                    if(groundLevel)
+                    {
+                        const int mask=streets[y][x]>>(axis*2);
+                        if(mask&OPEN) continue;
+                        if((mask&BLOCKED) && fabsf(span)*(1-t)>=1) return false;
+                    }
                     const float z=from.z+delta.z*t;
                     loop(k,2)
                     {
@@ -114,8 +175,13 @@ namespace spawn_sites
                         return false;
                     }
                 }
-                plane+=direction;
             }
+        }
+        if(layered)
+        {
+            vec end(to);
+            sololoot::clipShot(from,end);
+            return end.dist(to)<.15f;
         }
         return true;
     }
@@ -123,7 +189,7 @@ namespace spawn_sites
     // Probe the actual integer planes used by intersectgeometry. Leave
     // room at both ends for rounding and the 0.15 visibility tolerance.
     // A stale hint can only cause a miss and a normal trace.
-    static bool probe(int node, const vec &from, const vec &to)
+    template<bool groundLevel> static bool probe(int node, const vec &from, const vec &to)
     {
         const vec delta = vec(to).sub(from);
         const bool y = fabsf(delta.y) > fabsf(delta.x);
@@ -135,25 +201,41 @@ namespace spawn_sites
             {
                 const vec pos = vec(delta).mul((plane-start)/span).add(from);
                 const int cx = y ? int(pos.x) : plane, cy = y ? plane : int(pos.y);
+                if(groundLevel)
+                {
+                    const int mask=streets[cy][cx]>>(y ? 2 : 0);
+                    if(mask&BLOCKED) return true;
+                    if(mask&OPEN) return false;
+                }
                 return !OUTBORD(cx,cy) && (wall(cx,cy,pos.z) || wall(cx-(y ? 0 : 1),cy-(y ? 1 : 0),pos.z));
             };
-            if(node<prepared)
+            if(node>=0 && node<prepared)
             {
                 const int side = (y ? 2 : 0)+(span>0);
                 const int slope = int(4.5f-4*(y ? delta.x : delta.y)/fabsf(span));
                 const int d = hints[node][side][slope];
                 if(d && d<=length-3 && intersects(int(y ? to.y : to.x)-dir*d)) return false;
             }
-            for(int step=4; step<length-1; step+=4)
-                if(intersects(int(start)+step*dir)) return false;
-            return street(from,to);
+            // Probe wide cover first on long rays. Interleave the remaining
+            // planes before falling back to the exact street and hull checks.
+            const int stride = length>96 ? 16 : 4;
+            for(int first=stride; first>0; first-=4)
+                for(int step=first; step<length-1; step+=stride)
+                    if(intersects(int(start)+step*dir)) return false;
+            return street<groundLevel>(from,to);
         }
         return visible(from,to);
     }
 
+    static bool probe(int node, const vec &from, const vec &to)
+    {
+        if(layered && rows==ssize && from.z>=LOW && from.z<=HIGH && to.z>=LOW && to.z<=HIGH)
+            return probe<true>(node,from,to);
+        return probe<false>(node,from,to);
+    }
+
     static bool sees(int node, const vec &from, const vec &to)
     {
-        if(layered) return visible(from,to);
         const bool result=probe(node,from,to);
 #ifdef OUTBREAK_CHECK_SPAWNS
         if(result!=visible(from,to)) fatal("Spawn sight mismatch at node %d",node);
@@ -176,16 +258,13 @@ namespace spawn_sites
         loopi(POOL) if(zombie(i).hp)
         {
             const vec &o = zombie(i).o;
-            const int x = int(o.x)/STEP, y = int(o.y)/STEP;
-            for(int a=max(0,x-1); a<=min(int(SIDE)-1,x+1); ++a)
-                for(int b=max(0,y-1); b<=min(int(SIDE)-1,y+1); ++b)
-                    for(int n=grid[a][b]-1; n>=0; n=below[n]-1)
-                    {
-                        if(layered && nodes[n].z!=2) continue;
-                        vec point(nodes[n]);
-                        point.z = 6;
-                        if(o.squareddist(point)<5*5) safety[n] = -1;
-                    }
+            nearby(o,1,[&](int n)
+            {
+                if(layered && nodes[n].z!=2) return;
+                vec point(nodes[n]);
+                point.z = 6;
+                if(o.squareddist(point)<5*5) safety[n] = -1;
+            });
         }
     }
 
@@ -209,9 +288,8 @@ namespace spawn_sites
                 if(gap<105) result = 1;
             }
             if(marching && result==1) return false;
-            if(result>0 && sees(node,present.eye[owner],point)) result = -1;
             for(int i=0; result>0 && i<present.count; ++i)
-                if(present.ids[i]!=owner && sees(node,present.eye[present.ids[i]],point)) result = -1;
+                if(sees(node,present.eye[present.ordered[owner][i]],point)) result = -1;
             safety[node] = result;
         }
         return safety[node] >= (marching ? 2 : 1);

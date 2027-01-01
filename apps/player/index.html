@@ -439,8 +439,8 @@ dialog button+button{margin-left:2em}
 <form method="dialog"><div class="tag">VS CPU</div><h2>Settings</h2>
 <label>Mouse sensitivity <output id="value">3</output><input type="range" id="sense" min="0.5" max="10" value="3" step="0.5"></label>
 <label><input type="checkbox" id="high" checked> High resolution (1280 × 720)</label>
-<!-- local:start -->
 <label><input type="checkbox" id="showFps"> Show Blackwood FPS and frame time</label>
+<!-- local:start -->
 <label><input type="checkbox" id="cues" checked> Predator encounter sounds</label>
 <!-- local:end -->
 <label>Gunfire volume <output id="gunLevel"></output><input type="range" id="gunVolume" min="0" max="100" value="65"></label>
@@ -448,15 +448,14 @@ dialog button+button{margin-left:2em}
 <label>Music volume <output id="musicLevel"></output><input type="range" id="volume" min="0" max="100" value="45"></label>
 <!-- local:start -->
 <label>Preview soundtrack<select id="tracks"></select></label>
-<button type="button" id="logs">Director logs</button><!-- local:end -->
+<!-- local:end -->
+<button type="button" id="logs">Director logs</button>
 <button>Done</button></form>
 </dialog>
-<!-- local:start -->
-<dialog id="history"><form method="dialog"><div class="tag">Director logs · last five local rounds</div>
+<dialog id="history"><form method="dialog"><div class="tag">Director logs · Last five VS CPU rounds on this browser</div>
 <select id="rounds" aria-label="Round"></select><textarea id="log" aria-label="Director decisions" readonly></textarea>
 <button type="button" id="copyLog">Copy log</button><button>Done</button></form>
 </dialog>
-<!-- local:end -->
 <dialog id="results" closedby="none"><div class="tag">Round over</div><h2 id="result"></h2><p id="outcome"></p><div id="afterAction"></div><button id="return">Back to menu</button>
 </dialog>
 <section id="game" hidden>
@@ -787,6 +786,7 @@ var Module = {
     predatorCue('Brute',[0,1,5][cue],volume);
   },
   onShotSound: Gunfire.play,
+  onDirectorTiming: Field.directorTiming,
   onGraphics(...args) {
     if(ready && !failed) {
       Field.renderFrame(...args);

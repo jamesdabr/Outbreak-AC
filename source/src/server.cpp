@@ -5319,6 +5319,11 @@ void serverslice(uint timeout)   // main server update, called from cube main lo
     }
 #endif
 
+#ifdef OUTBREAK_BROWSER_SOLO
+    // One immutable geometry index for pickups, movement, combat and the
+    // Director. The match authority already owns an enclosing batch.
+    solo_collision_batch collisions;
+#endif
     if(m_fourteam && sg->gamemillis >= outbreak_round::DURATION_MS) updateoutbreakround();
     if(sg->minremain > 0 && !sg->sispaused)
     {

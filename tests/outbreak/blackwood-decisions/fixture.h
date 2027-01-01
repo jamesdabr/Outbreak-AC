@@ -14,7 +14,12 @@ using std::min; using std::max; using std::clamp; using std::swap;
 using uchar = unsigned char;
 constexpr float RAD=3.14159265359f/180;
 constexpr int MAXCLIENTS=64, ENT_PLAYER=0, ENT_CAMERA=2, CS_ALIVE=0, ST_EMPTY=0;
-enum {ANIM_CROUCH_WALK, ANIM_RUN, ANIM_JUMP, ANIM_PAIN, ANIM_IDLE};
+enum {ANIM_CROUCH_WALK, ANIM_RUN, ANIM_JUMP, ANIM_PAIN, ANIM_IDLE, ANIM_LAND};
+// Synthetic decision scenarios have a single flat terrain floor.
+constexpr int SPACE=0;
+struct sqr { int type=SPACE, floor=0, ceil=127; };
+static const sqr *S(int,int) { static const sqr ground; return &ground; }
+static bool OUTBORD(int x,int y) { return x<0 || y<0 || x>=1024 || y>=1024; }
 constexpr bool m_fourteam=true;
 #define loopi(n) for(int i=0;i<(n);++i)
 #define loopj(n) for(int j=0;j<(n);++j)

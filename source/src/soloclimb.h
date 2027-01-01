@@ -1,12 +1,12 @@
-// Local movement over low, solid Blackwood cover. A deck, a player's head
+// Local movement over solid Blackwood terrain. A deck, a player's head
 // and an airborne target have no matching terrain floor under their feet.
 namespace walker_climb
 {
-    enum { MAX_TOP = 8, PULL_MS = 900, DROP_MS = 450 };
+    enum { MAX_PULL = 8, PULL_MS = 900, DROP_MS = 450, APPROACH = 18 };
 
     static bool support(const vec &p, float radius, float height)
     {
-        if(height<0 || height>MAX_TOP) return false;
+        if(height<0) return false;
         for(int y=int(p.y-radius); y<=int(p.y+radius); ++y)
             for(int x=int(p.x-radius); x<=int(p.x+radius); ++x)
             {
@@ -17,11 +17,66 @@ namespace walker_climb
         return false;
     }
 
-    static bool approaching(const infected &w)
+    // Estimate the highest floor under the same footprint physics will use.
+    // Only accept a continuous uphill line. Movement still checks the actual
+    // hulls, other actors and the vertical sweep before committing a pull.
+    static bool ascent(const infected &w, const vec &from, float feet)
     {
-        return ob_browser_map::checkpoint && w.kind==WALKER &&
-            w.targetFloor>w.o.z-w.eyeheight+1.25f && vec(w.target).sub(w.o).sqrxy()<=12*12 &&
-            support(w.target,1.1f,w.targetFloor);
+        vec step = vec(w.target).sub(from);
+        step.z = 0;
+        const int count = max(1,int(ceilf(step.magnitude()*2)));
+        step.div(float(count));
+        vec p(from);
+        loopi(count)
+        {
+            p.add(step);
+            int top = -128, ceiling = 127;
+            for(int y=int(p.y-w.radius); y<=int(p.y+w.radius); ++y)
+                for(int x=int(p.x-w.radius); x<=int(p.x+w.radius); ++x)
+                {
+                    if(OUTBORD(x,y)) return false;
+                    const sqr *s = S(x,y);
+                    if(s->type!=SPACE) return false;
+                    top = max(top,int(s->floor));
+                    ceiling = min(ceiling,int(s->ceil));
+                }
+            if(top<feet || top>feet+MAX_PULL || top>w.targetFloor || ceiling-top<6) return false;
+            feet = top;
+        }
+        return fabsf(feet-w.targetFloor)<=1.25f;
+    }
+
+    // The street graph stops at the foot of a bank. Its nearest point in
+    // space can be against the sheer back. Find an actual ascent instead.
+    enum { NORMAL = -2, DIRECT = -1 };
+    static int approach(const infected &w)
+    {
+        if(!ob_browser_map::checkpoint || w.kind!=WALKER || w.targetFloor<=1.25f ||
+           !support(w.target,1.1f,w.targetFloor)) return NORMAL;
+        if(vec(w.o).sub(w.target).sqrxy()<=APPROACH*APPROACH &&
+           ascent(w,w.o,w.o.z-w.eyeheight)) return DIRECT;
+
+        // A pack hearing the same shot can share the static terrain probes.
+        // Keep two approaches so they needn't all aim for the same corner.
+        static int scanned=-1, entry, alternate;
+        static vec foot;
+        const vec target(w.target.x,w.target.y,w.targetFloor);
+        if(scanned!=sg->gamemillis || foot!=target)
+        {
+            scanned=sg->gamemillis;
+            foot=target;
+            entry=alternate=NORMAL;
+            float best=APPROACH*APPROACH, second=best;
+            horde_routes::nearby(target,APPROACH/horde_routes::STEP,[&](int n)
+            {
+                if(nodes[n].z!=2) return;
+                const float d=vec(nodes[n]).sub(target).sqrxy();
+                if(d>=second || !ascent(w,nodes[n],0)) return;
+                if(d<best) { second=best; alternate=entry; best=d; entry=n; }
+                else { second=d; alternate=n; }
+            });
+        }
+        return alternate>=0 && ((&w-&zombie(0))&1) ? alternate : entry;
     }
 
     // Probe only the failed movement increment. The body must fit at the
@@ -30,7 +85,8 @@ namespace walker_climb
     {
         if(!ob_browser_map::checkpoint || w.kind!=WALKER) return false;
         const float feet = w.o.z-w.eyeheight;
-        const bool up = approaching(w);
+        const bool up = w.waypoint<0 && w.targetFloor>feet+1.25f &&
+            vec(w.target).sub(w.o).sqrxy()<=APPROACH*APPROACH && support(w.target,1.1f,w.targetFloor);
         if(!up && (feet<2 || !support(w.o,w.radius,feet))) return false;
 
         const vec start(w.o);
@@ -40,7 +96,7 @@ namespace walker_climb
         w.o = start;
         const float top = end.z-w.eyeheight;
         if(blocked || !support(end,w.radius,top) || walker_grid::blocker(w,end,0,true)) return false;
-        if(up ? top<=feet+1.25f || top>w.targetFloor+.05f : top>=feet-1.25f) return false;
+        if(up ? top<=feet+1.25f || top>feet+MAX_PULL || top>w.targetFloor+.05f : top>=feet-1.25f) return false;
 
         // Check the entire vertical path before starting, including thin
         // obstacles between the start and the top of a tall vehicle.

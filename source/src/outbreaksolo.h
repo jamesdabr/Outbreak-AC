@@ -22,26 +22,34 @@ namespace solo
     static vector<short> incoming;
     static short queue[MAX_NODES];
 
+    #include "soloroutegrid.h"
+
     struct route
     {
         int target, avoided = -1;
         bool reversed = false;
-        vector<short> next;
+        vector<short> next, frontier;
+        int head = 0, tail = 0;
         route() : target(-1) {}
 
         int step(int here, int goal, int avoid = -1, bool reverse = false)
         {
-            if(target == goal && avoided == avoid && reversed == reverse) return next[here];
-            target = goal;
-            avoided = avoid;
-            reversed = reverse;
-            if(next.empty()) next.pad(nodecount);
-            loopi(nodecount) next[i] = -1;
-            next[goal] = goal;
-            queue[0] = goal;
-            for(int head = 0, tail = 1; head < tail; ++head)
+            if(target != goal || avoided != avoid || reversed != reverse)
             {
-                int at = queue[head];
+                target = goal;
+                avoided = avoid;
+                reversed = reverse;
+                if(next.empty()) { next.pad(nodecount); frontier.pad(nodecount); }
+                loopi(nodecount) next[i] = -1;
+                next[goal] = frontier[0] = goal;
+                head = 0;
+                tail = 1;
+            }
+            // A nearby pursuer needs only the first few layers. Finish each
+            // adjacency list so later requests resume the same FIFO search.
+            while(next[here] < 0 && head < tail)
+            {
+                int at = frontier[head++];
                 for(int j = offsets[at]; j < offsets[at+1]; ++j)
                 {
                     // Reverse the tie-break only. Both searches still take
@@ -49,7 +57,7 @@ namespace solo
                     int from = incoming[reverse ? offsets[at]+offsets[at+1]-1-j : j];
                     if(next[from] >= 0 || from == avoid) continue;
                     next[from] = at;
-                    queue[tail++] = from;
+                    frontier[tail++] = from;
                 }
             }
             return next[here];
@@ -132,6 +140,7 @@ namespace solo
             layered = true;
             break;
         }
+        horde_routes::index();
         ready = true;
     }
 
@@ -141,6 +150,20 @@ namespace solo
         center.z += 2;
         float best = 1e10f;
         int choice = 0;
+        if(layered)
+        {
+            // No point outside these cells can be closer than two cell
+            // widths. Preserve the full scan's node-id tie break at forks.
+            using namespace horde_routes;
+            nearby(center,2,[&](int n)
+            {
+                const float d=center.squareddist(nodes[n]);
+                if(d<best || (d==best && n<choice)) { best=d; choice=n; }
+            });
+            if(best<4*STEP*STEP) return choice;
+            // An equally distant, earlier node may lie outside the grid window.
+            best=1e10f;
+        }
         loopi(nodecount)
         {
             float distance = center.squareddist(nodes[i]);
@@ -154,7 +177,11 @@ namespace solo
         vec end(to);
         intersectgeometry(from, end);
         // Raised decks use native CLIP volumes, outside the terrain ray.
-        if(layered) sololoot::clipShot(from,end);
+        if(layered)
+        {
+            if(end.dist(to)>=.15f) return false;
+            sololoot::clipShot(from,end);
+        }
         return end.dist(to) < .15f;
     }
 
@@ -1082,7 +1109,6 @@ namespace solo
             return;
         }
         if(!ready) load();
-        solo_collision_batch collisions;
         const int now = sg->gamemillis;
         if(solo_director::enabled())
         {

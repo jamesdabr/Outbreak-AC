@@ -5,6 +5,8 @@
 #include "solodetail.h"
 #include <emscripten/emscripten.h>
 
+namespace solo_town { void load(); }
+
 namespace solo_render
 {
     // Stain individual actors without touching shared skins or pose buffers.
@@ -66,6 +68,7 @@ namespace solo_render
         int draws, models, rejected, infected[4];
         float nearest;
         string model;
+        int townVertices;
 
         Quality infectedQuality(const vec &foot, float distance, bool predator, bool crawler,
                                 bool priority, int clip) const
@@ -91,7 +94,7 @@ namespace solo_render
             active = ob_browser_map::checkpoint && !minimap && !editmode;
             if(!active) return;
             if(squads) crowd.observe(infected[0]+infected[1]+infected[2]+infected[3],lastmillis);
-            draws = models = rejected = 0;
+            draws = models = rejected = townVertices = 0;
             loopi(4) infected[i] = 0;
             nearest = 1e9f;
             model[0] = 0;

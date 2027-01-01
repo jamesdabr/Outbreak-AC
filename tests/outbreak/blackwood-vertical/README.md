@@ -32,11 +32,11 @@ Can an occupied street run below a usable bridge, and can infected reach a survi
 
 ## Highway Gate cover
 
-The harness also runs 18 encounters on the normal Blackwood map and saves their traces under `highway/`. A Walker starts on clear ground north of each of the ten crate stacks and must damage a stationary survivor on top. At the stack near the east cabin, the first hit took 2.75 seconds from the tall side and 3.90 seconds via the lower crate. These times include approach, climbing and attack windup. An exposed survivor at the edge could be hit from below in 1.60 seconds.
+The harness also runs cover encounters on the normal Blackwood map and saves their traces under `highway/`. A Walker starts on clear ground north of each crate stack and must damage a stationary survivor on top. Tests also cover the truck, climbing down, a concealed survivor behind a stack and eight Walkers competing for space.
 
-The other cases cover the truck, climbing down, eight Walkers competing for space, a concealed survivor behind the stack and an 11-unit perimeter wall. The crowd must reach the survivor without overlapping or snapping off the ledge. The wall must stop a pursuing Walker even with a sound cue on top.
+On the south Highway Approach bank, a survivor waits on the crest or halfway up. Test the low slope, the dirt cut, the 11-unit back wall and a pack of eight starting together behind the bank. The pack must round the bank and climb without overlapping or snapping to the top. The west perimeter guard checks that a sound on top cannot grant an immediate pull up a sheer wall. On layered towns, 512 samples compare indexed routes, shot impacts and spawn visibility against full searches.
 
-When adding standable cover, test a stationary survivor in the center and on the lip from several approaches. Walkers can pull up onto solid terrain with a top up to eight units above street level and six units of headroom. The body must clear the face and landing. Each pull takes 900 ms and a drop takes 450 ms. For higher floors, suspended decks or models without terrain support, give infected a route via stairs or ramps and verify they can land a hit. Otherwise keep the surface inaccessible to survivors.
+When adding standable cover, test a stationary survivor in the center and on the lip from several approaches. Walkers can pull up to eight units **per pull** onto solid terrain with six units of headroom. The body must clear the face and landing. Each pull takes 900 ms and a drop takes 450 ms. For higher floors, suspended decks or models without terrain support, give infected a route via stairs or ramps and verify they can land a hit. Otherwise keep the surface inaccessible to survivors.
 
 ## Bridge and building results
 

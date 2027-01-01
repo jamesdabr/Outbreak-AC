@@ -979,6 +979,11 @@ void zapplayer(playerent *&d)
 void movelocalplayer()
 {
     if(ispaused && player1->state == CS_ALIVE) return;
+#ifdef OUTBREAK_BROWSER_SOLO
+    // A long frame can require many physics substeps. Share the spatial
+    // index across them, after incoming map changes have been processed.
+    solo_collision_batch collisions;
+#endif
     if(!player1->allowmove())
     {
         if(lastmillis-player1->lastpain<2000)

@@ -106,6 +106,48 @@ extern "C" EMSCRIPTEN_KEEPALIVE int block_focus(int slot)
     return slot>0 && slot<=solo::POOL ? solo::zombie(slot-1).focus : -1;
 }
 
+// Compare the accelerated player/Director queries against exhaustive searches
+// on the actual packed town, including long diagonals and sector boundaries.
+extern "C" EMSCRIPTEN_KEEPALIVE int block_queries()
+{
+    using namespace solo;
+    const int samples=512;
+    vec starts[samples], ends[samples], hits[samples];
+    loopi(samples)
+    {
+        const vec &node=nodes[(i*137)%nodecount];
+        vec &p=starts[i], &q=ends[i];
+        p=node;
+        p.x+=i%2 ? 3 : -3;
+        p.y+=i%3 ? 3 : 0;
+        p.z+=2.2f;
+        q=nodes[(i*239+17)%nodecount];
+        q.z=6;
+        if(i%8==0) { p=vec(64,64,6); q=vec(960,960,6); }
+        if(i%8==1) p.x=q.x;
+        if(i%8==2) p.y=q.y;
+        hits[i]=q;
+        sololoot::clipShot(p,hits[i]);
+        int expected=-1;
+        float best=1e10f;
+        loopj(nodecount)
+        {
+            float d=p.squareddist(nodes[j]);
+            if(d<best) { best=d; expected=j; }
+        }
+        if(nearest(vec(p.x,p.y,p.z-2))!=expected) return -1;
+    }
+    solo_collision_batch batch;
+    loopi(samples)
+    {
+        vec hit=ends[i];
+        sololoot::clipShot(starts[i],hit);
+        if(hit.dist(hits[i])>.001f) return -2;
+        if(spawn_sites::sees((i*239+17)%nodecount,starts[i],ends[i])!=visible(starts[i],ends[i])) return -3;
+    }
+    return samples;
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE float block_ray(float x,float y,float z,float endZ)
 {
     const vec from(x,y,z),target(x,y,endZ);

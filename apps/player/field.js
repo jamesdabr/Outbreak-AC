@@ -383,7 +383,7 @@ const Field = (() => {
   function report({state,world,decisions,accepted,caps}) {
     if(!match) match={start:Date.now(),rogues:state.rogues,build:buildInfo(),seed:state.seed,rolls:state.rolls,caps,outcome:'Interrupted',log:[],omitted:0};
     if(match.outcome!=='Interrupted') return;
-    if(!state.rogues && !document.hidden) graphics.director(world,accepted);
+    if(!document.hidden) graphics.director(world,accepted);
     telemetry.report({state,world,decisions,accepted,caps});
     match.time=state.timeMs;
     showScore(state.phase==='Results');
@@ -490,5 +490,5 @@ const Field = (() => {
     };
     el('history').showModal();
   }
-  return {buildInfo,renderFrame,update,trimSquad,mate,shot,report,history,options,extraction,run,runEvent,cpu:telemetry.cpu,event:telemetry.event,loadout:telemetry.loadout};
+  return {buildInfo,renderFrame,directorTiming:graphics.directorTiming,update,trimSquad,mate,shot,report,history,options,extraction,run,runEvent,cpu:telemetry.cpu,event:telemetry.event,loadout:telemetry.loadout};
 })();

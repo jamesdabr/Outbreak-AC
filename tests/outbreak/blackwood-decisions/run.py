@@ -74,7 +74,7 @@ def build(tmp):
          ('static bool inreach(const infected &w,','static void bruteSound('))
     emit('movement','outbreaksolo.h',('static bool advance(farmhand_actor &actor,', 'static void driveescorts('))
     emit('control','solocontrol.h',('struct restraint\n','static void releasehold('))
-    emit('grid','solopressure.h',('enum { STEP =','struct routes'),('static int node(', 'static void sample('))
+    emit('grid','solopressure.h',('static int node(', 'static void sample('))
     emit('tree','outbreaksolo.h',('static bool hasrounds(client &c)','static void movefarmhand('))
     compiler = os.environ.get('CXX','g++')
     flags = ['-std=c++17','-O1','-g','-DOUTBREAK_BROWSER_SOLO','-I',str(src),'-I',str(tmp)]

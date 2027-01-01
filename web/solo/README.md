@@ -71,7 +71,7 @@ A pale X confirms a hit. A larger orange-red X confirms a headshot. Your firearm
 | Brute | 350 | Takes 25% less frontal firearm body damage, rounded down |
 | Apex | 1,200 | Calls in nearby infected, knocks survivors back for 40 damage within nine units and speeds up after a slam |
 
-**High ground buys time.** A Walker takes 0.9 seconds to pull itself up each ledge on a crate stack or truck. Stand too close to the edge and it can swipe your feet from below. Back away from the lip and keep a way down open.
+**High ground buys time.** A Walker takes 0.9 seconds to pull itself up each ledge on a crate stack or truck. At steep banks, watch the side paths. Walkers can circle to a lower step and climb toward you. Stand too close to the edge and they can swipe your feet from below. Keep a way down open.
 
 **Breaking free.** Dodge sideways when the Stalker crouches. If pinned, tap **E four times** to escape early. The pin lasts up to four seconds. CPUs struggle automatically. Killing either attacker frees the victim. After release, you have 3.5 seconds of protection from another pin or ankle grab. You can still take damage.
 
@@ -96,9 +96,19 @@ Hold **Tab** for your points, infected kills and revives alongside the alive cou
 
 Open **Settings → Show Blackwood FPS and frame time** for a live meter. It refreshes about twice per second and shows average FPS, mean frame time and the slowest frame in that window. The target is 60 FPS, or about 16.7 ms per frame. **High resolution** renders Blackwood at 1280 × 720. Turning it off selects 960 × 540. The canvas scales to fit the browser in both modes.
 
-Solo records diagnostics even with the meter off. After a match or a return to the menu, open **Settings → Director logs**, select the round, choose **Graphics performance** and press **Copy log**. The complete report includes the same section. Walkthroughs have the live meter only.
+Solo saves the last five VS CPU rounds in this browser, even with the meter off. After a match or a return to the menu, open **Settings → Director logs**, select the round, choose **Graphics performance** and press **Copy log**. The complete report includes the same section. The live site and a local build each have their own history. Walkthroughs have the live meter only.
 
-For a horde test, compare looking at the crowd with looking away from the same spot. The report groups frames by how many infected the renderer submitted and lists simulation/audio and character time separately. Squads also identifies frames when the Director offered spawn sites. Slow samples distinguish new spawns from redirects of existing infected. An offer can be rejected before placement.
+For a horde test, compare looking at the crowd with looking away from the same spot. The report groups frames by how many infected the renderer submitted and lists simulation/audio and character time separately. Slow samples distinguish new spawns from redirects of existing infected. An offer can be rejected before placement.
+
+In both Squads and Rogues, the report breaks down the Director's work into population and route checks, spawn search, wave planning, placement and the report callback (including HUD and history updates). These times are part of simulation/audio. The search average includes frames that found no legal spawn sites. The separate count of frames with offers includes only successful searches. When several updates happen before a frame, the report adds their costs together.
+
+Squads resolves the Director's requests in the current update. Patrols ask for only as many candidates as they can use. Ranked attacks still consider all eligible approaches. A roaming horde stops searching once a district has a viable crossing. Overlapping requests respect the original ownership order and each placement still checks current visibility and occupancy. Offer counts can fall even when the exact same infected spawn.
+
+With Playwright installed, run `node tests/solo/squads-profile.cjs '<local-player-url>/#town/173/dense' 90` against a local player export. The optional duration is in simulated seconds. The script leaves the player stationary, starts measuring at the first eligible wave and reports browser frame intervals separately from simulation and spawn-search CPU time. Set `CHROMIUM_PATH` to select a browser executable. Use `SOFTWARE_GL=1` for software rendering on hosts without a GPU. Use `LOW_RES=1` to test the built-in 960 × 540 setting.
+
+Set `FRAME_TRACE=/tmp/squads.json` to save each measured interval, including the rendering stages, visible model submissions, wave searches and time between frames. The gap starts when the engine reports its graphics counters. It includes the tail of the callback, browser scheduling and possible driver waits. The callback tail is a subset of the gap. Neither measure isolates GPU execution. The terrain vertex counter now includes the town mesh, so older logs undercount this work.
+
+Compare runs on the same device, renderer and town. Set `DIRECTOR_SEED` to the same unsigned 32-bit integer in each run to repeat the Director’s starting seed. The browser clock still varies, so compare crowd sizes and repeat runs in alternating order.
 
 For a repeatable check, stand still near a pickup for a few seconds, look straight ahead, tilt down partway, then look nearly straight down. Repeat while running or during a horde. The report compares those views and records the slowest intervals from up to twelve distinct seconds. Each sample includes the district, camera coordinates and angles, infected count, terrain work, model count and an estimate of the model near the center of the view. A nearby model alone cannot establish the cause of a stall.
 

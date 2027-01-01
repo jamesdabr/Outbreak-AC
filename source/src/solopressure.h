@@ -2,10 +2,6 @@
 // survivor once per Director sample, never a full flood for each Walker.
 namespace horde_routes
 {
-    enum { STEP = 6, SIDE = 172, LIMIT = 16 };
-    static short grid[SIDE][SIDE];
-    // Index every level at a crossing. Entries use node id + 1, zero ends a chain.
-    static short below[MAX_NODES];
     struct routes
     {
         uchar hops[MAX_NODES], lane[MAX_NODES];
@@ -41,37 +37,25 @@ namespace horde_routes
 
     static int node(const vec &o)
     {
-        int best = -1;
-        float cost = 12*12;
-        int x = int(o.x)/STEP, y = int(o.y)/STEP;
-        for(int i = max(0,x-2); i <= min(int(SIDE)-1,x+2); i++)
-            for(int j = max(0,y-2); j <= min(int(SIDE)-1,y+2); j++)
+        // Most actors can see their nearest node. Only search for a
+        // visible alternative when cover obscures that first choice.
+        auto find = [&](int hidden)
+        {
+            int best=-1;
+            float cost=12*12;
+            nearby(o,2,[&](int n)
             {
-                for(int n = grid[i][j]-1; n>=0; n = below[n]-1)
-                {
-                    float d = layered ? nodes[n].squareddist(o) : vec(nodes[n]).sub(o).sqrxy();
-                    if(d < cost && visible(o,nodes[n])) { best = n; cost = d; }
-                }
-            }
-        return best;
+                const float d=layered ? nodes[n].squareddist(o) : vec(nodes[n]).sub(o).sqrxy();
+                if(n!=hidden && d<cost && (hidden<0 || visible(o,nodes[n]))) { best=n; cost=d; }
+            });
+            return best;
+        };
+        const int best=find(-1);
+        return best<0 || visible(o,nodes[best]) ? best : find(best);
     }
 
     static void sample()
     {
-        static bool indexed = false;
-        if(!indexed)
-        {
-            loopi(nodecount)
-            {
-                int x=int(nodes[i].x)/STEP, y=int(nodes[i].y)/STEP;
-                if(x>=0 && x<SIDE && y>=0 && y<SIDE)
-                {
-                    if(layered) below[i] = grid[x][y];
-                    grid[x][y] = i+1;
-                }
-            }
-            indexed = true;
-        }
         loopi(SLOTS)
         {
             origins[i] = clients.inrange(i) && available(clients[i]) ? node(bodypoint(*clients[i])) : -1;
@@ -88,13 +72,14 @@ namespace horde_routes
         bool pressing = false, inbound = false;
         if(ready && common(w.kind))
         {
-            int here = node(w.o);
+            int here = -2;
             loopi(SLOTS)
             {
                 if(origins[i]<0) continue;
                 const vec &foot = clients[i]->state.o;
                 float gap = vec(w.o).sub(foot).sqrxy();
                 if(gap > 84*84) continue;
+                if(here==-2) here=node(w.o);
                 const bool focused = w.focus == i && !idle && (w.strike || w.stalledUntil<=now);
                 const bool closing = !idle && w.lurkUntil <= now && w.stalledUntil<=now &&
                     vec(w.target).sub(foot).sqrxy() <= 16*16;

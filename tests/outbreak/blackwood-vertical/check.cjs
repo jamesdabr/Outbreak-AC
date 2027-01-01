@@ -26,7 +26,7 @@ async function encounter(name,player,spawns,noise,drive) {
   const director=observe(()=>{},()=>27);
   const events=[], frames=[];
   const game=await create({print(){},requests:[-1,-1],onPact(){},
-    director:{...director,plan(){director.plan();return 0;}},
+    director:{...director,plan(sample){director.plan(sample);return 0;}},
     onSoloEvent(time,kind,actor,target,value){
       if(kind==='stall'||kind==='damage') events.push({time,kind,actor,target,value});
     }
@@ -38,6 +38,8 @@ async function encounter(name,player,spawns,noise,drive) {
   ms=game._match_tick();
   const start=ms;
   assert.equal(game._block_prepare(block.highway && !block.town ? 0 : 1),block.nodes);
+  if(name==='bank-back' && block.town)
+    assert.equal(game._block_queries(),512,'indexed routes, shots and spawn sight must match full searches');
   function sightline(label,a,b,open){
     for(const [start,end] of [[a,b],[b,a]])
       assert.equal(game._block_sightline(...world(start),...world(end)),Number(open),label);
@@ -139,14 +141,39 @@ async function highway(){
   const high=[432.5,446,11];
   const wall=await encounter('wall',high,[[425,446,0]],high,f=>f.ms>=2000?'finish':null);
   assert(wall.frames.every(f=>f.hp===100 && f.walker[2]===0 && f.animation!==5));
+  // Highway Approach. The south face is eleven units tall. The dirt cut
+  // exposes the lower courses, which can be climbed one step at a time.
+  const crest=[473,598.5,11];
+  for(const [name,target,start] of [
+    ['bank-cut',crest,[460,594,0]],
+    ['bank-slope',crest,[476,584,0]],
+    ['bank-sighted',crest,[473,586,0]],
+    ['bank-back',crest,[476,606,0]],
+    ['bank-middle',[473,595.5,8],[476,606,0]]
+  ]) {
+    const {frames,last,events,slot}=await encounter(name,target,[start],name==='bank-sighted'?null:target);
+    assert(last.ms<12000 && last.hp<100 &&
+           events.some(e=>e.kind==='damage' && e.actor===-slot && e.target===0),name+' must reach the camper');
+    assert(frames.every(f=>f.player[2]===target[2]),name+' survivor fell');
+    const pull=frames.find(f=>f.animation===5);
+    assert(pull && pull.walker[1]<597 && pull.walker[2]===0,name+' must use the lower face');
+    if(start[1]>600) assert(frames.some(f=>f.walker[0]<467 && f.walker[2]===0),name+' must round the bank');
+    assert(frames.slice(1).every((f,i)=>Math.abs(f.walker[2]-frames[i].walker[2])<=1.25),
+           name+' snapped to the crest');
+  }
+  const pack=[[470,603,0],[473,603,0],[476,603,0],[479,603,0],
+              [470,606,0],[473,606,0],[476,606,0],[479,606,0]];
+  const bank=await encounter('bank-pack',crest,pack,crest);
+  assert(bank.last.ms<12000 && bank.last.hp<100 && bank.last.pack.filter(p=>p[2]>0).length>=2,
+         'the pack must follow the lead Walker up the bank');
   const group=[[540,523,0],[551,512,0],[551,534,0],[564,523,0],
                [542,518,0],[542,528,0],[561,516,0],[561,530,0]];
   const crowd=await encounter('surrounded',top,group);
   assert(crowd.last.hp<100 && crowd.last.pack.filter(p=>p[2]===5).length>=2,
          'Walkers must reach an occupied crate from multiple sides');
-  for(const [tick,{pack}] of crowd.frames.entries()) {
+  for(const {frames} of [crowd,bank]) for(const [tick,{pack}] of frames.entries()) {
     for(const [i,[x,y,z]] of pack.entries()) {
-      if(tick) assert(Math.abs(z-crowd.frames[tick-1].pack[i][2])<=2,'Walker snapped off the lip');
+      if(tick) assert(Math.abs(z-frames[tick-1].pack[i][2])<=2,'Walker snapped off the lip');
       for(const [u,v,h] of pack.slice(i+1))
         assert(Math.abs(h-z)>=5.95 || Math.hypot(x-u,y-v)>=1.99,'Walkers overlapped at the lip');
     }

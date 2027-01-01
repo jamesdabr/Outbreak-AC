@@ -452,20 +452,27 @@ static bool reclaim(infected &w, int id, int now)
         return false;
     }
     if(!w.distantSince) w.distantSince = now;
-    if(now-w.distantSince < 10000 || (camera1 && visible(camera1->o,w.o))) return false;
+    // The same long sight lines as spawn checks, with no fixed node hint.
+    auto seen = [&](const vec &eye) { return spawn_sites::sees(-1,eye,w.o); };
+    if(now-w.distantSince < 10000 || (camera1 && seen(camera1->o))) return false;
     loopv(clients)
     {
         if(!outbreakfreshposition(clients[i]) || clients[i]->outbreakextracted) continue;
         vec eye(clients[i]->state.o); eye.z += 4.2f;
-        if(visible(eye,w.o)) return false;
+        if(seen(eye)) return false;
     }
     w.hp = 0;
     EM_ASM({ Module.director.retired($0,$1); }, id, w.kind);
     return true;
 }
 
+#include "solowaves.h"
+
 void directinfected()
 {
+#ifndef OUTBREAK_AUTHORITY
+    const double started = emscripten_get_now();
+#endif
     const int now = sg->gamemillis;
     int count = 0;
     if(ready) horde_routes::sample();
@@ -479,82 +486,30 @@ void directinfected()
     }
     // Nodes are all in the generator's flood from the highway exit. Offer
     // bounded samples around each occupied sector, then validate again on use.
-    if(ready && now >= 6000 && now >= nextscan && now < outbreak_round::DURATION_MS && count < POOL)
+    const bool scanning = ready && now >= 6000 && now >= nextscan && now < outbreak_round::DURATION_MS && count < POOL;
+#ifndef OUTBREAK_AUTHORITY
+    const double reported = emscripten_get_now();
+#endif
+    const bool lazy=scanning && !ob_browser_map::rogues;
+    if(scanning)
     {
-        nextscan = now + 3000;
-        spawn_sites::begin();
-        // Leave spare candidates for rejected sites and the open escape lane.
-        const int perArea = 40*solo_population::SCALE;
-        int offered[10] = {}, anchors[10] = {};
-        auto sectorOf = [](const vec &foot)
-        {
-            if(outbreak_round::exit_open(sg->gamemillis) && sg->outbreakexitset &&
-               vec(foot).sub(sg->outbreakexit).sqrxy()<=80*80) return 9;
-            return clamp(int(foot.x*3/1024) + 3*int(foot.y*3/1024),0,8);
-        };
-        loopi(SLOTS) if(horde_routes::origins[i]>=0) ++anchors[sectorOf(clients[i]->state.o)];
-        static bool proposed[MAX_NODES];
-        memset(proposed, 0, nodecount*sizeof(bool));
-        const bool crossingDue = !ob_browser_map::rogues && EM_ASM_INT({return +Module.director.crossingDue();});
-        bool sampled[9] = {};
-        // Rotate the first anchor instead of always using the human.
-        loopv(clients)
-        {
-            int owner = (i + now/3000) % clients.length();
-            if(owner>=SLOTS || horde_routes::origins[owner]<0) continue;
-            const vec &foot = clients[owner]->state.o;
-            const int sector = sectorOf(foot), remaining = anchors[sector]--;
-            const int limit = offered[sector]+(perArea-offered[sector]+remaining-1)/remaining;
-            auto &path = horde_routes::paths[owner];
-            // Only on a crossing scan, sample a second ring around one
-            // survivor per district. Never offer these sites to local waves.
-            if(crossingDue && sector!=9 && !sampled[sector] && path.exits)
-            {
-                sampled[sector] = true;
-                path.sample(horde_routes::origins[owner],34);
-                int tested = 0, found = 0;
-                for(int j = 0; j < nodecount && tested<384 && found<160; ++j)
-                {
-                    const int n = (now/1000*137 + j*97) % nodecount;
-                    if(proposed[n] || path.hops[n]>34) continue;
-                    const float gap = nodes[n].squareddist(foot);
-                    if(gap<105*105 || gap>170*170) continue;
-                    ++tested;
-                    if(!spawn_sites::offer(n,owner,true)) continue;
-                    proposed[n] = true;
-                    ++found;
-                    EM_ASM({ Module.director.stage($0,$1,$2,$3,$4,$5); },
-                        n,nodes[n].x,nodes[n].y,owner,int(path.hops[n])*horde_routes::STEP,int(path.lane[n]));
-                }
-            }
-            if(offered[sector] >= limit) continue;
-            constexpr int radius = solo_director::defenseClock::RADIUS;
-            const bool defending = sector==9 && !apexused && vec(foot).sub(sg->outbreakexit).sqrxy()<=radius*radius;
-            int start = (now/1000*137 + i*739) % nodecount;
-            int tested = 0;
-            for(int j = 0; j < nodecount && tested < 96*solo_population::SCALE && offered[sector] < limit; ++j)
-            {
-                int node = (start + j*97) % nodecount;
-                const vec &p = nodes[node];
-                if(proposed[node] || path.hops[node] > 14 || p.squareddist(foot) > 90*90) continue;
-                ++tested;
-                if(!spawn_sites::offer(node,owner)) continue;
-                proposed[node] = true;
-                // A normal six-unit sight check can hide a Walker behind
-                // cover that would leave the Apex's head in plain view.
-                constexpr float height = infected::APEX_EYE + infected::HEAD;
-                const bool apex = defending && safesite(node,owner,height) &&
-                    spawn_sites::headroom(node,horde_routes::origins[owner],path.hops[node],infected::APEX_RADIUS,height);
-                EM_ASM({ Module.director.site($0,$1,$2,$3,$4,$5,!!$6); },
-                    node, p.x, p.y, owner, int(path.hops[node])*horde_routes::STEP, int(path.lane[node]), int(apex));
-                ++offered[sector];
-            }
-        }
+        nextscan=now+3000;
+        const bool crossing=lazy && EM_ASM_INT({return +Module.director.crossingDue();});
+        wave_search::begin(now,crossing);
+        if(!lazy) wave_search::collect(~0u,0);
     }
-    const int orders = EM_ASM_INT({ return Module.director.plan(); });
+#ifndef OUTBREAK_AUTHORITY
+    const double scanned=emscripten_get_now();
+    wave_search::elapsed=0;
+#endif
+    const int orders = EM_ASM_INT({
+        return Module.director.plan($0 ? getWasmTableEntry($0) : null);
+    }, lazy ? wave_search::collect : nullptr);
+#ifndef OUTBREAK_AUTHORITY
+    const double planned = emscripten_get_now();
+#endif
     solo_director::rebuilding = EM_ASM_INT({ return +Module.director.rebuilding(); });
     interceptExit = EM_ASM_INT({ return +Module.director.intercepting(); });
-    solo_collision_batch collisions;
     int crossing = -1, destination = -1, goals[SLOTS];
     loopi(SLOTS) goals[i] = -1;
     if(now < outbreak_round::DURATION_MS) loopi(min(orders, int(POOL)))
@@ -590,7 +545,17 @@ void directinfected()
         }
         if(slot >= 0) EM_ASM({ Module.director.accept($0,$1); }, i, slot);
     }
+#ifndef OUTBREAK_AUTHORITY
+    const double deployed = emscripten_get_now();
+#endif
     EM_ASM({ Module.director.finish(); });
+#ifndef OUTBREAK_AUTHORITY
+    // Include the report callback and any synchronous history write. These
+    // measurements belong to the presentation frame, never to match state.
+    EM_ASM({
+        if(Module.onDirectorTiming) Module.onDirectorTiming(!!$0,$1,$2,$3,$4,$5);
+    }, int(scanning), reported-started, scanned-reported+wave_search::elapsed, planned-scanned-wave_search::elapsed, deployed-planned, emscripten_get_now()-deployed);
+#endif
 }
 
 static void alertwalkers(const infected &victim, int now)
@@ -796,18 +761,45 @@ static bool differentFloor(const infected &w)
     return layered && fabsf(w.o.z-w.eyeheight-w.targetFloor) > 1.25f;
 }
 
-static void track(infected &w, int now)
+#include "soloclimb.h"
+
+// Survivor positions stay fixed during infected movement. Mark the bands
+// within maximum sight range on each axis once per pass. A hit can still
+// down or kill a candidate, so track reads live health and body height.
+struct sight_index
+{
+    enum { RANGE = 68, CELL = 16, SIDE = 1024/CELL };
+    static_assert(SLOTS<=8*sizeof(unsigned), "One sight mask bit per survivor");
+    unsigned x[SIDE] = {}, y[SIDE] = {};
+    static int cell(float p) { return clamp(int(p)/CELL,0,int(SIDE)-1); }
+
+    void add(int cn, const vec &foot)
+    {
+        for(int i=cell(foot.x-RANGE); i<=cell(foot.x+RANGE); ++i) x[i] |= 1u<<cn;
+        for(int i=cell(foot.y-RANGE); i<=cell(foot.y+RANGE); ++i) y[i] |= 1u<<cn;
+    }
+
+    unsigned candidates(const vec &p) const { return x[cell(p.x)] & y[cell(p.y)]; }
+};
+
+static void track(infected &w, int now, unsigned slots = ~0u)
 {
     const int previousFocus = w.focus;
     const vec previousTarget = w.target;
     const int previousScan = w.think-240;
     w.think = now + 240;
     const bool wave = now < w.waveUntil;
-    const float range = w.kind == WALKER && !wave ? 48 : 68;
-    float best = range+32;
+    const float range = w.kind == WALKER && !wave ? 48 : sight_index::RANGE;
+    // Visit slots in client order, then rank stably so a tie still favors
+    // the earlier slot. Only trace rays until the first visible survivor.
+    struct candidate { float priority; int cn; };
+    candidate nearby[SLOTS];
+    int count = 0;
     w.focus = -1;
-    loopv(clients)
+    for(; slots; slots &= slots-1)
     {
+        const int i = __builtin_ctz(slots);
+        if(!clients.inrange(i)) break;
         if(!attackable(clients[i])) continue;
         vec eye = bodypoint(*clients[i]);
         float distance = eye.dist(w.o);
@@ -824,12 +816,25 @@ static void track(infected &w, int now)
         }
         if(clients[i]->life.bleedend)
             priority += i < SLOTS && now-downSince[i] < 7000 ? 24.f : 8.f;
-        if(priority >= best || !visible(w.o,eye) || (w.kind == WALKER && walker_grid::screened(w,eye))) continue;
+        if(priority >= range+32) continue;
+        int slot = count++;
+        while(slot && nearby[slot-1].priority > priority)
+        {
+            nearby[slot] = nearby[slot-1];
+            --slot;
+        }
+        nearby[slot] = {priority, i};
+    }
+    loopj(count)
+    {
+        const int i = nearby[j].cn;
+        const vec eye = bodypoint(*clients[i]);
+        if((w.kind == WALKER && walker_grid::screened(w,eye)) || !visible(w.o,eye)) continue;
         w.focus = i;
-        best = priority;
         w.target = eye;
         w.targetFloor = clients[i]->state.o.z;
         w.forget = now + (wave ? 14000 : 7000);
+        break;
     }
     if(w.marchGoal >= 0)
     {
@@ -893,7 +898,17 @@ static void track(infected &w, int now)
     // Follow the graph all the way to each corner. Cutting diagonally to
     // the next nearest node can trap a body against a building or crate.
     const bool changeLevel = differentFloor(w);
-    if(now < w.forget && (w.waypoint >= 0 || changeLevel || !visible(w.o,w.target)))
+    const int entry = now<w.forget ? walker_climb::approach(w) : walker_climb::NORMAL;
+    if(entry==walker_climb::DIRECT)
+    {
+        w.waypoint = -1;
+        w.aim = w.target;
+        return;
+    }
+    // A fresh focus passed this exact sight check above. Remembered sounds
+    // and last sightings still need a ray from the Walker's current position.
+    if(now < w.forget && (entry>=0 || w.waypoint >= 0 || changeLevel ||
+                          (w.focus < 0 && !visible(w.o,w.target))))
     {
         if(w.waypoint < 0) w.waypoint = walkerNode(w);
         // A neighbor can occupy the exact corner. Once alongside it, take
@@ -902,10 +917,10 @@ static void track(infected &w, int now)
         if(vec(nodes[w.waypoint]).sub(w.o).sqrxy() < arrival*arrival &&
            (!layered || fabsf(nodes[w.waypoint].z-2-(w.o.z-w.eyeheight)) <= 1.25f))
         {
-            const int goal = nearest(vec(w.target.x,w.target.y,layered ? w.targetFloor : 0));
+            const int goal = entry>=0 ? entry : nearest(vec(w.target.x,w.target.y,layered ? w.targetFloor : 0));
             // On a landing the target can reappear across open air. Finish
             // the turn on the graph before steering directly for the last step.
-            const bool direct = w.focus >= 0 && (!layered ||
+            const bool direct = entry<0 && w.focus >= 0 && (!layered ||
                 (!changeLevel && vec(w.target).sub(w.o).sqrxy() <= horde_routes::STEP*horde_routes::STEP));
             w.waypoint = w.waypoint == goal || direct ? -1 : pursuitstep(w,w.waypoint,goal);
         }
@@ -1087,7 +1102,6 @@ static bool bruteAction(infected &w, int slot, int now, int elapsed)
     return true;
 }
 
-#include "soloclimb.h"
 
 // Idle movement never claims a target, prolongs an alert, or spends one
 // of the detour searches needed by infected chasing a survivor.
@@ -1125,8 +1139,10 @@ static void moveinfected(int now)
     const int elapsed = clamp(now-laststep,0,250);
     laststep = now;
     updatecontrol(now);
+    sight_index targets;
     for(int i = 0; i < SLOTS && i < clients.length(); ++i)
     {
+        if(attackable(clients[i])) targets.add(i,clients[i]->state.o);
         if(!clients[i]->life.bleedend) downSince[i] = 0;
         else if(!downSince[i]) downSince[i] = now;
     }
@@ -1200,14 +1216,7 @@ static void moveinfected(int now)
             w.cooldown = now+(common(w.kind) ? solo_walker::COOLDOWN_MS : w.kind==APEX ? 1150 : 1700);
             if(w.held >= 0) continue;
         }
-        if(now >= w.think) track(w,now);
-        if(w.waypoint>=0 && now<w.forget && walker_climb::approaching(w))
-        {
-            // The flat road graph ends beside the prop. Finish the approach
-            // to the last known position even if the lip masks the target.
-            w.waypoint = -1;
-            w.aim = w.target;
-        }
+        if(now >= w.think) track(w,now,targets.candidates(w.o));
         // Reaching an old sighting or sound can precede its timeout.
         if(w.focus < 0 && w.marchGoal < 0 && w.lureUntil <= now && w.lurkUntil <= now &&
            w.forget > now && !differentFloor(w))

@@ -35,8 +35,8 @@ function apexDirector() {
   },()=>Math.imul(seed+1,2654435761)>>>0);
   let apex;
   return {...d,crossingDue:()=>false,
-    plan() {
-      const n=d.plan();
+    plan(sample) {
+      const n=d.plan(sample);
       apex=-1;
       for(let i=0;i<n;i++) if(d.order(i).kind===4) { assert.equal(apex,-1); apex=i; }
       return Number(apex>=0);

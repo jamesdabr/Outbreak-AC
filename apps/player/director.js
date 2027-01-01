@@ -160,7 +160,8 @@
       const count = fn => group.filter(fn).length;
       const stock = [0,0,0];
       for(const s of supplies)
-        if(group.some(p => distance(s.position,p.position)<=80)) stock[s.kind]++;
+        if(group.some(p => Math.abs(s.position[0]-p.position[0])<=80 &&
+          Math.abs(s.position[1]-p.position[1])<=80 && distance(s.position,p.position)<=80)) stock[s.kind]++;
       const pvp = fights.reduce((sum,f) => sum + (f.time>time-15000 && f.time<=time &&
         areaOf(f.position)===key ? f.damage : 0),0);
       area.resources = {
@@ -217,7 +218,7 @@
 
   // Roaming is on its own seeded clock. A fight across the map must never
   // consume a quiet district's turn. Only committed crossings advance it.
-  function roamingHorde(state,world,space) {
+  function roamingHorde(state,world,space,collect) {
     const plan=world.roam;
     if(!plan || state.rogues || space<8 || state.match?.beat==='Boarding') return;
     const candidates=state.players.filter(p=>p.life==='active' && p.position && p.exits && p.region!=='Exit');
@@ -234,6 +235,7 @@
       const others=candidates.filter(q=>q.region!==p.region)
         .sort((a,b)=>distance(from,a.position)-distance(from,b.position));
       const intercept=state.exit && plan.intercept && distance(from,state.exit)>110;
+      collect?.([p.id],-1);
       const offers=plan.sites.filter(s=>s.owner===p.id && s.hidden && s.safeDistance && s.reachable &&
         s.id!=null && s.route<=204 && s.lane>=0 && s.lane<4);
       if(offers.length<8) continue;
@@ -271,7 +273,7 @@
 
   // The caller supplies confirmed population, reservations and spawn checks.
   // A live frame uses the same budget as the standalone scenarios.
-  function evaluate(state, world) {
+  function evaluate(state, world, collect) {
     const {walkers, predators, pendingWalkers, pendingPredators, apexUsed, overrunUsed,
            available, recoveryUntil, sites} = world;
     const hold = reason => ({event: 'HOLD', reason, commands: []});
@@ -312,7 +314,7 @@
       .sort(([,a,pa],[,b,pb]) => b.nearExit-a.nearExit || pressure(b).level-pressure(a).level || b.shots15s-a.shots15s ||
         (pb?.goalDelta||0)-(pa?.goalDelta||0) || b.squads.length-a.squads.length || b.active.length-a.active.length);
     if(!active.length) return [hold('No active players with fresh positions')];
-    const pack=roamingHorde(state,world,Math.min(spawnBudget,free-reserved));
+    const pack=roamingHorde(state,world,Math.min(spawnBudget,free-reserved),collect);
     if(pack) {
       const claimed=pack.commands[0].sites;
       for(const id of claimed) usedSites.add(id);
@@ -426,14 +428,14 @@
         if(a && (!defenders.includes(a.owner) || a.route>42 || (level && !nearFight(a.owner)))) continue;
         offers.push({id,owner:a?.owner,route:a?.route || 0,lane:a?.lane,redirect:true});
       }
-      if(world.routed && level && !directed)
-        ranked=sites.filter(s=>nearFight(s.owner)).sort((a,b)=>a.route-b.route);
+      let requested=0;
       if(directed) {
         // A survivor away from the navigation grid can share a nearby
         // teammate's route. Never guess at an escape when both are missing.
         const anchor=state.players.find(p=>p.id===anchorId && p.exits) ||
           state.players.find(p=>p.exits && nearFight(p.id));
         if(!anchor) return decision('HOLD','No verified escape route');
+        collect?.(r.active,0);
         for(const site of sites || []) if(site.region===key && !usedSites.has(site.id) &&
           site.hidden && site.safeDistance && site.reachable && site.route<=84) offers.push(site);
         const valid=offers.filter(o=>o.lane>=0 && o.lane<4 && nearFight(o.owner)).map(o=>{
@@ -480,6 +482,14 @@
         }
         if(!allowed) return;
         if(!sites) { blocked.push('Spawn checks unavailable'); return; }
+        if(!ranked) {
+          // Ranking needs all alternatives. An unranked patrol consumes a
+          // prefix, including any sites already claimed by a special.
+          if(world.routed && level) {
+            collect?.(r.active,0);
+            ranked=sites.filter(s=>nearFight(s.owner)).sort((a,b)=>a.route-b.route);
+          } else collect?.(r.active,requested+=allowed);
+        }
         const selected = [];
         for(const site of ranked || sites) {
           if(kind==='Apex' && site.apexSafe===false) continue;
@@ -650,6 +660,8 @@
     let fights, movement, reliefUntil, calls, anchors, returns, apexFailures;
     let plan, recent=loadRotation(), nextRoam, visits, roll, lastCue, traveling;
     const nextRoll=()=>roll=(Math.imul(roll,1664525)+1013904223)>>>0;
+    const crossingPlan = () => ({visited:{...visits},offset:roll>>>28,intercept:!!(roll&1),
+      loot:frame.supplies.map(s=>s.position),sites:[]});
     const kinds = ['Walker','Stalker','Screamer','Brute','Apex','Crawler'];
     return {
       reset() {
@@ -740,8 +752,16 @@
         frame.players.push({id,team,life:lives[life],returning,health,helper:helper < 0 ? null : helper,position,ammo,armour,lives:livesLeft,moving,heading,stationaryMs,restrained});
       },
       distant(x,y) {
-        const living = frame.players.filter(p=>p.life==='active' || p.life==='downed');
-        return living.length > 0 && living.every(p=>p.position && distance(p.position,[x,y]) > 130);
+        let living=false;
+        for(const p of frame.players) {
+          if(p.life!=='active' && p.life!=='downed') continue;
+          if(!p.position) return false;
+          living=true;
+          const dx=p.position[0]-x, dy=p.position[1]-y;
+          if(Math.abs(dx)>130 || Math.abs(dy)>130) continue;
+          if(!(Math.hypot(dx,dy)>130)) return false;
+        }
+        return living;
       },
       retired(id,kind) { world.retired.push({id,kind:kinds[kind]}); },
       routes(id,exits) {
@@ -763,11 +783,10 @@
       },
       stage(id,x,y,owner,route,lane) {
         if(!this.crossingDue()) return;
-        world.roam ??= {visited:{...visits},offset:roll>>>28,intercept:!!(roll&1),
-          loot:frame.supplies.map(s=>s.position),sites:[]};
+        world.roam ??= crossingPlan();
         world.roam.sites.push({id,x,y,owner,route,lane,hidden:true,safeDistance:true,reachable:true});
       },
-      plan() {
+      plan(sample) {
         const state = snapshot(frame);
         const active = state.players.filter(p=>p.position && p.life==='active');
         const anchors=new Map(active.map(p=>[p.id,p]));
@@ -794,9 +813,21 @@
           if(counts) counts[p.region]=(counts[p.region] || 0)+1;
         }
         for(const site of world.sites)
-          site.region = active.find(p=>p.id===site.owner)?.region;
+          site.region = anchors.get(site.owner)?.region;
         world.calls=calls.map(c=>state.exit && distance(c.position,state.exit)<=80?'Exit':region(c.position));
-        const decisions = evaluate(state,world);
+        // The native supplier is synchronous and valid for this plan only.
+        // A crossing can stop after the first district with a viable pack.
+        if(sample && this.crossingDue()) world.roam ??= crossingPlan();
+        const collect=sample && ((ids,wanted)=>{
+          const first=world.sites.length;
+          sample(ids.reduce((mask,id)=>mask|(1<<id),0),wanted);
+          for(let i=first;i<world.sites.length;i++) {
+            const site=world.sites[i];
+            site.region=anchors.get(site.owner)?.region;
+          }
+        });
+        const decisions = evaluate(state,world,collect);
+        if(world.roam && !world.roam.sites.length) delete world.roam;
         for(const {id} of world.retired) traveling.delete(id);
         orders = [];
         for(const d of decisions) {

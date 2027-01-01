@@ -19,7 +19,7 @@ constexpr float NEARZERO = 0.000245f;
 #include "../src/outbreakteams.h"
 
 enum { SPACE, SOLID, CORNER, SIZE=256, MAX_NODES=400, POOL=1, SLOTS=32 };
-namespace horde_routes { enum { STEP=6, SIDE=48 }; static short grid[SIDE][SIDE], below[MAX_NODES]; }
+static const int ssize=SIZE;
 static bool layered=false, lineOfSight=true;
 struct sqr { int type, floor, ceil; } cells[SIZE][SIZE];
 #define OUTBORD(x,y) ((x)<1 || (y)<1 || (x)>=SIZE-1 || (y)>=SIZE-1)
@@ -39,9 +39,13 @@ static bool outbreakfreshposition(const client *c) { return c->state.hp>0; }
 static bool available(client *c) { return outbreakfreshposition(c) && !c->outbreakextracted; }
 static bool safesite(int,int,float,bool) { assert(clients.length()>SLOTS); return false; }
 static bool visible(const vec &,const vec &) { return lineOfSight; }
+namespace sololoot {
+    static void clipShot(const vec &from,vec &end) { if(!lineOfSight) end=from; }
+}
 static vec nodes[MAX_NODES];
 static int nodecount=MAX_NODES;
 static int pathstep(int node, int goal) { return node<goal ? node+1 : -1; }
+#include "../src/soloroutegrid.h"
 #include "../src/solospawns.h"
 
 int main()
@@ -115,7 +119,13 @@ int main()
     horde_routes::grid[25][20]=2;
     horde_routes::below[1]=1;
     begin();
+    assert(offer(0,0)); // The solid terrain wall still blocks sight under the bridge.
+    cells[138][120].type=SPACE;
+    begin();
     assert(!offer(0,0)); // An exact ray overrides the old terrain hint.
+    reset();
+    prepare(5000);
+    assert(prepared==0);
     lineOfSight=false;
     begin();
     assert(offer(0,0) && !offer(1,0));
@@ -125,6 +135,25 @@ int main()
     actor.o.z=18;
     begin();
     assert(offer(0,0));
+    // Building the street index is bounded. A partial table must never
+    // answer a ray. Exercise both axes, including the negative-side cell.
+    lineOfSight=true;
+    cells[137][120].type=SOLID;
+    cells[150][155].floor=9;
+    cells[150][130].floor=5;
+    assert(rows>0 && rows<ssize);
+    while(rows<ssize) prepare(5000);
+    assert(!sees(-1,vec(20,120,6),vec(150,120,6)));
+    assert(!sees(0,vec(150,220,6),vec(150,120,6)));
+    assert(sees(0,vec(150,220,12),vec(150,120,12))); // Above the wall.
+    assert(!sees(0,vec(151,145,4),vec(150,120,4))); // Mixed-height cell.
+    assert(sees(0,vec(151,145,6),vec(150,120,6)));
+    lineOfSight=false;
+    assert(!sees(0,vec(180,135,6),vec(150,120,6))); // Still check raised hulls.
+    reset();
+    cells[137][120].type=SPACE;
+    lineOfSight=true;
+    assert(sees(0,vec(20,120,6),vec(150,120,6)));
     // A ten-unit cabin is tall enough, but its eight-unit lintel is
     // between nodes. Check the shoulder clearance on the second leg too.
     nodes[0]=vec(100,100,2);

@@ -1858,7 +1858,7 @@ static void mainloopframe()
             extern vector<vertex> verts;
             publishgraphics(profile.start, profile.simulation, profile.visibility, profile.terrain, profile.props,
                profile.actors, profile.objects, emscripten_get_now(), camera1->o.x, camera1->o.y, camera1->o.z,
-               camera1->yaw, camera1->pitch, profile.draws, verts.length(), profile.models, profile.rejected, profile.model,
+               camera1->yaw, camera1->pitch, profile.draws, verts.length()+profile.townVertices, profile.models, profile.rejected, profile.model,
                profile.ray, profile.infected[0], profile.infected[1], profile.infected[2], profile.infected[3]);
         }
 #endif
@@ -2146,6 +2146,7 @@ static int browsermain()
     {
         extern void loadoutfits();
         loadoutfits();
+        if(solo_render::view.squads) solo_town::load();
         // Decode infected meshes and skins before the round clock starts.
         // Otherwise the first visible wave stalls the character pass.
         auto preload = [](const char *name, int levels)

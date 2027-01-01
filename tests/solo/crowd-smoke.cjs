@@ -25,7 +25,9 @@ async function run(url,mode='squads') {
         test.draws=test.triangles=0;
         graphics(...args);
       };
-      Module.coop={pin(){},loaded(){},frame(ptr,size){
+      // Frozen camera with no predicted motion or impact queue. Use the
+      // current onlineview::infected row including the incarnation counter.
+      Module.coop={pin(){},loaded(){},rendered(){},predict(){return -1;},effects(){return 0;},frame(ptr,size){
         const data=HEAPF32.subarray(ptr>>>2,(ptr>>>2)+size);
         data.fill(0);
         data.set([1,512,572,0,0,0,100,0,0,0,4.5,test.scope?5:0,-1,-1,2,1]);
@@ -34,7 +36,7 @@ async function run(url,mode='squads') {
         for(let i=0;i<test.actors;i++) {
           const x=512+(i%8-3.5)*1.8, y=572-test.range-Math.floor(i/8)*1.6;
           const once=Number(!test.held && (test.clip===2||test.clip===16));
-          data.set([1,x,y,0,180,test.held?5:test.mixed?i%6:0,i%6,test.clip,once,54],32*16+i*10);
+          data.set([1,x,y,0,180,test.held?5:test.mixed?i%6:0,i%6,test.clip,once,54,1],32*16+i*11);
         }
         return 1;
       }};

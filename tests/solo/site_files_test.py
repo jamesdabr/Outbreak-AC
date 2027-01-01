@@ -26,10 +26,11 @@ class SiteFilesTest(unittest.TestCase):
     def test_menu_split(self):
         local = (HERE / 'index.html').read_text()
         public = player_page(local)
-        for control in ('tour', 'map', 'walk', 'history', 'showFps', 'tracks', 'logs', 'online', 'lobby'):
+        for control in ('tour', 'map', 'walk', 'cues', 'tracks', 'online', 'lobby'):
             self.assertIn(f'id="{control}"', local)
             self.assertNotIn(f'id="{control}"', public)
-        for control in ('start', 'squads', 'rogues', 'settings', 'sense', 'volume', 'townOptions', 'townSeed', 'density'):
+        for control in ('start', 'squads', 'rogues', 'settings', 'sense', 'volume', 'townOptions', 'townSeed', 'density',
+                        'showFps', 'logs', 'history', 'log', 'rounds', 'copyLog'):
             self.assertIn(f'id="{control}"', public)
         self.assertNotIn('lobby.js', public)
         self.assertIn('town.js', local)

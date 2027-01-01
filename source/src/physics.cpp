@@ -181,53 +181,101 @@ int cornertest(int x, int y, int &bx, int &by, int &bs, sqr *&s, sqr *&h)    // 
 static vector<int> collisionEntities;
 static int collisionDepth = 0;
 static bool useCollisionList = false;
-// A tower adds many clips in a small area. Keep the same map-order list for
-// each 64-unit sector, padded for bodies up to radius two at a sector edge.
-static vector<int> collisionSectors[16][16];
-static int sector(float coordinate) { return clamp(int(coordinate / 64), 0, 15); }
+// Keep each cell in map order. A single-player movement pass usually needs
+// only one small neighborhood, whereas the server also needs long rays.
+enum { SECTOR_SIZE = 32, SECTOR_COUNT = 1024/SECTOR_SIZE };
+static vector<int> collisionSectors[SECTOR_COUNT][SECTOR_COUNT];
+static int sector(float coordinate) { return clamp(int(coordinate / SECTOR_SIZE), 0, SECTOR_COUNT-1); }
+static enum { NO_HULLS, LOCAL_HULLS, ALL_HULLS } indexedHulls;
+static vec localCenter;
+static const float bodyLimit = 2, localRange = 2, hullPadding = bodyLimit + .01f;
+
+// Consecutive movement substeps usually cover the same rectangle of cubes.
+// Only the terrain limits are reusable. Actors and props use the exact pose.
+static struct
+{
+    int x1, y1, x2, y2, clip;
+    float hi, lo;
+} terrainFootprint;
 
 solo_collision_batch::solo_collision_batch()
 {
     if(collisionDepth++) return;
     useCollisionList = m_fourteam && (sololoot::enabled() || online_motion::replay) && !editmode;
-    if(!useCollisionList) return;
+    indexedHulls = NO_HULLS;
+    terrainFootprint.clip = -1;
+}
 
+template<bool local> static void indexHulls()
+{
     // Preserve map order and leave body-specific rules (including PLCLIP)
     // in mmcollide. Thousands of pickups and decorations can never block.
     collisionEntities.setsize(0);
-    loopi(16) loopj(16) collisionSectors[i][j].setsize(0);
+    if(!local) loopi(SECTOR_COUNT) loopj(SECTOR_COUNT) collisionSectors[i][j].setsize(0);
     for(int i = clentstats.firstclip; i < ents.length(); ++i)
     {
         const entity &e = ents[i];
         const mapmodelinfo *model = e.type == MAPMODEL ? getmminfo(e.attr2) : NULL;
         if(e.type != CLIP && e.type != PLCLIP && !(model && model->h)) continue;
-        collisionEntities.add(i);
         float rx = model ? model->rad : e.attr2/float(ENTSCALE5);
         float ry = model ? model->rad : e.attr3/float(ENTSCALE5);
         if(!model && (e.attr7 & 3) == 3) rx = ry = rx + ry + 2; // rotated clip
-        int right = sector(e.x+rx+2.01f), back = sector(e.y+ry+2.01f);
-        for(int x = sector(e.x-rx-2.01f); x <= right; ++x)
-            for(int y = sector(e.y-ry-2.01f); y <= back; ++y)
+        if(local && (fabsf(e.x-localCenter.x)>rx+hullPadding+localRange ||
+                     fabsf(e.y-localCenter.y)>ry+hullPadding+localRange)) continue;
+        collisionEntities.add(i);
+        if(local) continue;
+        int right = sector(e.x+rx+hullPadding), back = sector(e.y+ry+hullPadding);
+        for(int x = sector(e.x-rx-hullPadding); x <= right; ++x)
+            for(int y = sector(e.y-ry-hullPadding); y <= back; ++y)
                 collisionSectors[x][y].add(i);
     }
+    indexedHulls = local ? LOCAL_HULLS : ALL_HULLS;
+}
+
+static const vector<int> &bodyHulls(physent *d)
+{
+    if(indexedHulls != ALL_HULLS)
+    {
+        // The padding covers both the body's radius and its travel. Promote
+        // to the full grid before querying another body or leaving the box.
+        if(d == player1 && d->radius <= bodyLimit)
+        {
+            if(indexedHulls == NO_HULLS)
+            {
+                localCenter = d->o;
+                indexHulls<true>();
+            }
+            if(fabsf(d->o.x-localCenter.x) <= localRange && fabsf(d->o.y-localCenter.y) <= localRange)
+                return collisionEntities;
+        }
+        indexHulls<false>();
+    }
+    return d->radius <= bodyLimit ? collisionSectors[sector(d->o.x)][sector(d->o.y)] : collisionEntities;
 }
 
 const vector<int> *solo_collision_batch::rayCandidates(const vec &from, const vec &to)
 {
     if(!useCollisionList || editmode) return NULL;
+    if(indexedHulls != ALL_HULLS) indexHulls<false>();
     int x = sector(from.x), y = sector(from.y), u = sector(to.x), v = sector(to.y);
     if(x == u && y == v) return &collisionSectors[x][y];
-    if(x > u) swap(x,u);
-    if(y > v) swap(y,v);
-    if((u-x+1)*(v-y+1) > 9) return &collisionEntities;
-    // Only the closest ray entry matters, so a hull spanning two sectors
-    // can be tested twice. The caller consumes this scratch list immediately.
+    // Walk the sectors crossed by the segment, including long sight lines
+    // across town. Padded hull bounds cover exact corner crossings. Only the
+    // closest hit matters, so a hull spanning two sectors can be tested twice.
+    const int sx = u>x ? 1 : -1, sy = v>y ? 1 : -1;
+    const float dx = fabsf(to.x-from.x), dy = fabsf(to.y-from.y);
     static vector<int> crossed;
     crossed.setsize(0);
-    for(int a = x; a <= u; ++a) for(int b = y; b <= v; ++b)
+    for(;;)
     {
-        const vector<int> &cell = collisionSectors[a][b];
+        const vector<int> &cell = collisionSectors[x][y];
         loopv(cell) crossed.add(cell[i]);
+        if(x==u && y==v) break;
+        // Compare the two boundary times without dividing by a zero span.
+        const float tx = (SECTOR_SIZE*(x+(sx>0))-from.x)*sx;
+        const float ty = (SECTOR_SIZE*(y+(sy>0))-from.y)*sy;
+        if(y==v || (x!=u && tx*dy<ty*dx)) x+=sx;
+        else y+=sy;
     }
     return &crossed;
 }
@@ -247,8 +295,7 @@ bool mmcollide(physent *d, float &hi, float &lo)           // collide with a map
     if(editmode) clentstats.firstclip = 0;
 #ifdef OUTBREAK_BROWSER_SOLO
     const bool indexed = useCollisionList && !editmode;
-    const vector<int> &candidates = indexed && d->radius <= 2
-        ? collisionSectors[sector(d->o.x)][sector(d->o.y)] : collisionEntities;
+    const vector<int> &candidates = indexed ? bodyHulls(d) : collisionEntities;
     const int end = indexed ? candidates.length() : ents.length();
     for(int j = indexed ? 0 : clentstats.firstclip; j < end; ++j)
     {
@@ -347,6 +394,17 @@ bool collide(physent *d, bool spawn, float drop, float rise)
     if(d->type != ENT_BOUNCE) z1 += 1.26;
     const int applyclip = d->type == ENT_BOT || d->type == ENT_PLAYER || (d->type == ENT_BOUNCE && ((bounceent *)d)->plclipped) ? TAGANYCLIP : TAGCLIP;
 
+#ifdef OUTBREAK_BROWSER_SOLO
+    bool cacheTerrain = useCollisionList && !editmode;
+    if(cacheTerrain && terrainFootprint.x1 == x1 && terrainFootprint.y1 == y1 &&
+       terrainFootprint.x2 == x2 && terrainFootprint.y2 == y2 && terrainFootprint.clip == applyclip)
+    {
+        hi = terrainFootprint.hi;
+        lo = terrainFootprint.lo;
+        cacheTerrain = false;
+    }
+    else
+#endif
     for(int y = y1; y<=y2; y++) for(int x = x1; x<=x2; x++)     // collide with map
     {
         if(OUTBORD(x,y)) return true;
@@ -361,6 +419,10 @@ bool collide(physent *d, bool spawn, float drop, float rise)
 
             case CORNER:
             {
+#ifdef OUTBREAK_BROWSER_SOLO
+                // A corner depends on the fractional pose and velocity.
+                cacheTerrain = false;
+#endif
                 sqr *ns, *h = NULL;
                 int bx, by, bs;
                 int q = cornertest(x, y, bx, by, bs, ns, h);
@@ -415,6 +477,9 @@ bool collide(physent *d, bool spawn, float drop, float rise)
         if(floor>lo) lo = floor;
     }
 
+#ifdef OUTBREAK_BROWSER_SOLO
+    if(cacheTerrain) terrainFootprint = {x1, y1, x2, y2, applyclip, hi, lo};
+#endif
     if(hi - lo < playerheight) return true;
 
     float headspace = 10.0f;
@@ -441,18 +506,28 @@ bool collide(physent *d, bool spawn, float drop, float rise)
 #endif
     if(d->type!=ENT_CAMERA)
     {
+#ifdef OUTBREAK_BROWSER_SOLO
+        // Identify the moving survivor during this pass. Walkers and probes
+        // can have ENT_PLAYER too, but are absent from the survivor roster.
+        int cn = d == player1 ? 0 : -1;
+#endif
         loopv(players)       // collide with other players
         {
             playerent *o = players[i];
-            if(!o || o==d) continue;
+            if(!o) continue;
+#ifdef OUTBREAK_BROWSER_SOLO
+            if(o==d) { if(cn<0) cn=o->clientnum; continue; }
+            // Both the circular and rectangular tests require X overlap.
+            if(o->state!=CS_ALIVE || !o->cancollide || fabsf(o->o.x-d->o.x)>=o->radius+d->radius) continue;
+#else
+            if(o==d) continue;
+#endif
             if(plcollide(d, o, headspace, hi, lo)) return true;
         }
         if(d!=player1 && plcollide(d,player1,headspace,hi,lo)) return true;
 #ifdef OUTBREAK_BROWSER_SOLO
-        // Only registered survivors need Walker contacts. This includes
-        // their spawn search, but excludes infected and navigation probes.
-        const int cn = survivorSlot(d);
-        if(cn >= 0 && solo::collideWalkers(cn,d,spawn,headspace,hi,lo)) return true;
+        if(cn >= 0 && d->type==ENT_PLAYER && m_fourteam && sololoot::enabled() &&
+           solo::collideWalkers(cn,d,spawn,headspace,hi,lo)) return true;
 #endif
     }
 

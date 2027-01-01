@@ -8,9 +8,9 @@ function reset(seed=1,rogues=false) {
   d=observe(r=>report=r,()=>seed,rogues);
   d.reset();
 }
-function scan(time,{commit=true,second=false,local=false,exits=15,actors=[],count=32}={}) {
+function scan(time,{commit=true,second=false,local=false,exits=15,actors=[],count=32,requests,loadout=[0,0,1]}={}) {
   d.begin(time,Math.min(3,Math.floor(time/240000)),exit);
-  d.player(0,0,0,100,-1,[240,504,0],0,0,1);
+  d.player(0,0,0,100,-1,[240,504,0],...loadout);
   d.routes(0,exits);
   if(second) {
     d.player(1,1,0,100,-1,[510,536,0],60,0,1);
@@ -18,16 +18,46 @@ function scan(time,{commit=true,second=false,local=false,exits=15,actors=[],coun
   }
   d.supply(252,508,0);
   for(const a of actors) d.actor(a.id,0,a.x,504,54,false,-1,999,-1,false,false);
-  for(let i=0;i<count;i++) {
-    d.stage(100+i,102+6*(i%5),480+6*Math.floor(i/5),0,144,2);
-    if(second) d.stage(200+i,648-6*(i%5),520+6*Math.floor(i/5),1,144,0);
+  let supplied=0;
+  function supply(mask,wanted) {
+    requests?.push([mask,wanted]);
+    if(wanted<0) {
+      for(let i=0;i<count;i++) {
+        if(mask&1) d.stage(100+i,102+6*(i%5),480+6*Math.floor(i/5),0,144,2);
+        if(second && (mask&2)) d.stage(200+i,648-6*(i%5),520+6*Math.floor(i/5),1,144,0);
+      }
+    } else if(local && (mask&1)) {
+      // A patrol can request a longer prefix after placing a special.
+      const limit=wanted ? Math.min(wanted,100) : 100;
+      while(supplied<limit) d.site(500+supplied++,196,504,0,48,2);
+    }
   }
-  if(local) for(let i=0;i<100;i++) d.site(500+i,196,504,0,48,2);
-  const size=d.plan();
+  if(!requests) { supply(3,-1); supply(3,0); }
+  const size=d.plan(requests && supply);
   assert(size<=64);
   if(commit) for(let i=0;i<size;i++) d.accept(i,i);
   d.finish();
   return report.decisions.find(a=>a.march);
+}
+
+// Compare committed decisions, including route, escape lane and warning
+// recipients. The other district's distant ring should never be requested
+// once the first crossing succeeds.
+function crossingWithCombat(loud,requests) {
+  reset();
+  scan(1000,{second:true});
+  if(loud) for(let i=0;i<40;i++) d.activity(299000+i,240,504,false,0);
+  const crossing=scan(300000,{second:true,local:true,requests,loadout:[60,0,2]});
+  assert(crossing && report.accepted.some(a=>a.event!=='ROAMING HORDE'));
+  return {decisions:report.decisions,accepted:report.accepted,alerts:report.alerts};
+}
+for(const loud of [false,true]) {
+  const requests=[];
+  assert.deepEqual(crossingWithCombat(loud,requests),crossingWithCombat(loud));
+  assert.deepEqual(requests.filter(([,n])=>n<0),[[1,-1]]);
+  const local=requests.filter(([mask,n])=>(mask&1) && n>=0).map(([,n])=>n);
+  if(loud) assert.deepEqual(local,[0]);
+  else assert(local[0]===1 && local[1]>local[0]);
 }
 
 reset();

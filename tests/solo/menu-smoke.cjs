@@ -54,13 +54,18 @@ async function run() {
     console.log('PASS private room and Quick Play');
     for (const [mode,counts] of [['squads','4 | 16'], ['rogues','1 | 32']]) {
       const page = await open(preview);
-      assert.equal(await page.locator('#map,#online,#tour,#history').count(), 0);
+      assert.equal(await page.locator('#map,#online,#tour,#tracks').count(), 0);
       assert.equal(await page.inputValue('#density'),'dense');
       assert.equal(await page.inputValue('#townSeed'),'173');
       assert.equal(await page.inputValue('#startDistrict'),'0');
       assert.equal(await page.isVisible('#duo'),false);
       await page.click('#settings');
-      await page.click('#options button');
+      await page.click('#logs');
+      assert.equal(await page.inputValue('#log'),'No Blackwood rounds saved yet.');
+      assert(await page.isDisabled('#copyLog'));
+      await page.click('#history button:text("Done")');
+      await page.check('#showFps');
+      await page.click('#options button:text("Done")');
       await page.click('#'+mode);
       assert.equal(await page.textContent('#rosterSize'), mode==='rogues' ? 'You + 31 CPUs' : 'You + 15 CPUs');
       await page.click('#start');
@@ -73,6 +78,13 @@ async function run() {
       assert.equal(await page.evaluate(()=>!!Module.town),false,'default district is in game.data');
       const ids = await page.evaluate(() => window.OUTBREAK_DIRECTOR.state.players.map(p => p.id));
       assert.deepEqual(ids.sort((a,b) => a-b), Array.from({length:total}, (_,i) => i));
+      await page.waitForFunction(()=>document.querySelector('#fpsMeter').textContent.includes('FPS'));
+      await page.reload();
+      await page.click('#settings');
+      await page.click('#logs');
+      await page.selectOption('#reportSection','graphics');
+      assert.match(await page.inputValue('#log'),/GRAPHICS ·/);
+      assert(await page.isEnabled('#copyLog'));
       console.log('PASS', mode, counts);
       await page.close();
     }

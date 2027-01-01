@@ -378,6 +378,21 @@ void checkCoordination(int style){
     assert(!retreatSupport(bot,trapped,clockMs));
 }
 
+void checkRoutes(){
+    // 4 -> 3 -> {1,2} -> 0, with an isolated node 5. A request for 1
+    // must leave both siblings queued for a later, more distant pursuer.
+    nodecount=6; offsets.clear(); incoming.clear();
+    for(int i:{0,2,3,4,5,5,5}) offsets.add(i);
+    for(int i:{1,2,3,3,4}) incoming.add(i);
+    route a,b;
+    assert(a.step(1,0)==0 && a.next[2]==0 && a.next[3]==-1);
+    assert(b.step(4,0,-1,true)==3 && b.step(3,0,-1,true)==2);
+    assert(a.step(3,0)==1 && a.next[4]==-1);
+    assert(a.step(4,0)==3 && a.step(5,0)==-1 && a.step(3,0)==1);
+    assert(a.step(3,0,1)==2 && a.step(1,0,1)==-1);
+    assert(a.step(3,0,-1,true)==2 && a.step(3,0)==1);
+    assert(a.step(3,3)==3 && a.step(0,3)==-1 && a.step(4,3)==3);
+}
 void checkCrossing(){
     reset(S01,AGGRESSIVE,3);
     walker(-96,0,-1);
@@ -910,6 +925,7 @@ int main(int argc, char **argv){
         lab::runEncounters();
         return 0;
     }
+    checkRoutes();
     checkCrossing();
     checkHandling();
     checkContacts();

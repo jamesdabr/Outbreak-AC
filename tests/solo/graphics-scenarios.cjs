@@ -40,14 +40,18 @@ function sample(start,lod,sim,actors) {
 }
 sample(0,[0,0,0,0],1,0);
 crowds.director({sites:[1,2]},[{kind:'Redirect'}]);
+crowds.directorTiming(true,1,10,2,3,1);
 crowds.director({roam:{sites:[3]}},[{kind:'Walker'},{kind:'Walker'}]);
+crowds.directorTiming(false,1,0,2,0,1);
 sample(15,[5,10,20,5],23,7);
 sample(75,[0,0,0,7],1,2);
 sample(89,[0,0,0,8],1,3);
 sample(105,[0,0,0,16],1,4);
 sample(122,[0,0,0,0],1,0);
 crowds.director({sites:[1]},[{kind:'Walker'}]);
+crowds.directorTiming(true,99,99,99,99,99);
 crowds.reset();
+crowds.directorTiming(true,99,99,99,99,99);
 sample(2000,[0,0,0,0],2,0);
 sample(2018,[0,0,0,0],1,0);
 const grouped=crowds.summary('test');
@@ -58,4 +62,11 @@ assert.match(grouped,/Infected submitted 16–39 · 1 frame · p95 17 ms/);
 assert.match(grouped,/Infected submitted 40\+ · 1 frame · p95 60 ms · >50 ms 1 · mean simulation\/audio 23.0 ms · characters 7.0 ms/);
 assert.match(grouped,/Director offered spawn sites · 1 frame · p95 60 ms/);
 assert.match(grouped,/sites 3 · spawns 2 · redirects 1/);
+assert.match(grouped,/1 frame with a spawn search · mean population and routes 2.0 \| spawn search 10.0 \| wave plan 4.0 \| placement 3.0 \| report and HUD 2.0 ms/);
+assert.doesNotMatch(grouped,/spawn search 99/);
+crowds.director({sites:[]},[]);
+crowds.directorTiming(true,1,4,1,0,1); // A scan with no legal sites still costs time.
+sample(2034,[0,0,0,0],7,0);
+sample(2050,[0,0,0,0],1,0);
+assert.match(crowds.summary('test'),/2 frames with a spawn search · mean population and routes 1.5 \| spawn search 7.0/);
 console.log('Graphics intervals, view attribution, hidden-tab reset, FPS display and bounded slow samples passed.');

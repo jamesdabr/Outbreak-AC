@@ -208,12 +208,11 @@ namespace solo_run
         int distance(int from, int destination, const vec &point)
         {
             if(from < 0 || destination < 0) return -1;
-            if(site != destination)
-            {
-                site = destination;
-                const int goal = solo::nearest(point);
-                path.step(goal,goal);
-            }
+            // Extend the shared search through this viewer before following
+            // the already resolved chain back to the objective.
+            const int goal = site == destination ? path.target : solo::nearest(point);
+            site = destination;
+            if(path.step(from,goal)<0) return -1;
             int steps = 0;
             while(from >= 0 && from != path.target)
             {
