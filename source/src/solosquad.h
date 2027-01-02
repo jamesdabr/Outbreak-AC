@@ -99,12 +99,9 @@ static void rescuejob(client &c, brain &b, int patient, int cover)
     b.guard = cover;
 }
 
-// A rescue is reconsidered at every decision. Check danger at the body,
-// even if the prospective helper is still safe behind cover.
-static bool exposed(const client &patient, int now, int duration = 0, int protectedHelper = -1)
+static const playerent *firingLane(const client &patient, int now)
 {
     const vec body = bodypoint(patient);
-    if(solo_director::conduct[patient.clientnum].level(now)==solo_safety::DISTRUST) return true;
     loopv(clients)
     {
         const client &shooter = *clients[i];
@@ -116,8 +113,17 @@ static bool exposed(const client &patient, int now, int duration = 0, int protec
         const bool hostileFire = !friendly && (solorogue(i) || solorogue(patient.clientnum) ||
             solo_director::relations[team_base(patient.team)][team_base(shooter.team)].until > now);
         if(!unsafeMate && !(firing && (patient.life.downer == i || hostileFire))) continue;
-        if(shooter.state.o.dist(patient.state.o)<60 && visible(getclient(i)->o,body)) return true;
+        if(shooter.state.o.dist(patient.state.o)<60 && visible(getclient(i)->o,body)) return getclient(i);
     }
+    return NULL;
+}
+
+// A rescue is reconsidered at every decision. Check danger at the body,
+// even if the prospective helper is still safe behind cover.
+static bool exposed(const client &patient, int now, int duration = 0, int protectedHelper = -1)
+{
+    if(solo_director::conduct[patient.clientnum].level(now)==solo_safety::DISTRUST || firingLane(patient,now)) return true;
+    const vec body = bodypoint(patient);
     int close = 0;
     loopi(POOL)
     {
@@ -170,6 +176,10 @@ static bool keepReviving(client &c, int now, const pressure &local, const judgem
         if(hit <= remaining) cost += solo_walker::HIT_DAMAGE * (1+(remaining-hit)/solo_walker::COOLDOWN_MS);
     }
     if(!attackers || c.state.health <= cost) return false;
+    // A lone approaching Walker can cross the eight-unit warning radius
+    // before it can interrupt an accepted hold. Keep the usual safety margin.
+    if(attackers == 1 && local.count == 1 && local.distance < 8 &&
+       local.contact > remaining + style.rescueMarginMs + (c.state.health < 35 ? 300 : 0)) return true;
     const bool deadline = patient.life.bleedend-now <= outbreak_round::REVIVE_MS+1500 &&
                           c.state.health-cost >= style.reserveHP;
     const infected &attacker = zombie(local.own);
@@ -244,7 +254,14 @@ static client *coordinate(client &c, brain &b, int now, bool unsafe, bool urgent
             float value = 30000.f/(500+slack) - gap + (b.patient == i ? 4 : 0);
             if(value > highest) { patient = i; highest = value; }
         }
-        else if(helper >= 0 && gap < best && !board) { cover = i; best = gap; }
+        // Keep the defense clock running. A defender can still fire on
+        // visible attackers from the ring while the assigned helper goes out.
+        else if(helper >= 0 && gap < best && !board &&
+                !(outbreak_round::exit_open(now) && inperimeter(c) && !inperimeter(other)))
+        {
+            cover = i;
+            best = gap;
+        }
     }
     if(threatened && patient < 0) b.retryRescue = now+400;
     rescuejob(c,b,patient,patient < 0 ? cover : -1);

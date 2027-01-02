@@ -106,12 +106,13 @@ struct pressure
                 const client &mate = *clients[w.focus];
                 float gap = w.o.dist(bodypoint(mate));
                 score = gap + .25f*range - .2f*style.coverRange;
-                if(mate.life.intent >= 0 || mate.state.health < 35)
+                if(mate.life.bleedend || mate.life.intent >= 0 || mate.state.health < 35)
                 {
                     score -= 6;
                     // Let a mobile teammate keep their point-blank target.
-                    // Someone holding a revive cannot defend themselves.
-                    if(gap <= 19 && (mate.life.intent >= 0 || (gap >= 8 && !claimed)) && !mate.life.locked() &&
+                    // Downed teammates and those holding a revive cannot shoot.
+                    if(gap <= 19 && (mate.life.bleedend ? visible(d.o,bodypoint(mate)) :
+                       (!mate.life.locked() && (mate.life.intent >= 0 || (gap >= 8 && !claimed)))) &&
                        solo_director::conduct[w.focus].level(sg->gamemillis) != solo_safety::DISTRUST)
                     {
                         int eta = contactMs(w,gap);

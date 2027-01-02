@@ -52,7 +52,7 @@ static playerent *retreatSupport(const client &c, const pressure &p, int now)
     return best;
 }
 
-// Check terrain and props for the next three units without treating a
+// Check three steps against terrain and props without treating a
 // passing survivor as a permanent obstacle.
 static bool walkableStep(const playerent &d, const vec &step, physent &probe)
 {
@@ -66,6 +66,83 @@ static bool walkableStep(const playerent &d, const vec &step, physent &probe)
         if(collide(&probe,true) || fabsf(probe.o.z-d.o.z) > 1.25f) return false;
     }
     return true;
+}
+
+// Downed movement is ordinary forward input at crawl speed. Look a few
+// steps ahead, allowing the option of staying still between two threats.
+static void crawl(client &c, playerent &d, brain &b, int now)
+{
+    b.think = now+200;
+    d.move = d.strafe = 0;
+    pressure p;
+    p.observe(d,c.clientnum);
+    const playerent *shooter = firingLane(c,now);
+    const client *mate = NULL;
+    float gap = 55;
+    loopv(clients)
+    {
+        const client &other = *clients[i];
+        if(!available(clients[i]) || !rescueteam(c,other) || solorecovery(i) ||
+           solo_director::conduct[i].level(now) == solo_safety::DISTRUST) continue;
+        const float range = c.state.o.dist(other.state.o);
+        if(range >= gap || !visible(d.o,bodypoint(other))) continue;
+        gap = range;
+        mate = &other;
+        if(other.life.intent == c.clientnum || (i >= humanPlayers && minds[i].patient == c.clientnum)) break;
+    }
+    const bool danger = p.distance < 13 || p.chasing || shooter;
+    if(!danger && (!mate || gap <= outbreak_round::REVIVE_RANGE))
+    {
+        decide(c,b,now,"wait for rescue",p,-1);
+        return;
+    }
+    vec chosen(0,0,0);
+    float best = 0;
+    bool cover = false;
+    loopi(8)
+    {
+        const vec step(cosf(i*45*RAD),sinf(i*45*RAD),0);
+        physent probe;
+        if(!walkableStep(d,step,probe)) continue;
+        const vec next = vec(c.state.o).add(vec(step).mul(3));
+        // Don't reverse back into a firing lane to track a moving rescuer.
+        float score = !shooter && mate && gap > outbreak_round::REVIVE_RANGE ? gap-next.dist(mate->state.o) : 0;
+        float safety = 3;
+        loopj(p.count)
+        {
+            const vec &point = zombie(p.ids[j]).o;
+            const float range = d.o.dist(point);
+            const float gain = probe.o.dist(point)-range;
+            safety = min(safety,gain);
+        }
+        if(safety < -.1f) continue;
+        if(danger && p.count) score += 2*safety;
+        bool hidden = false;
+        if(shooter)
+        {
+            vec body = next;
+            body.z += 1.5f;
+            hidden = !visible(shooter->o,body);
+            vec lane = vec(shooter->o).sub(d.o);
+            score += hidden ? 10.f : 2.f*fabsf(lane.x*step.y-lane.y*step.x)/max(1.f,sqrtf(lane.sqrxy()));
+        }
+        if(score <= 0) continue;
+        if(now < b.hold) score += .35f*step.dot(b.heading);
+        if(score <= best) continue;
+        best = score;
+        chosen = step;
+        cover = hidden;
+    }
+    if(best > 0)
+    {
+        d.move = 1;
+        d.yaw = atan2f(chosen.y,chosen.x)/RAD+90;
+        d.pitch = 0;
+        b.heading = chosen;
+        b.hold = now+800;
+    }
+    decide(c,b,now,!d.move ? "wait for rescue" : cover ? "crawl to cover" :
+           shooter ? "leave firing lane" : p.count ? "crawl away" : "crawl to teammate",p,-1);
 }
 
 static void evade(playerent &d, brain &b, const pressure &p, const vec &route, bool retreat, int now,
@@ -143,7 +220,10 @@ static void evade(playerent &d, brain &b, const pressure &p, const vec &route, b
         if(support && worst >= 0 && sum > 0)
         {
             vec toward = vec(support->o).sub(d.o);
-            score += .55f*step.dot(toward)/max(1.f,sqrtf(toward.sqrxy()));
+            float alignment = step.dot(toward)/max(1.f,sqrtf(toward.sqrxy()));
+            // Only reward steps that open the gap without closing on any
+            // observed attacker. Keep the wounded survivor's existing bias.
+            score += b.fallback >= 0 ? 2.f*(1.f+alignment) : .55f*alignment;
         }
         // Only spend extra visibility checks during an exposed firefight.
         // Lateral movement helps when no nearby step breaks line of sight.
@@ -299,7 +379,7 @@ static int exitStep(client &c, brain &b, int here, int now)
 
 // Search only the local, bidirectional Blackwood grid. Prefer a clear first
 // step away from the crowd and somewhere nearby teammates can rally.
-static int fallbackNode(const client &c, const pressure &p, int here, int now)
+static int fallbackNode(client &c, const pressure &p, int here, int now)
 {
     // Keep the close pressure count local. Check the visible stretch beyond
     // it only when choosing a route, once per actor rather than per node.
@@ -333,6 +413,23 @@ static int fallbackNode(const client &c, const pressure &p, int here, int now)
         away.add(v.div(max(v.sqrxy(),1.f)));
     }
     away.div(max(.001f,away.magnitude()));
+    // Prefer one visible squadmate's escape lane. Check sight once, outside
+    // the route search. Keep hazards and reachable first steps in the score.
+    // Followers already use the standing leader's squad marker to
+    // regroup. Prefer a safe flank back toward it when separated.
+    client *leader = !exit && !ob_browser_map::rogues ? squadleader(c) : NULL;
+    float spread = leader ? c.state.o.dist(leader->state.o) : 0;
+    int rally = -1;
+    if(!exit && !ob_browser_map::rogues) for(int i = humanPlayers; i < clients.length() && i < SLOTS; ++i)
+    {
+        const brain &mate = minds[i];
+        if(i == c.clientnum || mate.fallback < 0 || now >= mate.regroupUntil ||
+           !rescueteam(c,*clients[i]) || !available(clients[i]) ||
+           solo_director::conduct[i].level(now) == solo_safety::DISTRUST ||
+           c.state.o.squareddist(clients[i]->state.o) > 42*42 || !visible(eye,bodypoint(*clients[i]))) continue;
+        rally = mate.fallback;
+        break;
+    }
     for(int head = 0, tail = 1; head < tail; ++head)
     {
         int at = queue[head];
@@ -358,15 +455,12 @@ static int fallbackNode(const client &c, const pressure &p, int here, int now)
             float gap = vec(hazards[i]).sub(vec(direction).mul(min(along,range))).sqrxy();
             if(gap < 18*18) score -= (18*18-gap)*.08f;
         }
-        for(int i=1;i<SLOTS && i<clients.length();++i)
+        if(spread > 32 && delta.dot(away) >= 0)
+            score += spread - nodes[at].dist(leader->state.o);
+        if(rally >= 0 && delta.dot(away) > 0)
         {
-            const brain &mate = minds[i];
-            if(i==c.clientnum || mate.fallback<0 || now>=mate.regroupUntil ||
-               !rescueteam(c,*clients[i]) || !available(clients[i]) ||
-               c.state.o.dist(mate.abandoned)>35) continue;
-            float gap = nodes[at].dist(nodes[mate.fallback]);
-            if(gap>=6 && gap<=16) score+=22;
-            if(gap<6) score-=18;
+            const float gap = nodes[at].dist(nodes[rally]);
+            if(gap >= 6) score += max(0.f,32.f-gap);
         }
         if(score>high) { high=score; best=at; }
     }
@@ -399,7 +493,13 @@ static bool withdrawFromHorde(client &c, brain &b, playerent &d, const pressure 
     // near the deadline, or once a healthy defender is holding the ring.
     // Before the reveal, finish clearing the pack out to the full sight
     // range. Crossing the inner 25-unit boundary alone is not a safe break.
-    if(pace == NO_EXIT && p.closest < 0) b.retryRetreat = min(b.retryRetreat,now+1200);
+    if(pace == NO_EXIT && p.closest < 0)
+    {
+        // Let a separated follower catch up before resuming the route.
+        // waitforgroup ends this pause as soon as the formation closes.
+        if(b.fallback >= 0) b.waitUntil = now+3000;
+        b.retryRetreat = min(b.retryRetreat,now+1200);
+    }
     if(board || pace >= COMMIT || (defending && (!critical || pace >= PRESS ||
        solo_director::defense.remaining <= 5000)) || p.closest < 0 || (pace != NO_EXIT && !p.count))
     {
@@ -409,11 +509,25 @@ static bool withdrawFromHorde(client &c, brain &b, playerent &d, const pressure 
         return false;
     }
     const bool armed = readyForPack(c,p);
-    bool coveredLane = false;
-    if(p.chasing >= 2) loopv(clients) if(readyToCover(c,*clients[i],now)) { coveredLane = true; break; }
+    int backup = 0;
+    if(p.chasing >= 2) loopv(clients) if(readyToCover(c,*clients[i],now))
+    {
+        ++backup;
+        if(pace != NO_EXIT || p.count >= 6) break;
+    }
+    const bool coveredLane = backup != 0;
     int limit = style.breakAt + int(armed) + int(coveredLane);
     if(pace != NO_EXIT) limit += 1 + int(pace >= ADVANCE);
     const bool imminent = p.distance < 10 || p.contact < 1000;
+    // A supported rifle line can backpedal and keep firing on a small
+    // group. A charge, crossfire or an imminent bite breaks that line.
+    if(pace == NO_EXIT && armed && !enemy && backup >= 2 && p.count < 6 &&
+       p.contact > 600 && p.distance >= 8)
+    {
+        bool commonOnly = true;
+        loopi(p.count) if(zombie(p.ids[i]).kind != WALKER) commonOnly = false;
+        if(commonOnly) limit += backup;
+    }
     const bool overwhelmed = critical || (p.chasing >= limit && (pace == NO_EXIT || imminent)) ||
         (p.count >= 6 && (imminent || (pace == NO_EXIT && p.chasing >= 2))) ||
         (!armed && p.chasing >= 2 && imminent);
@@ -439,6 +553,9 @@ static bool withdrawFromHorde(client &c, brain &b, playerent &d, const pressure 
             b.fallback=site;
             if(start)
             {
+                // Fleeing is not a failed approach. Keep known bad pickups
+                // blocked, but start a fresh progress clock on the next search.
+                b.search.target = -1;
                 b.abandoned=c.state.o;
                 const int duration = pace == NO_EXIT ? style.retreatMs+(coveredLane ? 0 : 1000) :
                                      pace == APPROACH ? 2500 : pace == ADVANCE ? 1600 : 900;
@@ -484,6 +601,10 @@ static bool withdrawFromHorde(client &c, brain &b, playerent &d, const pressure 
         float gap = d.o.dist(w.o);
         if(gap < range) { focus = id; range = gap; }
     }
+    // Cover an exposed casualty while moving, without overriding a close
+    // pursuer or direct return fire.
+    if(focus < 0 && !returning && p.assist >= 0 && p.distance >= 8 &&
+       clients[zombie(p.assist).focus]->life.bleedend) focus = p.assist;
     infected *close = focus>=0 ? &zombie(focus) : NULL;
     client *rival = !close && returning && enemy ? enemy : NULL;
     if(close || rival)
@@ -501,7 +622,27 @@ static bool withdrawFromHorde(client &c, brain &b, playerent &d, const pressure 
         }
     }
     else { d.yaw=atan2f(toward.y,toward.x)/RAD+90; d.pitch=0; }
-    if(!arrived || p.distance<10 || control[c.clientnum].acid>=0) evade(d,b,p,toward,true,now);
+    if(!arrived || p.distance<10 || control[c.clientnum].acid>=0)
+    {
+        // During a long retreat, keep a visible armed teammate within reach
+        // when the pack still leaves a choice of safe directions.
+        playerent *support = NULL;
+        if(!ob_browser_map::rogues && pace==NO_EXIT && !enemy && p.count && p.distance>=8 &&
+           p.attacking<0 && control[c.clientnum].acid<0)
+        {
+            float best = 32*32;
+            loopv(clients)
+            {
+                client &mate = *clients[i];
+                if(!rescueteam(c,mate) || !available(&mate)) continue;
+                float gap = mate.state.o.squareddist(c.state.o);
+                if(gap <= 8*8 || gap >= best || !readyToCover(c,mate,now)) continue;
+                support = getclient(i);
+                best = gap;
+            }
+        }
+        evade(d,b,p,toward,true,now,NULL,FREE_MOVE,support);
+    }
     decide(c,b,now,rally ? "regroup" : "escape horde",p,
            gun==GUN_KNIFE ? 0 : c.state.mag[gun]+c.state.ammo[gun]);
     return true;

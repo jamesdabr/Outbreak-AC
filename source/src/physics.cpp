@@ -667,7 +667,8 @@ void moveplayer(physent *pl, int moveres, bool local, int curtime)
 
         const bool crouching = pl->crouching || (pl->eyeheight < pl->maxeyeheight && pl->eyeheight > 1.1f);
 #ifdef OUTBREAK_BROWSER_SOLO
-        const bool crawling=m_fourteam && controlledSurvivor(pl)>=0 && static_cast<playerent *>(pl)->combat.downed;
+        const bool crawling = m_fourteam && (controlledSurvivor(pl) >= 0 ||
+            (pl->crouching && survivorSlot(pl) >= 0)) && static_cast<playerent *>(pl)->combat.downed;
 #else
         const bool crawling=m_fourteam && pl==player1 && player1->combat.downed;
 #endif

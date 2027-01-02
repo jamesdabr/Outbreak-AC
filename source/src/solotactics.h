@@ -64,7 +64,21 @@ static client *squadleader(client &c)
     return leader == &c ? NULL : leader;
 }
 
+static bool inperimeter(const client &c)
+{
+    const float radius = solo_director::defenseClock::RADIUS;
+    return vec(c.state.o).sub(sg->outbreakexit).sqrxy() <= radius*radius;
+}
+
 #include "solosquad.h"
+
+// At the same conservative travel rate used for aid, allow time to
+// cross the ring before the last seat window closes.
+static bool stageForBoarding(int now)
+{
+    const int cross = (solo_director::defenseClock::RADIUS-4)*100;
+    return solo_director::defense.remaining <= cross && outbreak_round::DURATION_MS-now <= cross*2;
+}
 
 static int publicsite(int mask, int rank)
 {
@@ -87,11 +101,11 @@ static vec rallypoint(const client &c, const squadplan &plan, int now, int candi
     const int slot = max(0,c.life.slot);
     if(outbreak_round::exit_open(now))
     {
-        // Spread the defenders across the perimeter. Only enter the
-        // four-unit boarding radius after the shared defense is complete.
+        // Spread defenders around the ring until a tight deadline requires
+        // staging at the exit. Only the server can open boarding.
         int rank=ob_browser_map::rogues ? c.clientnum : team+OUTBREAK_TEAM_COUNT*slot;
         float angle=rank*360.f/ob_browser_map::rosterSize()*RAD;
-        return offsetpoint(sg->outbreakexit, angle, board ? 2.f : 12.f+5.f*((team+slot)%3));
+        return offsetpoint(sg->outbreakexit, angle, board || stageForBoarding(now) ? 2.f : 12.f+5.f*((team+slot)%3));
     }
     const outbreak_layout::point &site = outbreak_layout::checkpoint_exits[candidate];
     const outbreak_layout::point &home = homepad(c);
@@ -100,12 +114,6 @@ static vec rallypoint(const client &c, const squadplan &plan, int now, int candi
     float angle = atan2f(float(home.y-site.y),float(home.x-site.x));
     angle += ((slot%4-1.5f)*18 + (now/15000%3-1)*24)*RAD;
     return offsetpoint(vec(site.x,site.y,site.z),angle,distances[plan.style]);
-}
-
-static bool inperimeter(const client &c)
-{
-    const float radius = solo_director::defenseClock::RADIUS;
-    return vec(c.state.o).sub(sg->outbreakexit).sqrxy() <= radius*radius;
 }
 
 // Use only the announced exit and public defense clock. Allow extra travel
@@ -244,7 +252,7 @@ static vec squadgoal(client &c, brain &b, int gun, int now, const squadplan &pla
         vec goal = rallypoint(c,plan,now,candidate,board);
         b.goal = nearest(goal);
         b.retarget = 0;
-        if(board) return goal;
+        if(board || (exit && stageForBoarding(now))) return goal;
     }
     else if(leader)
     {

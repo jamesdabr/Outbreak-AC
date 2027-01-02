@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="650" viewBox="0 0 1100 650" font-family="Arial, sans-serif">
+<title>Blackwood Checkpoint • Walker pursuit paths</title>
+<desc>At the school bus a Walker gives up the search seven seconds after hearing a shot. At the doorway a Walker reacquires a moving target after losing sight around a corner.</desc>
+<defs><pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#dde4e4"/></pattern></defs>
+<rect width="1100" height="650" fill="#fff"/>
+
+<text x="38" y="44" text-anchor="start" font-size="30" font-weight="700" fill="#1d3142">When a Walker loses sight</text>
+<text x="38" y="72" text-anchor="start" font-size="15" font-weight="400" fill="#657887">Blackwood Checkpoint    /    50 ms simulation steps    /    each grid square spans 5 units</text>
+<circle cx="42.0" cy="105.0" r="5" fill="#005d91" stroke="white" stroke-width="1.6"/>
+<text x="55" y="110" text-anchor="start" font-size="14" font-weight="600" fill="#1d3142">Walker</text>
+<circle cx="166.0" cy="105.0" r="5" fill="#007967" stroke="white" stroke-width="1.6"/>
+<text x="179" y="110" text-anchor="start" font-size="14" font-weight="600" fill="#1d3142">Survivor</text>
+<circle cx="304.0" cy="105.0" r="5" fill="#a23e13" stroke="white" stroke-width="1.6"/>
+<text x="317" y="110" text-anchor="start" font-size="14" font-weight="600" fill="#1d3142">Tracking change</text>
+<circle cx="500.0" cy="105.0" r="5" fill="#657887" stroke="white" stroke-width="1.6"/>
+<text x="513" y="110" text-anchor="start" font-size="14" font-weight="600" fill="#1d3142">Route node</text>
+<polyline points="655.0,105.0 686.0,105.0" fill="none" stroke="#005d91" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" stroke-dasharray="4 5"/>
+<text x="698" y="110" text-anchor="start" font-size="14" font-weight="600" fill="#1d3142">Wandering after memory expires</text>
+<text x="40" y="157" text-anchor="start" font-size="20" font-weight="700" fill="#1d3142">School bus   /   seed 40</text>
+<rect x="40" y="178" width="500" height="350" fill="#f3f7f7"/>
+<rect x="40" y="178" width="500" height="350" fill="url(#grid)"/>
+<text x="560" y="157" text-anchor="start" font-size="20" font-weight="700" fill="#1d3142">School doorway   /   seed 0</text>
+<rect x="560" y="178" width="500" height="350" fill="#f3f7f7"/>
+<rect x="560" y="178" width="500" height="350" fill="url(#grid)"/>
+<rect x="150" y="288" width="340" height="100" fill="#cdd8db"/>
+<rect x="190" y="378" width="40" height="20" fill="#a3b5bf"/>
+<rect x="410" y="378" width="40" height="20" fill="#a3b5bf"/>
+<text x="320" y="344" text-anchor="middle" font-size="15" font-weight="700" fill="#657887">BUS</text>
+<rect x="570" y="298" width="250" height="20" fill="#a3b5bf"/>
+<rect x="920" y="298" width="140" height="20" fill="#a3b5bf"/>
+<rect x="780" y="358" width="20" height="20" fill="#a3b5bf"/>
+<rect x="940" y="358" width="20" height="20" fill="#a3b5bf"/>
+<text x="869" y="336" text-anchor="middle" font-size="13" font-weight="600" fill="#657887">Door</text>
+<polyline points="317.8,448.0 326.1,456.6 334.4,465.3 335.3,466.1 336.7,468.3 348.3,485.5 348.4,482.9 349.1,459.5 349.8,433.6 347.3,430.8 326.5,429.8 300.6,428.5 290.2,428.1 274.6,428.1 248.6,428.0 230.4,428.0 222.6,428.0 196.6,428.0 170.6,428.0 144.6,428.0 118.6,428.0 113.2,425.4 112.2,407.2 110.7,381.3 111.2,382.4" fill="none" stroke="#005d91" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.4" stroke-dasharray="none"/>
+<polyline points="111.2,382.4 114.9,392.6 119.0,403.8 123.1,415.1 127.2,426.4 131.3,437.7 135.4,448.9 139.5,460.2 143.6,471.5" fill="none" stroke="#005d91" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7" stroke-dasharray="4 5"/>
+<circle cx="350.0" cy="488.0" r="4" fill="#657887" stroke="white" stroke-width="1.6"/>
+<circle cx="350.0" cy="428.0" r="4" fill="#657887" stroke="white" stroke-width="1.6"/>
+<circle cx="290.0" cy="428.0" r="4" fill="#657887" stroke="white" stroke-width="1.6"/>
+<circle cx="230.0" cy="428.0" r="4" fill="#657887" stroke="white" stroke-width="1.6"/>
+<circle cx="170.0" cy="428.0" r="4" fill="#657887" stroke="white" stroke-width="1.6"/>
+<circle cx="110.0" cy="428.0" r="4" fill="#657887" stroke="white" stroke-width="1.6"/>
+<circle cx="110.0" cy="368.0" r="4" fill="#657887" stroke="white" stroke-width="1.6"/>
+<polyline points="871.7,498.0 871.7,495.4 871.6,472.0 868.6,454.1 866.5,446.6 865.8,444.1 859.4,421.6 852.3,396.5 845.3,371.5 838.2,346.5 831.1,321.5 830.1,316.4 830.1,308.6 830.1,306.0 830.1,295.6 830.1,287.8 820.1,287.3 820.1,279.5 820.1,277.7 802.4,262.3 782.9,245.2 773.1,236.7 773.1,236.7 773.1,236.7" fill="none" stroke="#005d91" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.4" stroke-dasharray="none"/>
+<polyline points="871.7,218.0 871.7,218.0 847.9,218.0 793.9,218.0 770.0,218.0 763.7,218.0 751.9,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0 751.7,218.0" fill="none" stroke="#007967" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.4" stroke-dasharray="none"/>
+<circle cx="317.8" cy="448.0" r="6" fill="#005d91" stroke="white" stroke-width="1.6"/>
+<circle cx="143.6" cy="471.5" r="6" fill="white" stroke="#005d91" stroke-width="1.6"/>
+<circle cx="317.8" cy="228.0" r="6" fill="#007967" stroke="white" stroke-width="1.6"/>
+<circle cx="317.8" cy="228.0" r="5" fill="#007967" stroke="white" stroke-width="1.6"/>
+<circle cx="871.7" cy="498.0" r="6" fill="#005d91" stroke="white" stroke-width="1.6"/>
+<circle cx="773.1" cy="236.7" r="6" fill="white" stroke="#005d91" stroke-width="1.6"/>
+<circle cx="871.7" cy="218.0" r="6" fill="#007967" stroke="white" stroke-width="1.6"/>
+<circle cx="751.7" cy="218.0" r="5" fill="#007967" stroke="white" stroke-width="1.6"/>
+<circle cx="111.2" cy="382.4" r="5" fill="#a23e13" stroke="white" stroke-width="1.6"/>
+<circle cx="865.8" cy="444.1" r="5" fill="#a23e13" stroke="white" stroke-width="1.6"/>
+<circle cx="830.1" cy="306.0" r="5" fill="#a23e13" stroke="white" stroke-width="1.6"/>
+<text x="318" y="211" text-anchor="middle" font-size="14" font-weight="700" fill="#007967">Stationary survivor</text>
+<text x="299" y="448" text-anchor="end" font-size="14" font-weight="700" fill="#005d91">Start</text>
+<text x="254" y="509" text-anchor="start" font-size="13" font-weight="500" fill="#1d3142">Heard shot at 1.05 s</text>
+<text x="163" y="492" text-anchor="start" font-size="13" font-weight="600" fill="#005d91">12 s</text>
+<text x="90" y="334" text-anchor="middle" font-size="14" font-weight="700" fill="#a23e13">8.05 s</text>
+<text x="90" y="352" text-anchor="middle" font-size="13" font-weight="500" fill="#a23e13">Memory ends</text>
+<text x="878" y="204" text-anchor="middle" font-size="14" font-weight="700" fill="#007967">Survivor runs left</text>
+<text x="696" y="258" text-anchor="middle" font-size="14" font-weight="700" fill="#005d91">Hit at 6.20 s</text>
+<text x="810" y="502" text-anchor="start" font-size="14" font-weight="700" fill="#005d91">Start</text>
+<text x="887" y="439" text-anchor="start" font-size="14" font-weight="700" fill="#a23e13">1.05 s   Lost target</text>
+<text x="880" y="281" text-anchor="start" font-size="14" font-weight="700" fill="#a23e13">3.80 s   Reacquired</text>
+<text x="40" y="563" text-anchor="start" font-size="16" font-weight="700" fill="#1d3142">The search ended before the Walker cleared the bus.</text>
+<text x="40" y="589" text-anchor="start" font-size="14" font-weight="400" fill="#657887">It followed six route nodes toward the shot. It never saw</text>
+<text x="40" y="611" text-anchor="start" font-size="14" font-weight="400" fill="#657887">the survivor and dealt no damage in 12 seconds.</text>
+<text x="560" y="563" text-anchor="start" font-size="16" font-weight="700" fill="#1d3142">The Walker kept the last location it saw.</text>
+<text x="560" y="589" text-anchor="start" font-size="14" font-weight="400" fill="#657887">At 2 seconds the survivor was five units west of that spot.</text>
+<text x="560" y="611" text-anchor="start" font-size="14" font-weight="400" fill="#657887">The Walker updated its target after reaching the door.</text>
+</svg>

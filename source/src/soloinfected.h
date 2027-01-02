@@ -7,7 +7,7 @@ struct infected : farmhand_actor
     static constexpr float APEX_RADIUS = 1.65f, APEX_EYE = 8.f, HEAD = 1.45f;
     int retreatUntil = 0, lurkUntil = 0, generation = 0;
     int held = -1, recover = 0, nextLeap = 0, rampage = 0, lastFocus = -1;
-    bool spit = false, leaping = false;
+    bool spit = false, leaping = false, highSwing = false;
     float travel = 0;
     int hp = 0, kind = WALKER, variant = 0, focus = -1;
     int think = 0, strike = 0, cooldown = 0, forget = 0, distantSince = 0;
@@ -812,7 +812,12 @@ static void track(infected &w, int now, unsigned slots = ~0u)
         {
             if(control[i].slot>=0 || control[i].immune>now) priority += 32;
             loopvj(clients) if(j!=i && available(clients[j]) && rescueteam(*clients[i],*clients[j]) &&
-                clients[i]->state.o.dist(clients[j]->state.o)<24) { priority += 14; break; }
+                clients[i]->state.o.dist(clients[j]->state.o)<24)
+            {
+                // Judge isolation only from help the Stalker can see.
+                const vec ally = bodypoint(*clients[j]);
+                if(w.o.squareddist(ally)<range*range && visible(w.o,ally)) { priority += 14; break; }
+            }
         }
         if(clients[i]->life.bleedend)
             priority += i < SLOTS && now-downSince[i] < 7000 ? 24.f : 8.f;
@@ -1026,6 +1031,8 @@ static void bruteSound(const infected &w, int cue)
     if(volume > 0) EM_ASM({ if(Module.onBrute) Module.onBrute($0,$1); },cue,volume);
 }
 
+static bool walkableStep(const playerent &, const vec &, physent &);
+
 // Lock the direction at the roar. A sidestep can evade the entire charge.
 static bool bruteAction(infected &w, int slot, int now, int elapsed)
 {
@@ -1044,6 +1051,14 @@ static bool bruteAction(infected &w, int slot, int now, int elapsed)
         float range = dir.magnitude();
         if(range > 20 || (range > 5 && now < w.nextRush)) return false;
         w.heading = range > .01f ? dir.div(range) : vec(0,1,0);
+        // A clear sightline over cover need not fit the Brute. Keep
+        // pursuing around a blocked start and retry on the next sighting.
+        if(range > 5)
+        {
+            physent probe;
+            const vec step = vec(w.heading).mul(.3f);
+            if(!walkableStep(w,step,probe)) { w.nextRush = w.think; return false; }
+        }
         w.yaw = atan2f(w.heading.y,w.heading.x)/RAD+90;
         w.turns = w.movingSince = 0;
         w.bruteState = infected::BRACE;
@@ -1202,6 +1217,9 @@ static void moveinfected(int now)
             loopvj(clients)
             {
                 if((w.kind != APEX && j != w.focus) || !attackable(clients[j]) || !inreach(w,*clients[j],reach)) continue;
+                // A Walker already swinging at chest height misses a survivor
+                // who fell during the windup. The swing still costs its cooldown.
+                if(w.kind == WALKER && w.highSwing && clients[j]->life.bleedend) continue;
                 if(w.kind == APEX)
                 {
                     vec away = vec(clients[j]->state.o).sub(w.o);
@@ -1260,6 +1278,7 @@ static void moveinfected(int now)
                         w.travel = max(0.f,facing.magnitude()-2.7f);
                         if(w.travel>0) w.heading = facing.normalize();
                     }
+                    w.highSwing = w.kind == WALKER && !clients[cn]->life.bleedend;
                     const bool windup = ranged || leap || w.kind==APEX;
                     w.strike = now+(w.kind==APEX ? (now<w.rampage ? 1150 : 2000) : ranged ? 1000 : leap ? 900 : 400);
                     w.animate(windup ? ANIM_CROUCH_IDLE : ANIM_ATTACK);

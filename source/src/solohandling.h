@@ -205,10 +205,15 @@ namespace sololoot
             item = g == GUN_GRENADE ? firearm(g,1) : fresh(g);
             id = i;
         }
-        loopv(loose) if(carried(kits[c.clientnum],loose[i].item.type) < 0 && reachable(c, loose[i].foot, best))
+        loopv(loose)
         {
+            // An empty discard must not obscure a usable CPU replacement.
+            // Humans can still pick it up and find ammunition later.
+            const firearm &drop = loose[i].item;
+            if(c.clientnum >= humanPlayers && !drop.mag && !drop.reserve) continue;
+            if(carried(kits[c.clientnum],drop.type) >= 0 || !reachable(c,loose[i].foot,best)) continue;
             id = loose[i].id;
-            item = loose[i].item;
+            item = drop;
         }
         return id;
     }

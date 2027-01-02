@@ -175,6 +175,8 @@ void reset(int n,int style,int seed){
     independentPlans[2]={CAUTIOUS,352000,0};
     nextPair=0;
     add(subject,0,0);
+    // At the origin atan2(-0,-0) faces away from the staged sightings.
+    body.yaw=90;
     // Reuse only the immutable floor graph. Clear the bot's route every time.
     static int layout=-1;
     if(layout!=n){grid();layout=n;}
@@ -740,6 +742,14 @@ void checkPvP(){
         sg->outbreakexit=vec(320,504,0); // B and C remain at 06:00
         add(2,16,0,TEAM_GREEN);
     };
+    // Mirroring the observer alone must preserve an ambush. Nearby
+    // gunfire or a recent hit should turn the observer back to the rival.
+    sighting(AGGRESSIVE,320000);body.yaw=270;thinkNow();
+    assert(aimed<0);
+    sighting(AGGRESSIVE,320000);body.yaw=270;hearshot(roster[2]);thinkNow();
+    assert(aimed==2);
+    sighting(AGGRESSIVE,320000);body.yaw=270;opponentHit(bot,roster[2],10);thinkNow();
+    assert(aimed==2);
     sighting(OBJECTIVE,239999);thinkNow();
     assert(aimed<0);
     sighting(OBJECTIVE,240000);thinkNow();
@@ -832,7 +842,7 @@ void checkPvP(){
     bot.state.o=vec(500,456,0);roster[0].state.o=vec(516,456,0);
     body.o=vec(500,456,4.5f);bodies[0].o=vec(516,456,4.5f);
     thinkNow();assert(offerSeen==subject && aimed<0);
-    seats=1;setClock(480000);thinkNow();assert(offerSeen<0 && aimed==0);
+    seats=1;setClock(480000);body.yaw=90;thinkNow();assert(offerSeen<0 && aimed==0);
     reset(I01,CAUTIOUS,0);add(0,16,0,TEAM_CLA);assert(pacts.join(subject,0,clockMs));
     thinkNow();assert(aimed<0);
     opponentHit(bot,roster[0],1);thinkNow();
@@ -858,6 +868,34 @@ void checkJudgement(int style){
     bot.life.intent=2;roster[2].life.helper=1;roster[2].life.started=clockMs-2500;
     walker(14,0);thinkNow();
     assert(action("revive") && bot.life.intent==2);
+
+    // A strong firing line can hold against five ordinary pursuers. The
+    // same line must still break for an approaching crowd.
+    reset(S01,style,0);add(2,-3,-6);add(3,-3,6);crowd(5,15);thinkNow();
+    assert(mind.fallback<0 && !bot.events.empty());
+    crowd(12,17);setClock(clockMs+250);thinkNow();
+    assert(mind.fallback>=0);
+
+    // Crawl with one forward input. A second threat behind the patient
+    // rules out the previously clear lane. No movement through a surround.
+    reset(T01,style,0);patient(subject,0,0);walker(8,0);
+    crawl(bot,body,mind,clockMs);
+    assert(body.move==1 && !body.strafe && mind.heading.x<-.9f);
+    walker(-7,0);crawl(bot,body,mind,clockMs+200);
+    assert(!body.move || fabsf(mind.heading.x)<.1f);
+    walker(0,6);walker(0,-6);crawl(bot,body,mind,clockMs+400);
+    assert(!body.move && !body.strafe && bot.events.empty());
+
+    // An assigned outside helper must not pull a defender off the clock.
+    reset(E01,style,0);sg->outbreakexit=origin;defense.remaining=15000;
+    add(2,37,0);patient(3,40,0);
+    roster[2].life.intent=3;roster[3].life.helper=2;
+    thinkNow();assert(action("defend") && mind.guard<0 && mind.patient<0);
+    const auto plan=planFor(bot);
+    assert(rallypoint(bot,plan,clockMs,-1,false).dist(origin)>outbreak_round::BOARD_RADIUS);
+    setClock(outbreak_round::DURATION_MS-3000);defense.remaining=2000;
+    assert(rallypoint(bot,plan,clockMs,-1,false).dist(origin)<outbreak_round::BOARD_RADIUS);
+    assert(!canboard());
 
     // The same two pursuers leave four seconds to finish a three-second
     // rescue. The time left to reach the seats changes the decision.
@@ -912,6 +950,7 @@ void checkJudgement(int style){
 #include "simulation.h"
 #include "coordination.h"
 #include "pressure.h"
+#ifndef BLACKWOOD_SCENARIO
 int main(int argc, char **argv){
     if(argc==2 && !std::strcmp(argv[1],"--pressure")){
         lab::study::run();
@@ -956,3 +995,4 @@ int main(int argc, char **argv){
         }
     }
 }
+#endif

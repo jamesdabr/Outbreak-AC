@@ -285,7 +285,19 @@ namespace solo
         return GUN_KNIFE;
     }
 
-    static client *friendlyInLine(client &c, const vec &from, const vec &to)
+    // Scatter rotates with the shot. A fixed world axis gave one street
+    // direction a tighter grouping and changed which allies were at risk.
+    enum { MISS_DIRECTIONS = 12 };
+    static vec missedShot(const vec &from, vec end, int direction)
+    {
+        const float angle = atan2f(end.y-from.y,end.x-from.x) + direction*(360*RAD/MISS_DIRECTIONS);
+        end.x += 2*cosf(angle);
+        end.y += 2*sinf(angle);
+        end.z += 1;
+        return end;
+    }
+
+    static client *friendlyInLine(client &c, const vec &from, const vec &to, bool covering = false, int defending = -1)
     {
         float nearestHit = 1;
         client *first = NULL;
@@ -293,8 +305,23 @@ namespace solo
         {
             client *mate = clients[i];
             if(mate == &c || !rescueteam(c,*mate) || !available(mate)) continue;
+            playerent *body = getclient(i);
+            if(!body) continue;
             float t;
-            if(getclient(i) && infectedintersection(from,to,*getclient(i),t) && t > 0 && t < nearestHit)
+            // Take a clear shot at a lone attacker pursuing the helper.
+            // Otherwise check all possible misses across an active revive.
+            const int patient = mate->life.intent;
+            if(covering && i != defending && clients.inrange(patient) && clients[patient]->life.helper == i)
+            {
+                loopj(MISS_DIRECTIONS)
+                {
+                    vec miss = missedShot(from,to,j);
+                    if(!infectedintersection(from,miss,*body,t) || t <= 0 || t >= 1) continue;
+                    sololoot::clipShot(from,miss);
+                    if(infectedintersection(from,miss,*body,t) && t > 0 && t < 1) return mate;
+                }
+            }
+            if(infectedintersection(from,to,*body,t) && t > 0 && t < nearestHit)
             {
                 nearestHit = t;
                 first = mate;
@@ -323,7 +350,11 @@ namespace solo
             solo_event("cpuAim",c.clientnum,enemy->clientnum,int(d.o.dist(end)),int(b.incoming.recent(enemy->clientnum,now)));
         float distance = d.o.dist(end);
         bool hit = gun == GUN_KNIFE || rnd(100) < (enemy ? clamp(53 - int(distance), 12, 45) : 65);
-        if(!hit) { end.x += rnd(2) ? 2 : -2; end.z += 1; }
+        if(!hit)
+        {
+            if(solo_director::enabled()) end = missedShot(d.o,end,rnd(MISS_DIRECTIONS));
+            else { end.x += rnd(2) ? 2 : -2; end.z += 1; }
+        }
         if(solo_director::enabled() && gun != GUN_KNIFE)
         {
             vec goal(end);
@@ -434,7 +465,8 @@ namespace solo
         const bool board = blackwood && exit && solo_director::canboard();
         const bool defending = blackwood && exit && !board && inperimeter(c);
         const exitPace pace = blackwood ? paceFor(c,now) : NO_EXIT;
-        const bool push = pace != NO_EXIT && !defending && !board;
+        const bool staging = defending && stageForBoarding(now);
+        const bool push = pace != NO_EXIT && (!defending || staging) && !board;
         const squadplan plan = planFor(c);
         const judgement &style = profiles[plan.style];
         d.move = d.strafe = 0;
@@ -462,8 +494,19 @@ namespace solo
                 }
                 if(!blackwood && other->life.bleedend && distance < rescue && (other->life.helper < 0 || other->life.helper == c.clientnum))
                 { frienddown = other; rescue = distance; }
+                continue;
             }
-            else if(blackwood && other->life.bleedend)
+            if(blackwood && distance > 8 && distance < danger && !b.incoming.recent(i,now) &&
+                    !(now < b.hearduntil && b.heard.squareddist(other->state.o) <= 8*8))
+            {
+                // A silent rival behind the CPU must come into view first.
+                // Hearing and recent hits never bypass the sight check below.
+                const vec offset = vec(other->state.o).sub(c.state.o);
+                const float yaw = (d.yaw-90)*RAD;
+                const float facing = offset.x*cosf(yaw) + offset.y*sinf(yaw);
+                if(facing < 0 && facing*facing > .25f*offset.sqrxy()) continue;
+            }
+            if(blackwood && other->life.bleedend)
             {
                 if(distance < finishRange && visible(d.o,bodypoint(*other))) rivals.observe(*other,distance);
             }
@@ -510,7 +553,7 @@ namespace solo
                                retreatSupport(c,local,now) : NULL;
         if(!board && !push && (supporter || local.distance < 8 ||
            (local.chasing && local.distance <= 15 && !readyForPack(c,local)) ||
-           (local.count >= 3 && (fragile || loud)))) b.retreatUntil = now+1100;
+           (local.count >= 3 && (fragile || (loud && (exit || local.count >= 6 || allies < 2)))))) b.retreatUntil = now+1100;
         const bool losing = blackwood && !board && !defending && opponents &&
             solo_safety::withdraw(c.state.health,c.state.armour,opponents,allies,hasrounds(c));
         const bool retreat = !push && now < b.retreatUntil;
@@ -527,7 +570,17 @@ namespace solo
         }
         if(frienddown && canassist(c, *frienddown) && visible(d.o, blackwood ? bodypoint(*frienddown) : getclient(frienddown->clientnum)->o))
         {
-            if(blackwood) decide(c,b,now,"revive",local,-1);
+            if(blackwood)
+            {
+                decide(c,b,now,"revive",local,-1);
+                // A lower-numbered patient may already have moved this tick.
+                // Release its crawl input as soon as aid is offered in range.
+                if(frienddown->clientnum >= humanPlayers)
+                {
+                    playerent *patient = getclient(frienddown->clientnum);
+                    patient->move = patient->strafe = 0;
+                }
+            }
             c.life.intent = frienddown->clientnum;
             return;
         }
@@ -547,11 +600,18 @@ namespace solo
         const bool helping = support && threat->focus != c.clientnum;
         int range = helping ? style.coverRange : style.fightRange;
         if(conserve || board) range = min(range,13);
-        const bool shoot = threat && (urgent || guard || coverAlly || (support && reach <= range && !covered(c,focus,now)));
-        const bool rival = enemy && (blackwood ?
+        const bool screening = blackwood && !exit && b.unsafeBody >= 0 && !enemy && local.count <= 2 &&
+                               gun != GUN_KNIFE && readyForPack(c,local);
+        const bool shoot = threat && (urgent || guard || coverAlly ||
+            (support && reach <= (screening ? style.coverRange : range) && !covered(c,focus,now)));
+        // An attacker closing on our position still matters. Don't start
+        // a distant duel while dodging a pack or moving to the last seats.
+        const bool bypass = defending && !returning && danger >= 13 &&
+                            (staging || (local.chasing >= 2 && local.contact < 1000 && shoot));
+        const bool rival = enemy && !bypass && (blackwood ?
             solo_combat::engage(danger,engagement[plan.style],returning,defending,board) :
             (!run || danger < 18) && (!exit || danger < 8));
-        const bool finishing = !losing && !distrusted && b.guard < 0 && !frienddown && !shoot && !enemy && finish && !board;
+        const bool finishing = !staging && !losing && !distrusted && b.guard < 0 && !frienddown && !shoot && !enemy && finish && !board;
         if(finishing) { enemy = finish; danger = finishRange; }
         const bool knife = gun == GUN_KNIFE;
         const auto target = solo_combat::select((rival || finishing) && (!knife || danger < 3.5f),
@@ -566,7 +626,8 @@ namespace solo
             d.yaw = atan2f(delta.y, delta.x)/RAD + 90;
             d.pitch = atan2f(delta.z, sqrtf(delta.sqrxy()))/RAD;
             int prior = b.shot;
-            if(blackwood && !knife && now>=b.shot && c.state.mag[gun]>0 && friendlyInLine(c,d.o,aim))
+            const int defendingAlly = threat && local.count == 1 ? threat->focus : -1;
+            if(blackwood && !knife && now>=b.shot && c.state.mag[gun]>0 && friendlyInLine(c,d.o,aim,threat != NULL,defendingAlly))
             {
                 if(!board && !push)
                 {
@@ -579,10 +640,19 @@ namespace solo
             }
             else fire(c, d, threat ? NULL : enemy, aim, gun, now);
             if(threat && prior != b.shot) { b.cover = focus; b.coverUntil = now+450; }
+            // Hold a firing lane near an unsafe rescue. Returning to a
+            // distant patrol waypoint can cost the whole approach again.
+            if(screening && !urgent && threat && local.distance >= 10 &&
+               local.contact > 600 && control[c.clientnum].acid < 0)
+            {
+                decide(c,b,now,helping ? "cover teammate" : "engage",local,ammo);
+                return;
+            }
             // Hold a clear shot instead of following a patrol waypoint out
             // of range. Resume movement as soon as contact is imminent.
             if(blackwood && !exit && (!run || helping) && !retreat && !urgent && !enemy && threat && !knife &&
-               local.contact > 1600 && local.distance > 13 && control[c.clientnum].acid < 0)
+               local.contact > 1600 && control[c.clientnum].acid < 0 &&
+               (local.distance > 13 || (allies >= 2 && local.count < 6 && local.distance > 10)))
             {
                 decide(c,b,now,helping ? "cover teammate" : "engage",local,ammo);
                 return;
@@ -686,7 +756,20 @@ namespace solo
             b.next = ((!blackwood && run && !frienddown) ? extraction : patrol[c.clientnum]).step(here, b.goal);
         }
         vec direct = vec(goal); direct.z += d.eyeheight;
-        bool close = d.o.dist(direct) < 11 && visible(d.o, direct);
+        const float gap = d.o.dist(direct);
+        bool close = gap < 11 && visible(d.o,direct);
+        // A clear formation slot can move as fast as a follower. Taking every
+        // grid turn on open ground loses distance even at full speed.
+        if(blackwood && !ob_browser_map::rogues && !exit && b.regroup && b.following >= 0 &&
+           !aiming && !retreat && !frienddown && b.guard < 0 && b.loot == -1 &&
+           local.closest < 0 && control[c.clientnum].acid < 0 && now >= b.sidestepUntil &&
+           gap >= 11 && gap <= 64 && fabsf(direct.z-d.o.z) < 1.25f && visible(d.o,direct))
+        {
+            vec step = vec(direct).sub(d.o);
+            step.z = 0;
+            physent probe;
+            close = walkableStep(d,step.normalize(),probe);
+        }
         vec aim = close || b.next < 0 || here == b.goal ? direct : nodes[b.next];
         if(approaching && now < b.detourUntil)
         {
@@ -1150,6 +1233,7 @@ namespace solo
                 b.shot = now + 2500; b.think = now + rnd(500);
             }
             d.lastupdate = totalmillis;
+            if(d.combat.downed != (c.life.bleedend != 0)) b.think = b.hold = 0;
             d.combat.downed = c.life.bleedend != 0;
             updatecrouch(&d, d.combat.downed);
             const bool decision = now >= b.think;
@@ -1159,8 +1243,15 @@ namespace solo
                 b.detourUntil = 0;
                 b.regroupUntil = b.retreatUntil = b.retryRetreat = 0;
                 if(b.patient >= 0 || b.guard >= 0) rescuejob(c,b,-1,-1);
-                d.move = d.strafe = 0;
                 d.jumpnext = false;
+                bool hold = !solo_director::enabled() || c.life.helper >= 0;
+                if(!hold) loopvj(clients) if(clients[j]->life.intent == i && canassist(*clients[j],c))
+                {
+                    hold = true;
+                    break;
+                }
+                if(hold) d.move = d.strafe = 0;
+                else if(decision) crawl(c,d,b,now);
             }
             else if(decision)
             {
@@ -1175,7 +1266,7 @@ namespace solo
             c.outbreakpositionmillis = now;
             if(!d.combat.downed && decision)
             {
-                if(sololoot::enabled() && c.life.intent < 0 && b.fallback < 0)
+                if(sololoot::enabled() && c.life.intent < 0)
                 {
                     sololoot::kit &k = sololoot::kits[i];
                     if(!b.armed && k.active < sololoot::KNIFE_SLOT && k.doing == sololoot::READY && c.state.mag[k.type(k.active)] > 0)
@@ -1183,8 +1274,13 @@ namespace solo
                         b.armed = true;
                         solo_event("cpuArmed",i,-1,now-b.spawned,k.type(k.active));
                     }
-                    if(k.type(0) < 0 || k.type(1) < 0) sololoot::interact(c);
-                    else if(k.active < sololoot::KNIFE_SLOT && k.doing == sololoot::READY)
+                    if(k.type(0) < 0 || k.type(1) < 0)
+                    {
+                        // A dry CPU can fill a free slot on the way out.
+                        // Keep running and never stop for a swap in retreat.
+                        if(b.fallback < 0 || !hasrounds(c)) sololoot::interact(c);
+                    }
+                    else if(b.fallback < 0 && k.active < sololoot::KNIFE_SLOT && k.doing == sololoot::READY)
                     {
                         // Swap the empty spare first so we keep the last loaded gun.
                         int spare = 1-k.active;
