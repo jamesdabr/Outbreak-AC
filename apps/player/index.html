@@ -928,6 +928,22 @@ function predatorCue(name, stage, volume=1) {
 }
 var Module = {
   canvas, onAbort: fail, shakes: 0,
+  setStatus(status) {
+    if(!status || ready || failed) return;
+    // Emscripten counts decoded bytes. HTTP Content-Length can describe a
+    // compressed response, so using it for a percentage can exceed 100%.
+    const target=Module.coop ? byId('duoStage') : hint;
+    if(status.startsWith('Downloading data')) {
+      const bytes=status.match(/\((\d+)\//);
+      const mb=bytes && Math.floor(Number(bytes[1])/1e6);
+      setText(target,mb ? 'Game files · '+mb+' MB loaded' : 'Downloading game files…');
+    } else if(status==='Running...') setText(target,'Starting game…');
+  },
+  postRun() {
+    // A native startup failure can exit main without calling onAbort.
+    const state=window.OUTBREAK_DIAGNOSTICS;
+    if(!ready && state?.phase==='error') fail(state.runtime_errors.at(-1) || 'Could not start the game.');
+  },
   onPredator(stage, hp, maxHP, effect, nextSpit) {
     const name = this.predator;
     if(this.predatorStage !== stage) predatorCue(name, stage);
@@ -1165,6 +1181,11 @@ async function launch(walkthrough) {
   if(walkthrough && !site) return;
   const town=map.value==='checkpoint' && !Module.coop;
   if(town && !byId('townSeed').reportValidity()) return;
+  hint.textContent = 'Loading ' + (map.selectedOptions?.[0].text || 'Blackwood') + '…';
+  byId('menu').hidden = true;
+  byId('game').hidden = false;
+  window.addEventListener('error', e => fail(e.error || e.message));
+  window.addEventListener('unhandledrejection', e => fail(e.reason));
   Gunfire.init(music.unlock());
   Module.checkpoint = map.value === 'checkpoint';
   Module.touchMode=touchEnabled.checked;
@@ -1195,13 +1216,8 @@ async function launch(walkthrough) {
   music.play(Module.director || Module.coop ? 'gather' : preview);
   Module.previewWalker = [12, 13].includes(Module.walksite);
   Module.walker = walker?.selectedIndex ?? 0;
-  hint.textContent = 'Loading ' + (map.selectedOptions?.[0].text || 'Blackwood') + '…';
-  byId('menu').hidden = true;
-  byId('game').hidden = false;
   Module.sensitivity = +byId('sense').value;
   Module.highResolution = byId('high').checked;
-  window.addEventListener('error', e => fail(e.error || e.message));
-  window.addEventListener('unhandledrejection', e => fail(e.reason));
   if(town) {
     hint.textContent = 'Loading Blackwood · seed ' + byId('townSeed').value + '…';
     try { Module.town = await loadTown(); }

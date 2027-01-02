@@ -20,8 +20,16 @@ async function run() {
     await page.goto(url);
     assert(await page.isChecked('#touchEnabled'));
     assert(await page.isDisabled('#touchEnabled'),'no mouse-only mode without pointer lock');
+    await page.evaluate(()=>{
+      const hint=document.getElementById('hint');
+      window.launchSteps=[];
+      new MutationObserver(()=>launchSteps.push(hint.textContent)).observe(hint,{childList:true});
+    });
     await page.tap('#start');
     await page.waitForSelector('#touchFire');
+    const steps=await page.evaluate(()=>launchSteps);
+    assert(steps.some(text=>/\d+ MB loaded/.test(text)),'game data progress');
+    assert(steps.includes('Starting game…'),'download finished');
     assert(!await page.isVisible('#mouse'));
     await page.evaluate(()=>{
       // Observe the actual client without replacing its decisions or physics.
