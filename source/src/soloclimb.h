@@ -2,7 +2,7 @@
 // and an airborne target have no matching terrain floor under their feet.
 namespace walker_climb
 {
-    enum { MAX_PULL = 8, PULL_MS = 900, DROP_MS = 450, APPROACH = 18 };
+    enum { MAX_PULL = 8, PULL_MS = 900, DROP_MS = 450, APPROACH = 18, FLANK = 12*horde_routes::STEP };
 
     static bool support(const vec &p, float radius, float height)
     {
@@ -20,63 +20,156 @@ namespace walker_climb
     // Estimate the highest floor under the same footprint physics will use.
     // Only accept a continuous uphill line. Movement still checks the actual
     // hulls, other actors and the vertical sweep before committing a pull.
-    static bool ascent(const infected &w, const vec &from, float feet)
+    static float grade(const infected &w, const vec &from, float feet, const vec &to, float cap,
+                       float rise=MAX_PULL, vec *crest=NULL)
     {
-        vec step = vec(w.target).sub(from);
+        vec step = vec(to).sub(from);
         step.z = 0;
         const int count = max(1,int(ceilf(step.magnitude()*2)));
         step.div(float(count));
         vec p(from);
         loopi(count)
         {
-            p.add(step);
+            // Accumulated float error at an integer lip can move the
+            // final footprint one cell and flip the next routing decision.
+            if(i+1==count) p=to;
+            else p.add(step);
             int top = -128, ceiling = 127;
             for(int y=int(p.y-w.radius); y<=int(p.y+w.radius); ++y)
                 for(int x=int(p.x-w.radius); x<=int(p.x+w.radius); ++x)
                 {
-                    if(OUTBORD(x,y)) return false;
+                    if(OUTBORD(x,y)) return -1;
                     const sqr *s = S(x,y);
-                    if(s->type!=SPACE) return false;
+                    if(s->type!=SPACE) return -1;
                     top = max(top,int(s->floor));
                     ceiling = min(ceiling,int(s->ceil));
                 }
-            if(top<feet || top>feet+MAX_PULL || top>w.targetFloor || ceiling-top<6) return false;
+            if(top<feet || top>feet+rise || top>cap || ceiling-top<6) return -1;
+            if(crest && top==cap && feet<cap) *crest=vec(p.x,p.y,cap);
             feet = top;
         }
-        return fabsf(feet-w.targetFloor)<=1.25f;
+        return feet;
     }
 
-    // The street graph stops at the foot of a bank. Its nearest point in
-    // space can be against the sheer back. Find an actual ascent instead.
-    enum { NORMAL = -2, DIRECT = -1 };
-    static int approach(const infected &w)
+    // A straight climb from the nearest street may meet a sheer face.
+    // A corner separates the entry onto the bank from the final ascent.
+    enum { UNREACHABLE = -3, NORMAL = -2, DIRECT = -1 };
+    struct entry
     {
-        if(!ob_browser_map::checkpoint || w.kind!=WALKER || w.targetFloor<=1.25f ||
-           !support(w.target,1.1f,w.targetFloor)) return NORMAL;
-        if(vec(w.o).sub(w.target).sqrxy()<=APPROACH*APPROACH &&
-           ascent(w,w.o,w.o.z-w.eyeheight)) return DIRECT;
+        int node;
+        vec corner;
+    };
 
-        // A pack hearing the same shot can share the static terrain probes.
-        // Keep two approaches so they needn't all aim for the same corner.
-        static int scanned=-1, entry, alternate;
-        static vec foot;
-        const vec target(w.target.x,w.target.y,w.targetFloor);
-        if(scanned!=sg->gamemillis || foot!=target)
+    struct approaches
+    {
+        vec target;
+        entry first, alternate;
+    };
+    static approaches cache[SLOTS];
+    static int used, cursor;
+    static void reset() { used=cursor=0; }
+
+    static bool ascent(const infected &w, const vec &from, float feet, const vec &target)
+    {
+        return grade(w,from,feet,target,target.z)>=target.z-1.25f;
+    }
+
+    // Immutable terrain and a common Walker footprint let the pack share
+    // both positive and negative results. Never cache a live collision.
+    static const approaches &entries(const infected &w, const vec &target)
+    {
+        loopi(used) if(cache[i].target==target) return cache[i];
+        approaches &paths=cache[cursor];
+        cursor=(cursor+1)%SLOTS;
+        if(used<SLOTS) ++used;
+        paths={target,{NORMAL,target},{NORMAL,target}};
+        float best=APPROACH*APPROACH, second=best;
+        auto offer=[&](int n, float d, const vec &corner)
         {
-            scanned=sg->gamemillis;
-            foot=target;
-            entry=alternate=NORMAL;
-            float best=APPROACH*APPROACH, second=best;
-            horde_routes::nearby(target,APPROACH/horde_routes::STEP,[&](int n)
+            if(d<best)
+            {
+                second=best;
+                paths.alternate=paths.first;
+                best=d;
+                paths.first={n,corner};
+            }
+            else { second=d; paths.alternate={n,corner}; }
+        };
+        horde_routes::nearby(target,APPROACH/horde_routes::STEP,[&](int n)
+        {
+            if(nodes[n].z!=2) return;
+            const float d=vec(nodes[n]).sub(target).sqrxy();
+            if(d<second && ascent(w,nodes[n],0,target)) offer(n,d,target);
+        });
+        if(paths.first.node>=0 || target.z<=MAX_PULL) return paths;
+
+        // A long cut may only expose the lower courses at its ends.
+        // Try an entry across the lane then along the top. Restrict the
+        // first leg to the width of a local approach.
+        best=second=FLANK*FLANK;
+        horde_routes::nearby(target,FLANK/horde_routes::STEP,[&](int n)
+        {
+            const vec &p=nodes[n];
+            if(p.z!=2) return;
+            const float d=vec(p).sub(target).sqrxy();
+            if(d>=second) return;
+            auto via=[&](vec corner)
+            {
+                if(vec(corner).sub(p).sqrxy()>APPROACH*APPROACH) return false;
+                corner.z=grade(w,p,0,corner,target.z);
+                if(corner.z<=0 || !ascent(w,corner,corner.z,target)) return false;
+                offer(n,d,corner);
+                return true;
+            };
+            if(!via(vec(p.x,target.y,0))) via(vec(target.x,p.y,0));
+        });
+        if(paths.first.node<0)
+            horde_routes::nearby(target,FLANK/horde_routes::STEP,[&](int n)
             {
                 if(nodes[n].z!=2) return;
                 const float d=vec(nodes[n]).sub(target).sqrxy();
-                if(d>=second || !ascent(w,nodes[n],0)) return;
-                if(d<best) { second=best; alternate=entry; best=d; entry=n; }
-                else { second=d; alternate=n; }
+                // A diagonal ascent can pass a second street. Remember
+                // the first point on top so a Walker on that side can
+                // join the same climb without circling the entire block.
+                vec crest(target);
+                if(d<second && grade(w,nodes[n],0,target,target.z,MAX_PULL,&crest)>=target.z-1.25f)
+                    offer(n,d,crest);
             });
+        return paths;
+    }
+
+    static int approach(const infected &w, const vec &target, bool seen, vec &aim)
+    {
+        if(!ob_browser_map::checkpoint || w.kind!=WALKER) return NORMAL;
+        const float feet=w.o.z-w.eyeheight, gap=vec(w.o).sub(target).sqrxy();
+        // A visible descent over shallow treads needn't route around the
+        // entire hill. Reverse the sweep and permit ordinary steps only.
+        if(seen && target.z<feet-1.25f && gap<=APPROACH*APPROACH &&
+           support(w.o,w.radius,feet) && support(target,1.1f,target.z) &&
+           grade(w,target,target.z,w.o,feet,1.25f)==feet) return DIRECT;
+        if(target.z<=1.25f || !support(target,1.1f,target.z)) return NORMAL;
+        if(gap<=APPROACH*APPROACH && ascent(w,w.o,feet,target)) return DIRECT;
+
+        const approaches &paths=entries(w,target);
+        const entry &path=paths.alternate.node>=0 && ((&w-&zombie(0))&1) ? paths.alternate : paths.first;
+        if(path.node<0) return target.z>feet+MAX_PULL ? UNREACHABLE : NORMAL;
+        if(target.z>MAX_PULL && gap>APPROACH*APPROACH && gap<=FLANK*FLANK &&
+           (feet>0 || path.corner.z==target.z) && ascent(w,w.o,feet,target)) return DIRECT;
+        const float join=path.corner.z==target.z ? APPROACH+horde_routes::STEP : APPROACH;
+        if(path.corner!=target && vec(w.o).sub(path.corner).sqrxy()<=join*join &&
+           grade(w,w.o,feet,path.corner,target.z)>=path.corner.z)
+        {
+            aim=path.corner;
+            return DIRECT;
         }
-        return alternate>=0 && ((&w-&zombie(0))&1) ? alternate : entry;
+        return path.node;
+    }
+
+    static bool uphill(const infected &w)
+    {
+        const float range=w.targetFloor>MAX_PULL ? FLANK : APPROACH;
+        return w.waypoint<0 && w.targetFloor>w.o.z-w.eyeheight+1.25f &&
+            vec(w.target).sub(w.o).sqrxy()<=range*range && support(w.target,1.1f,w.targetFloor);
     }
 
     // Probe only the failed movement increment. The body must fit at the
@@ -85,8 +178,7 @@ namespace walker_climb
     {
         if(!ob_browser_map::checkpoint || w.kind!=WALKER) return false;
         const float feet = w.o.z-w.eyeheight;
-        const bool up = w.waypoint<0 && w.targetFloor>feet+1.25f &&
-            vec(w.target).sub(w.o).sqrxy()<=APPROACH*APPROACH && support(w.target,1.1f,w.targetFloor);
+        const bool up=uphill(w);
         if(!up && (feet<2 || !support(w.o,w.radius,feet))) return false;
 
         const vec start(w.o);
@@ -133,6 +225,17 @@ namespace walker_climb
         w.waypoint = -1;
         w.animate(up ? ANIM_LAND : ANIM_CROUCH_WALK);
         return true;
+    }
+
+    // A shoulder beside a bank can block the diagonal step at street
+    // height even when a pull straight up the face has a free landing.
+    // Probe the two forward axes at most once per perception interval.
+    static bool queued(infected &w, float step, int now)
+    {
+        if(!ob_browser_map::checkpoint || w.kind!=WALKER || w.targetFloor<=MAX_PULL || !uphill(w)) return false;
+        const vec toward=vec(w.aim).sub(w.o);
+        return (fabsf(toward.x)>.1f && begin(w,vec(toward.x>0 ? 1 : -1,0,0),step,now)) ||
+               (fabsf(toward.y)>.1f && begin(w,vec(0,toward.y>0 ? 1 : -1,0),step,now));
     }
 
     static void update(infected &w, int now)

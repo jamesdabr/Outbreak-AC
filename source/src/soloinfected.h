@@ -3,7 +3,7 @@ enum { WALKER, STALKER, SCREAMER, BRUTE, APEX, CRAWLER, WALKER_HP = 54,
        WALKER_CAP = solo_population::COMMON, PREDATOR_CAP = solo_population::PREDATORS, POOL = solo_population::TOTAL };
 struct infected : farmhand_actor
 {
-    static constexpr float BASE_RADIUS = 1.f;
+    static constexpr float BASE_RADIUS = 1.f, MELEE_REACH = 3.2f, WINDUP_MARGIN = .35f;
     static constexpr float APEX_RADIUS = 1.65f, APEX_EYE = 8.f, HEAD = 1.45f;
     int retreatUntil = 0, lurkUntil = 0, generation = 0;
     int held = -1, recover = 0, nextLeap = 0, rampage = 0, lastFocus = -1;
@@ -239,7 +239,7 @@ static int pursuitstep(const infected &w, int here, int goal)
 }
 
 static bool available(client *);
-static bool inreach(const infected &,const client &,float);
+static bool inreach(const infected &,const client &,float,bool blocked=false);
 static void investigate(infected &,const vec &,int);
 #include "solocontrol.h"
 
@@ -266,8 +266,11 @@ namespace spawn_sites
     static bool sees(int node, const vec &from, const vec &to);
 }
 
+#include "soloclimb.h"
+
 void resetinfected()
 {
+    walker_climb::reset();
     spawn_sites::reset();
     loopi(SLOTS) { minds[i].hearduntil = 0; downSince[i] = 0; }
     loopi(SLOTS) paths[i].target = -1;
@@ -761,8 +764,6 @@ static bool differentFloor(const infected &w)
     return layered && fabsf(w.o.z-w.eyeheight-w.targetFloor) > 1.25f;
 }
 
-#include "soloclimb.h"
-
 // Survivor positions stay fixed during infected movement. Mark the bands
 // within maximum sight range on each axis once per pass. A hit can still
 // down or kill a candidate, so track reads live health and body height.
@@ -830,11 +831,20 @@ static void track(infected &w, int now, unsigned slots = ~0u)
         }
         nearby[slot] = {priority, i};
     }
+    int entry=walker_climb::NORMAL;
+    vec approach;
     loopj(count)
     {
         const int i = nearby[j].cn;
         const vec eye = bodypoint(*clients[i]);
         if((w.kind == WALKER && walker_grid::screened(w,eye)) || !visible(w.o,eye)) continue;
+        // A visible but inaccessible high perch must not mask a second,
+        // reachable survivor. Never use live coordinates after losing sight.
+        approach=eye;
+        entry=walker_climb::approach(w,clients[i]->state.o,true,approach);
+        if(entry==walker_climb::UNREACHABLE) continue;
+        if(layered && w.kind==WALKER && ((previousFocus>=0 && i!=previousFocus) ||
+           fabsf(w.targetFloor-clients[i]->state.o.z)>1.25f)) w.turns=w.retry=0;
         w.focus = i;
         w.target = eye;
         w.targetFloor = clients[i]->state.o.z;
@@ -903,11 +913,38 @@ static void track(infected &w, int now, unsigned slots = ~0u)
     // Follow the graph all the way to each corner. Cutting diagonally to
     // the next nearest node can trap a body against a building or crate.
     const bool changeLevel = differentFloor(w);
-    const int entry = now<w.forget ? walker_climb::approach(w) : walker_climb::NORMAL;
+    if(w.focus<0 && now<w.forget)
+    {
+        approach=w.target;
+        entry=walker_climb::approach(w,vec(w.target.x,w.target.y,w.targetFloor),false,approach);
+    }
+    if(entry==walker_climb::UNREACHABLE)
+    {
+        // No legal approach to this high terrain. Resume ordinary patrol
+        // and perception instead of alternating between wall and street.
+        w.focus=w.waypoint=-1;
+        w.forget=now;
+        return;
+    }
+    // A cart or rail can be above its nearest walkable node. Once on
+    // that deck, finish the visible approach instead of repeatedly
+    // returning to the last node each time perception runs.
+    if(layered && w.kind==WALKER && changeLevel && w.focus>=0 &&
+       w.targetFloor>w.o.z-w.eyeheight && w.targetFloor<=w.o.z+w.aboveeye &&
+       entry==walker_climb::NORMAL && vec(w.target).sub(w.o).sqrxy()<=12*12)
+    {
+        const int landing=nearest(vec(w.target.x,w.target.y,w.targetFloor));
+        if(fabsf(nodes[landing].z-2-(w.o.z-w.eyeheight))<=1.25f)
+        {
+            w.waypoint=-1;
+            w.aim=w.target;
+            return;
+        }
+    }
     if(entry==walker_climb::DIRECT)
     {
         w.waypoint = -1;
-        w.aim = w.target;
+        w.aim = approach;
         return;
     }
     // A fresh focus passed this exact sight check above. Remembered sounds
@@ -956,28 +993,37 @@ static pursuit gait(const infected &w)
 // Sight rays can clear a post that blocks a body. Search only after a
 // collision, using the same radius, headroom and step rules as movement.
 // Keep the short route across perception updates so we finish rounding it.
-static bool detour(infected &w)
+static bool detour(infected &w, int &searches)
 {
+    // A rail behind a cart may require backing away before getting
+    // closer. Allow a longer search only on a blocked final approach.
+    const bool ledge=w.kind==WALKER && w.focus>=0 && layered &&
+        w.targetFloor>w.o.z-w.eyeheight+1.25f && w.targetFloor<=w.o.z+w.aboveeye &&
+        vec(w.target).sub(w.o).sqrxy()<=12*12;
     const int limit = infected::DETOUR_LIMIT, size = 2*limit+1, capacity = 160;
     struct cell { vec pos; int x, y, parent, depth, dir; };
-    cell queue[capacity];
-    bool seen[size][size] = {};
+    static cell queue[3*capacity];
+    bool seen[2*size][2*size] = {};
+    // Charge the extended search against the same per-tick cell budget.
+    const int cost=ledge ? min(3,searches) : 1;
+    searches-=cost;
+    const int radius=ledge ? 2*limit : limit, budget=cost*capacity;
     const vec start(w.o), velocity(w.vel);
     const bool floor = w.onfloor;
     // A graph node itself can overlap a thin prop.
     const bool bypass = w.focus >= 0 || vec(w.aim).sub(start).sqrxy() < 6.25f;
     const vec goal = bypass ? w.target : w.aim;
     const vec dirs[] = {vec(1,0,0), vec(-1,0,0), vec(0,1,0), vec(0,-1,0)};
-    queue[0] = {start, limit, limit, -1, 0, -1};
-    seen[limit][limit] = true;
+    queue[0] = {start, radius, radius, -1, 0, -1};
+    seen[radius][radius] = true;
     float best = vec(goal).sub(start).sqrxy();
-    const float close = max(0.5f, sqrtf(best)-4);
+    const float close = ledge ? 0.f : max(0.5f, sqrtf(best)-4);
     int end = 1, winner = 0;
     for(int i = 0; i < end && best > close*close; ++i)
     {
         const cell &from = queue[i];
-        if(from.depth == limit || end == capacity) break;
-        for(int d = 0; d < 4 && end < capacity; ++d)
+        if(from.depth == radius || end == budget) break;
+        for(int d = 0; d < 4 && end < budget; ++d)
         {
             const int x = from.x + int(dirs[d].x);
             const int y = from.y + int(dirs[d].y);
@@ -987,6 +1033,12 @@ static bool detour(infected &w)
             if(!advance(w,dirs[d],1)) continue;
             queue[end] = {w.o, x, y, i, from.depth+1, d};
             float distance = vec(goal).sub(w.o).sqrxy();
+            if(ledge && distance<=4*4 && inreach(w,*clients[w.focus],infected::MELEE_REACH-infected::WINDUP_MARGIN))
+            {
+                winner=end;
+                best=0;
+                break;
+            }
             if(distance < best) { best = distance; winner = end; }
             ++end;
         }
@@ -997,7 +1049,11 @@ static bool detour(infected &w)
     // Store just the corners, in reverse order.
     for(int i = winner, dir = -1; i > 0; i = queue[i].parent)
     {
-        if(queue[i].dir != dir) w.detour[w.turns++] = queue[i].pos;
+        if(queue[i].dir != dir)
+        {
+            if(w.turns==limit) { w.turns=0; return false; }
+            w.detour[w.turns++] = queue[i].pos;
+        }
         dir = queue[i].dir;
     }
     if(w.turns && bypass) w.waypoint = -1;
@@ -1006,7 +1062,7 @@ static bool detour(infected &w)
 
 // Use the current target and floor for both windup and impact. Infected
 // positions are at eye height, whereas server survivor positions are feet.
-static bool inreach(const infected &w, const client &victim, float reach)
+static bool inreach(const infected &w, const client &victim, float reach, bool blocked)
 {
     vec origin(w.o);
     origin.z += 3.f - w.eyeheight;
@@ -1018,6 +1074,26 @@ static bool inreach(const infected &w, const client &victim, float reach)
        victim.state.o.z <= w.o.z-w.eyeheight+1.25f || victim.state.o.z > w.o.z+w.aboveeye) return false;
     vec ankle(victim.state.o);
     ankle.z += .6f;
+    // On a narrow raised hull the center of the survivor can be beyond
+    // the lip. Aim at the exposed near side of the standing body, keeping
+    // the same range and a fresh unobstructed ray at both ends of a swing.
+    if(layered && !walker_climb::support(victim.state.o,1.1f,victim.state.o.z))
+    {
+        const playerent *d=getclient(victim.clientnum);
+        vec toward=vec(w.o).sub(ankle);
+        toward.z=0;
+        const float gap=toward.magnitude();
+        // A solid lip can stop the last step inside swipe range but
+        // outside the usual safety margin. Commit the swing there and
+        // still require contact when it lands.
+        const float contact=blocked ? infected::MELEE_REACH : reach;
+        if(d && d->onfloor && gap>d->radius && gap<=contact+d->radius)
+        {
+            vec side=vec(ankle).add(toward.mul(d->radius/gap));
+            side.z=clamp(w.o.z,ankle.z,body.z);
+            if(w.o.squareddist(side)<=contact*contact && visible(w.o,side)) return true;
+        }
+    }
     if(w.o.squareddist(ankle)>reach*reach || !visible(w.o,ankle)) return false;
     vec end(ankle);
     if(!layered) sololoot::clipShot(w.o,end);
@@ -1182,7 +1258,7 @@ static void moveinfected(int now)
             }
         }
         const bool ranged = w.kind == SCREAMER;
-        const float reach = ranged ? 24 : w.kind == APEX ? 9 : w.kind == BRUTE ? 4 : 3.2f;
+        const float reach = ranged ? 24 : w.kind == APEX ? 9 : w.kind == BRUTE ? 4 : infected::MELEE_REACH;
         if(w.strike)
         {
             if(now < w.strike)
@@ -1234,7 +1310,8 @@ static void moveinfected(int now)
             w.cooldown = now+(common(w.kind) ? solo_walker::COOLDOWN_MS : w.kind==APEX ? 1150 : 1700);
             if(w.held >= 0) continue;
         }
-        if(now >= w.think) track(w,now,targets.candidates(w.o));
+        const bool scanned=now >= w.think;
+        if(scanned) track(w,now,targets.candidates(w.o));
         // Reaching an old sighting or sound can precede its timeout.
         if(w.focus < 0 && w.marchGoal < 0 && w.lureUntil <= now && w.lurkUntil <= now &&
            w.forget > now && !differentFloor(w))
@@ -1262,7 +1339,8 @@ static void moveinfected(int now)
             const int cn = w.focus;
             const bool leap = w.kind==STALKER && now>=w.nextLeap && now>=w.cooldown &&
                 available(clients[cn]) && control[cn].slot<0 && now>=control[cn].immune;
-            if(inreach(w,*clients[cn],leap ? 13.f : reach-.35f))
+            if(inreach(w,*clients[cn],leap ? 13.f : reach-infected::WINDUP_MARGIN,
+                       !w.turns && w.retry>now))
             {
                 w.turns = w.movingSince = 0;
                 w.target = bodypoint(*clients[cn]);
@@ -1336,6 +1414,7 @@ static void moveinfected(int now)
             const auto motion = walker_grid::step(w,delta,step,now,true);
             if(motion == walker_grid::QUEUED)
             {
+                if(scanned && walker_climb::queued(w,step,now)) break;
                 // A moving queue isn't a wall. Keep the current route and
                 // leave the limited detour searches for actual geometry.
                 w.movingSince = 0;
@@ -1348,9 +1427,10 @@ static void moveinfected(int now)
                 if(walker_climb::begin(w,delta,step,now)) break;
                 if(now >= w.retry && searches > 0)
                 {
-                    if(!--searches) firstMover = (i+1) % POOL;
                     w.retry = now + 240;
-                    if(detour(w)) continue;
+                    const bool found=detour(w,searches);
+                    if(!searches) firstMover = (i+1) % POOL;
+                    if(found) continue;
                     if(w.waypoint < 0) w.waypoint = walkerNode(w);
                     w.think = 0;
                 }

@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 988" width="1080" height="988" role="img" aria-labelledby="title desc">
+<title id="title">Walker pursuit on Blackwood, before and after</title>
+<desc id="desc">Two measured top-down paths on Dense seed 173. At the Depot the Walker now leaves its deck node to swipe an exposed survivor. At Pine Trail the Walker turns west toward a six-unit course before climbing to eleven.</desc>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#193745}.small{font-size:14px}.label{font-size:14px;font-weight:bold}.h{font-size:21px;font-weight:bold}.map{font-size:14px;paint-order:stroke;stroke:#f2f6f5;stroke-width:4px;stroke-linejoin:round}path,polyline{stroke-linejoin:round;stroke-linecap:round}</style>
+<rect x="0" y="0" width="1080" height="988" fill="#fafbf9" />
+<text x="32" y="43" style="font-size:28px;font-weight:bold">Blackwood   /   Walker pursuit</text>
+<text class="label" x="1048" y="41" text-anchor="end" style="fill:#526d76">173 DENSE     ·     NORTH UP     ·     50 MS SAMPLES</text>
+<circle cx="41" cy="77" r="6" stroke="white" stroke-width="2" fill="#193745"/>
+<text class="small" x="56" y="82" text-anchor="start" style="fill:#193745">Start</text>
+<path transform="translate(127 77)" d="M0 -9 9 0 0 9 -9 0Z" fill="#ffcb52" stroke="#193745" stroke-width="2"/>
+<text class="small" x="142" y="82" text-anchor="start" style="fill:#193745">CPU</text>
+<path d="M217 71l12 12m-12 0 12 -12" fill="none" stroke="white" stroke-width="7"/>
+<path d="M217 71l12 12m-12 0 12 -12" fill="none" stroke="#bb432e" stroke-width="4"/>
+<text class="small" x="238" y="82" text-anchor="start" style="fill:#193745">Loop</text>
+<circle cx="310" cy="77" r="6" stroke="#00766c" stroke-width="3.5" fill="white"/>
+<text class="small" x="325" y="82" text-anchor="start" style="fill:#193745">Hit</text>
+<polyline points="379,77 414,77" fill="none" stroke="#193745" stroke-width="3" />
+<text class="small" x="423" y="82" text-anchor="start" style="fill:#193745">Movement</text>
+<polyline points="534,77 569,77" fill="none" stroke="#78559b" stroke-width="3" stroke-dasharray="4 5" />
+<text class="small" x="578" y="82" text-anchor="start" style="fill:#193745">Steering goals</text>
+<polyline points="721,77 756,77" fill="none" stroke="#00766c" stroke-width="3" stroke-dasharray="9 7" />
+<text class="small" x="765" y="82" text-anchor="start" style="fill:#193745">Accessible alternative</text>
+<text class="small" x="1048" y="82" text-anchor="end" style="fill:#526d76">z = foot height</text>
+<text class="h" x="32" y="126" text-anchor="start" style="fill:#193745">01    Depot garage</text>
+<text class="small" x="270" y="126" text-anchor="start" style="fill:#193745">The raised rail sits 2.4 units above the deck.</text>
+<rect x="32" y="142" width="496" height="362" fill="white" rx="7" stroke="#c4d1d5"/>
+<text class="label" x="48" y="169" text-anchor="start" style="fill:#bb432e">BEFORE</text>
+<text class="label" x="512" y="169" text-anchor="end" style="fill:#bb432e">No hit in 20 s</text>
+<rect x="33" y="184" width="494" height="274" fill="#edf2f4" />
+<rect x="127" y="185" width="306" height="246.5" fill="#dce7eb" />
+<rect x="127" y="414.5" width="102" height="17" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="331" y="414.5" width="102" height="17" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="127" y="329.5" width="17" height="85" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="416" y="329.5" width="17" height="85" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="416" y="227.5" width="17" height="102" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="229" y="414.5" width="102" height="17" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="169.5" y="346.5" width="17" height="51" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="169.5" y="355" width="17" height="34" fill="#607881" stroke="#344f5b" stroke-width="1.3"/>
+<text class="map" x="144" y="261.5" text-anchor="start" style="fill:#193745">Deck  z12</text>
+<text class="map" x="135.5" y="338" text-anchor="start" style="fill:#193745">Cart</text>
+<text class="map" x="348" y="406" text-anchor="start" style="fill:#193745">Rail  z14.4</text>
+<text class="map" x="348" y="219" text-anchor="start" style="fill:#193745">x311</text>
+<text class="map" x="348" y="239.4" text-anchor="start" style="fill:#193745">y279</text>
+<polyline points="280,227.5 303.4,204.1 305.4,250.4 305.5,334.4 288.1,400.7" fill="none" stroke="#00766c" stroke-width="3" stroke-dasharray="9 7" />
+<polyline points="280,227.5 305.5,202 305.5,253 305.5,304 305.5,355 280,431.5" fill="none" stroke="#78559b" stroke-width="2.5" stroke-dasharray="4 5" />
+<rect x="302" y="198.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<rect x="302" y="249.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<rect x="302" y="300.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<rect x="302" y="351.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<polyline points="280,227.5 303.4,204.1 305.4,250.4 305.5,352.1 300.9,368.1 304.6,357.6 301.1,368.1 303.9,359.7" fill="none" stroke="#bb432e" stroke-width="4" />
+<circle cx="280" cy="227.5" r="6" stroke="white" stroke-width="2" fill="#193745"/>
+<path transform="translate(280 431.5)" d="M0 -9 9 0 0 9 -9 0Z" fill="#ffcb52" stroke="#193745" stroke-width="2"/>
+<path d="M298.616 351.652l12 12m-12 0 12 -12" fill="none" stroke="white" stroke-width="7"/>
+<path d="M298.616 351.652l12 12m-12 0 12 -12" fill="none" stroke="#bb432e" stroke-width="4"/>
+<text class="map" x="152.5" y="450.2" text-anchor="start" style="fill:#193745">CPU  (311, 303)</text>
+<text class="label" x="48" y="487" text-anchor="start" style="fill:#193745">103.87 units traveled    ·    63 reversals</text>
+<text class="small" x="512" y="487" text-anchor="end" style="fill:#bb432e">Deck node loop</text>
+<rect x="552" y="142" width="496" height="362" fill="white" rx="7" stroke="#c4d1d5"/>
+<text class="label" x="568" y="169" text-anchor="start" style="fill:#00766c">AFTER</text>
+<text class="label" x="1032" y="169" text-anchor="end" style="fill:#00766c">5.70 s to first hit</text>
+<rect x="553" y="184" width="494" height="274" fill="#edf2f4" />
+<rect x="647" y="185" width="306" height="246.5" fill="#dce7eb" />
+<rect x="647" y="414.5" width="102" height="17" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="851" y="414.5" width="102" height="17" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="647" y="329.5" width="17" height="85" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="936" y="329.5" width="17" height="85" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="936" y="227.5" width="17" height="102" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="749" y="414.5" width="102" height="17" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="689.5" y="346.5" width="17" height="51" fill="#91a7af" stroke="#344f5b" stroke-width="1.3"/>
+<rect x="689.5" y="355" width="17" height="34" fill="#607881" stroke="#344f5b" stroke-width="1.3"/>
+<text class="map" x="664" y="261.5" text-anchor="start" style="fill:#193745">Deck  z12</text>
+<text class="map" x="655.5" y="338" text-anchor="start" style="fill:#193745">Cart</text>
+<text class="map" x="868" y="406" text-anchor="start" style="fill:#193745">Rail  z14.4</text>
+<text class="map" x="868" y="219" text-anchor="start" style="fill:#193745">x311</text>
+<text class="map" x="868" y="239.4" text-anchor="start" style="fill:#193745">y279</text>
+<polyline points="800,227.5 825.5,202 825.5,253 825.5,304 825.5,355 800,431.5" fill="none" stroke="#78559b" stroke-width="2.5" stroke-dasharray="4 5" />
+<rect x="822" y="198.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<rect x="822" y="249.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<rect x="822" y="300.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<rect x="822" y="351.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<polyline points="800,227.5 823.4,204.1 825.4,250.4 825.5,334.4 808.1,400.7" fill="none" stroke="#00766c" stroke-width="4" />
+<circle cx="800" cy="227.5" r="6" stroke="white" stroke-width="2" fill="#193745"/>
+<path transform="translate(800 431.5)" d="M0 -9 9 0 0 9 -9 0Z" fill="#ffcb52" stroke="#193745" stroke-width="2"/>
+<circle cx="808.096" cy="400.673" r="6" stroke="#00766c" stroke-width="3.5" fill="white"/>
+<text class="map" x="672.5" y="450.2" text-anchor="start" style="fill:#193745">CPU  (311, 303)</text>
+<text class="label" x="568" y="487" text-anchor="start" style="fill:#193745">27.3 units traveled    ·    0 reversals</text>
+<text class="small" x="1032" y="487" text-anchor="end" style="fill:#00766c">Swipe from deck</text>
+<text class="h" x="32" y="556" text-anchor="start" style="fill:#193745">02    Pine Trail</text>
+<text class="small" x="270" y="556" text-anchor="start" style="fill:#193745">The road meets an 11-unit face. The western approach starts lower.</text>
+<rect x="32" y="572" width="496" height="362" fill="white" rx="7" stroke="#c4d1d5"/>
+<text class="label" x="48" y="599" text-anchor="start" style="fill:#bb432e">BEFORE</text>
+<text class="label" x="512" y="599" text-anchor="end" style="fill:#bb432e">No hit in 20 s</text>
+<rect x="33" y="614" width="494" height="274" fill="#edf2f4" />
+<path fill="#daead9" d="M49 795h22v11h-22ZM49 806h33v11h-33ZM60 817h22v11h-22ZM60 828h33v11h-33ZM71 839h22v11h-22ZM82 850h22v11h-22ZM82 861h33v11h-33ZM93 872h22v11h-22Z"/>
+<path fill="#d2e5d3" d="M71 795h22v11h-22ZM82 806h22v11h-22ZM82 817h22v11h-22ZM93 828h22v11h-22ZM93 839h33v11h-33ZM104 850h22v11h-22ZM115 861h22v11h-22ZM115 872h33v11h-33Z"/>
+<path fill="#cae0cd" d="M93 795h22v11h-22ZM104 806h22v11h-22ZM104 817h33v11h-33ZM115 828h22v11h-22ZM126 839h22v11h-22ZM126 850h33v11h-33ZM137 861h22v11h-22ZM148 872h22v11h-22Z"/>
+<path fill="#c2dbc7" d="M115 795h33v11h-33ZM126 806h22v11h-22ZM137 817h22v11h-22ZM137 828h33v11h-33ZM148 839h22v11h-22ZM159 850h22v11h-22ZM159 861h33v11h-33ZM170 872h22v11h-22Z"/>
+<path fill="#bad6c1" d="M148 795h22v11h-22ZM148 806h33v11h-33ZM159 817h22v11h-22ZM170 828h22v11h-22ZM170 839h33v11h-33ZM181 850h22v11h-22ZM192 861h22v11h-22ZM192 872h33v11h-33Z"/>
+<path fill="#b2d1bb" d="M170 795h22v11h-22ZM181 806h22v11h-22ZM181 817h33v11h-33ZM192 828h22v11h-22ZM203 839h22v11h-22ZM203 850h33v11h-33ZM214 861h33v11h-33ZM225 872h22v11h-22Z"/>
+<path fill="#aaccb5" d="M192 795h22v11h-22ZM203 806h22v11h-22ZM214 817h22v11h-22ZM214 828h33v11h-33ZM225 839h22v11h-22ZM236 850h22v11h-22ZM247 861h22v11h-22ZM247 872h33v11h-33Z"/>
+<path fill="#a2c7af" d="M214 795h33v11h-33ZM225 806h22v11h-22ZM236 817h22v11h-22ZM247 828h22v11h-22ZM247 839h33v11h-33ZM258 850h33v11h-33ZM269 861h33v11h-33ZM280 872h33v11h-33Z"/>
+<path fill="#9ac2a9" d="M247 795h22v11h-22ZM247 806h33v11h-33ZM258 817h33v11h-33ZM269 828h33v11h-33ZM280 839h33v11h-33ZM291 850h33v11h-33ZM302 861h33v11h-33ZM313 872h33v11h-33Z"/>
+<path fill="#92bda3" d="M269 795h22v11h-22ZM280 806h22v11h-22ZM291 817h22v11h-22ZM302 828h22v11h-22ZM313 839h22v11h-22ZM324 850h33v11h-33ZM335 861h33v11h-33ZM346 872h22v11h-22Z"/>
+<path fill="#8ab89d" d="M291 795h231v11h-231ZM302 806h220v11h-220ZM313 817h209v11h-209ZM324 828h198v11h-198ZM335 839h187v11h-187ZM357 850h165v11h-165Z"/>
+<polyline points="291,795 522,795" fill="none" stroke="#405c48" stroke-width="2.4" />
+<text class="map" x="60" y="663" text-anchor="start" style="fill:#193745">Road  z0</text>
+<text class="map" x="60" y="685" text-anchor="start" style="fill:#193745">y346</text>
+<text class="map" x="115" y="855.5" text-anchor="start" style="fill:#193745">Lower course  z6</text>
+<text class="map" x="291" y="855.5" text-anchor="start" style="fill:#193745">Crest  z11</text>
+<text class="map" x="412" y="782.9" text-anchor="start" style="fill:#193745">Sheer lip</text>
+<polyline points="390,674 370.8,693.2 368.1,758.9 305.3,761.8 182.3,762 174.9,795.1 359.8,813.9" fill="none" stroke="#00766c" stroke-width="3" stroke-dasharray="9 7" />
+<polyline points="390,674 368,696 368,762 390,817" fill="none" stroke="#78559b" stroke-width="2.5" stroke-dasharray="4 5" />
+<rect x="364.5" y="692.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<rect x="364.5" y="758.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<polyline points="390,674 370.8,693.2 368.1,758.9 375.2,779.2 369.7,766 375,779.3 369.6,766.1 372.8,774" fill="none" stroke="#bb432e" stroke-width="4" />
+<circle cx="390" cy="674" r="6" stroke="white" stroke-width="2" fill="#193745"/>
+<path transform="translate(390 817)" d="M0 -9 9 0 0 9 -9 0Z" fill="#ffcb52" stroke="#193745" stroke-width="2"/>
+<path d="M370.668 748.829l12 12m-12 0 12 -12" fill="none" stroke="white" stroke-width="7"/>
+<path d="M370.668 748.829l12 12m-12 0 12 -12" fill="none" stroke="#bb432e" stroke-width="4"/>
+<text class="map" x="412" y="679.5" text-anchor="start" style="fill:#193745">x100</text>
+<text class="label" x="48" y="917" text-anchor="start" style="fill:#193745">86.94 units traveled    ·    57 reversals</text>
+<text class="small" x="512" y="917" text-anchor="end" style="fill:#bb432e">Street node loop</text>
+<rect x="552" y="572" width="496" height="362" fill="white" rx="7" stroke="#c4d1d5"/>
+<text class="label" x="568" y="599" text-anchor="start" style="fill:#00766c">AFTER</text>
+<text class="label" x="1032" y="599" text-anchor="end" style="fill:#00766c">9.90 s to first hit</text>
+<rect x="553" y="614" width="494" height="274" fill="#edf2f4" />
+<path fill="#daead9" d="M569 795h22v11h-22ZM569 806h33v11h-33ZM580 817h22v11h-22ZM580 828h33v11h-33ZM591 839h22v11h-22ZM602 850h22v11h-22ZM602 861h33v11h-33ZM613 872h22v11h-22Z"/>
+<path fill="#d2e5d3" d="M591 795h22v11h-22ZM602 806h22v11h-22ZM602 817h22v11h-22ZM613 828h22v11h-22ZM613 839h33v11h-33ZM624 850h22v11h-22ZM635 861h22v11h-22ZM635 872h33v11h-33Z"/>
+<path fill="#cae0cd" d="M613 795h22v11h-22ZM624 806h22v11h-22ZM624 817h33v11h-33ZM635 828h22v11h-22ZM646 839h22v11h-22ZM646 850h33v11h-33ZM657 861h22v11h-22ZM668 872h22v11h-22Z"/>
+<path fill="#c2dbc7" d="M635 795h33v11h-33ZM646 806h22v11h-22ZM657 817h22v11h-22ZM657 828h33v11h-33ZM668 839h22v11h-22ZM679 850h22v11h-22ZM679 861h33v11h-33ZM690 872h22v11h-22Z"/>
+<path fill="#bad6c1" d="M668 795h22v11h-22ZM668 806h33v11h-33ZM679 817h22v11h-22ZM690 828h22v11h-22ZM690 839h33v11h-33ZM701 850h22v11h-22ZM712 861h22v11h-22ZM712 872h33v11h-33Z"/>
+<path fill="#b2d1bb" d="M690 795h22v11h-22ZM701 806h22v11h-22ZM701 817h33v11h-33ZM712 828h22v11h-22ZM723 839h22v11h-22ZM723 850h33v11h-33ZM734 861h33v11h-33ZM745 872h22v11h-22Z"/>
+<path fill="#aaccb5" d="M712 795h22v11h-22ZM723 806h22v11h-22ZM734 817h22v11h-22ZM734 828h33v11h-33ZM745 839h22v11h-22ZM756 850h22v11h-22ZM767 861h22v11h-22ZM767 872h33v11h-33Z"/>
+<path fill="#a2c7af" d="M734 795h33v11h-33ZM745 806h22v11h-22ZM756 817h22v11h-22ZM767 828h22v11h-22ZM767 839h33v11h-33ZM778 850h33v11h-33ZM789 861h33v11h-33ZM800 872h33v11h-33Z"/>
+<path fill="#9ac2a9" d="M767 795h22v11h-22ZM767 806h33v11h-33ZM778 817h33v11h-33ZM789 828h33v11h-33ZM800 839h33v11h-33ZM811 850h33v11h-33ZM822 861h33v11h-33ZM833 872h33v11h-33Z"/>
+<path fill="#92bda3" d="M789 795h22v11h-22ZM800 806h22v11h-22ZM811 817h22v11h-22ZM822 828h22v11h-22ZM833 839h22v11h-22ZM844 850h33v11h-33ZM855 861h33v11h-33ZM866 872h22v11h-22Z"/>
+<path fill="#8ab89d" d="M811 795h231v11h-231ZM822 806h220v11h-220ZM833 817h209v11h-209ZM844 828h198v11h-198ZM855 839h187v11h-187ZM877 850h165v11h-165Z"/>
+<polyline points="811,795 1042,795" fill="none" stroke="#405c48" stroke-width="2.4" />
+<text class="map" x="580" y="663" text-anchor="start" style="fill:#193745">Road  z0</text>
+<text class="map" x="580" y="685" text-anchor="start" style="fill:#193745">y346</text>
+<text class="map" x="635" y="855.5" text-anchor="start" style="fill:#193745">Lower course  z6</text>
+<text class="map" x="811" y="855.5" text-anchor="start" style="fill:#193745">Crest  z11</text>
+<text class="map" x="932" y="782.9" text-anchor="start" style="fill:#193745">Sheer lip</text>
+<polyline points="910,674 888,696 888,762 822,762 756,762 690,762 690,817 910,817" fill="none" stroke="#78559b" stroke-width="2.5" stroke-dasharray="4 5" />
+<rect x="884.5" y="692.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<rect x="884.5" y="758.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<rect x="818.5" y="758.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<rect x="752.5" y="758.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<rect x="686.5" y="758.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<rect x="686.5" y="813.5" width="7" height="7" fill="white" stroke="#78559b" stroke-width="2"/>
+<polyline points="910,674 890.8,693.2 888.1,758.9 825.3,761.8 702.3,762 694.9,795.1 879.8,813.9" fill="none" stroke="#00766c" stroke-width="4" />
+<circle cx="910" cy="674" r="6" stroke="white" stroke-width="2" fill="#193745"/>
+<path transform="translate(910 817)" d="M0 -9 9 0 0 9 -9 0Z" fill="#ffcb52" stroke="#193745" stroke-width="2"/>
+<circle cx="879.84" cy="813.922" r="6" stroke="#00766c" stroke-width="3.5" fill="white"/>
+<text class="map" x="932" y="679.5" text-anchor="start" style="fill:#193745">x100</text>
+<text class="label" x="568" y="917" text-anchor="start" style="fill:#193745">55.17 units traveled    ·    0 reversals</text>
+<text class="small" x="1032" y="917" text-anchor="end" style="fill:#00766c">West turn and pull</text>
+<text class="small" x="32" y="967" text-anchor="start" style="fill:#193745">Dark outlines mark collidable rails, cart and sheer bank. Repeated loops share the same line. The dashed alternative follows the successful run.</text>
+</svg>
