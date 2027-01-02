@@ -876,8 +876,16 @@ static void browserdiscardinput()
     SDL_FlushEvents(SDL_MOUSEMOTION, SDL_MOUSEWHEEL);
 }
 
+#if defined(OUTBREAK_BROWSER_SOLO) && !defined(OUTBREAK_AUTHORITY)
+static bool browsertouch = false;
+static int touchpressed = 0, touchreleased = 0;
+#endif
+
 static void browserreleaseinput()
 {
+#if defined(OUTBREAK_BROWSER_SOLO) && !defined(OUTBREAK_AUTHORITY)
+    touchpressed = touchreleased = 0;
+#endif
     vector<int> held;
     enumerate(keyms, keym, km, if(km.pressed) held.add(km.code));
     // Snapshot first: onrelease scripts are allowed to change bindings.
@@ -889,6 +897,37 @@ static void browserreleaseinput()
     }
     browserdiscardinput();
 }
+
+#if defined(OUTBREAK_BROWSER_SOLO) && !defined(OUTBREAK_AUTHORITY)
+// Touch uses the same bindings and scoped sensitivity as desktop. SDL mouse
+// and keyboard events remain gated on real pointer lock.
+static bool touchactive()
+{
+    return browsertouch && browserrunning && browserfocused && browservisible &&
+           player1 && player1->weaponsel && camera1 && !ob_browser_map::online;
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE void touch_key(int key, int down)
+{
+    if(!touchactive()) return;
+    // A tap can start and end between physics frames. Give jump and attack
+    // one update in that case. Ordinary holds release immediately.
+    const int edge = key == SDLK_SPACE ? 1 : key == -1 ? 2 : 0;
+    if(!down && (touchpressed & edge)) { touchreleased |= edge; return; }
+    if(down) { touchpressed |= edge; touchreleased &= ~edge; }
+    keypress(key, 0, down != 0);
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE void touch_look(int dx, int dy)
+{
+    if(touchactive()) mousemove(dx, dy);
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE void touch_reset()
+{
+    if(browsertouch && browserrunning && !ob_browser_map::online) browserreleaseinput();
+}
+#endif
 
 // Own only this canvas request's result; SDK requestPointerLock discards its Promise.
 EM_JS_DEPS(outbreak_pointer_request, "$stringToUTF8");
@@ -1049,10 +1088,15 @@ static void browserstop()
     emscripten_set_blur_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, true, NULL);
     emscripten_set_focus_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, true, NULL);
     emscripten_set_visibilitychange_callback(NULL, true, NULL);
-    emscripten_set_pointerlockchange_callback(EMSCRIPTEN_EVENT_TARGET_DOCUMENT, NULL, true, NULL);
-    emscripten_set_pointerlockerror_callback(EMSCRIPTEN_EVENT_TARGET_DOCUMENT, NULL, true, NULL);
-    emscripten_set_mousedown_callback("#canvas", NULL, true, NULL);
-    emscripten_exit_pointerlock();
+#if defined(OUTBREAK_BROWSER_SOLO) && !defined(OUTBREAK_AUTHORITY)
+    if(!browsertouch)
+#endif
+    {
+        emscripten_set_pointerlockchange_callback(EMSCRIPTEN_EVENT_TARGET_DOCUMENT, NULL, true, NULL);
+        emscripten_set_pointerlockerror_callback(EMSCRIPTEN_EVENT_TARGET_DOCUMENT, NULL, true, NULL);
+        emscripten_set_mousedown_callback("#canvas", NULL, true, NULL);
+        emscripten_exit_pointerlock();
+    }
     if(strcmp(browserphase, "error")) browserphase = "stopped";
     browserpublish();
 }
@@ -1072,6 +1116,11 @@ static void browserstart()
     browsercheckcallback(emscripten_set_blur_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, true, browserfocus));
     browsercheckcallback(emscripten_set_focus_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, true, browserfocus));
     browsercheckcallback(emscripten_set_visibilitychange_callback(NULL, true, browservisibility));
+#if defined(OUTBREAK_BROWSER_SOLO) && !defined(OUTBREAK_AUTHORITY)
+    // iPhone browsers can lack the pointer-lock API altogether.
+    browsertouch = EM_ASM_INT({ return Module.touchMode ? 1 : 0; }) != 0;
+    if(browsertouch) return;
+#endif
     browsercheckcallback(emscripten_set_pointerlockchange_callback(EMSCRIPTEN_EVENT_TARGET_DOCUMENT, NULL, true, browserpointerlock));
     browsercheckcallback(emscripten_set_pointerlockerror_callback(EMSCRIPTEN_EVENT_TARGET_DOCUMENT, NULL, true, browserpointererror));
     browsercheckcallback(emscripten_set_mousedown_callback("#canvas", NULL, true, browserplaygesture));
@@ -1830,6 +1879,15 @@ static void mainloopframe()
     if(!ob_browser_map::online)
 #endif
     serverslice(0);
+#endif
+
+#if defined(__EMSCRIPTEN__) && defined(OUTBREAK_BROWSER_SOLO) && !defined(OUTBREAK_AUTHORITY)
+    if(touchpressed && curtime)
+    {
+        if(touchreleased & 1) keypress(SDLK_SPACE, 0, false);
+        if(touchreleased & 2) keypress(-1, 0, false);
+        touchpressed = touchreleased = 0;
+    }
 #endif
 
     if(elapsed) frame.fps = (1000.0f/elapsed+frame.fps*10)/11; // avoid DIV-by-0

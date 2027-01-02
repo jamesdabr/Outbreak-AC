@@ -14,6 +14,8 @@
     setText(byId('duoBrief'),invited?'Join the room creator’s game. Their mode and match settings apply.':
       rogues?'Start alone among 32 survivors. Face a willing survivor and press T to form a pact.':
       'Four squads of four. CPUs fill empty seats. Hold F to revive a teammate.');
+    if(touchEnabled.checked) byId('duoBrief').textContent=byId('duoBrief').textContent
+      .replace('press T','tap the offer').replace('Hold F','Hold Revive');
     byId('duoBrief').textContent+=' Online rooms use the same dense Blackwood layout for everyone.';
     status('');
     room.showModal();
@@ -54,6 +56,7 @@
     radio.stop();
     music.play(null);
     if(document.pointerLockElement) document.exitPointerLock();
+    mobileControls?.stop();
     byId('hud').hidden=true;
     hint.hidden=quit.hidden=true;
     setText(byId('result'),state?.players[slot].life===3?'Extracted':'Round over');
@@ -121,7 +124,7 @@
         room.close();
         byId('duoTeam').hidden=false;
         selectMode(m.mode==='rogues');
-        Module.coop={loaded,frame,pin,rendered,pose,correction,aim,predict,effects,diagnostics};
+        Module.coop={input,look,active,clear,loaded,frame,pin,rendered,pose,correction,aim,predict,effects,diagnostics};
         loading('Loading the map and character models');
         launch(false);
       }
@@ -165,9 +168,11 @@
   });
   function aim(y,p) {yaw=y;pitch=Math.max(-90,Math.min(90,p));}
   function active() {
-    return started && initialized && !stale && !state.me.resync && !done && !document.hidden && document.pointerLockElement===canvas;
+    return started && initialized && !stale && !state.me.resync && !done && !document.hidden &&
+      (Module.touchMode || document.pointerLockElement===canvas);
   }
   function clear() {
+    mobileControls?.forget();
     keys.clear();
     fire=scope=crouch=localShot=false;
     Module.pactRequest=-1;
@@ -220,21 +225,39 @@
     }
     sendTimer=setTimeout(pump,Math.max(4,Math.ceil(log.lastSend+interval-now),stale||document.hidden?75:0));
   }
+  // Touch and desktop feed one prediction log and one server input stream.
+  function input(code,down,at=performance.now()) {
+    if(!active())return;
+    if(code==='Fire' || code==='Scope') {
+      const pressed=code==='Fire' && down && !fire;
+      if(code==='Fire')fire=down;else scope=down;
+      const row=captureEvent(0,-1,0,at);
+      if(pressed && row && fire)weapon.press(row[0],row[1],blocked());
+      return;
+    }
+    if(down)keys.add(code);else keys.delete(code);
+    if(down && code==='KeyC')crouch=!crouch;
+    const action=down && ({Space:Net.JUMP,KeyR:Net.RELOAD,KeyG:Net.DROP})[code]||0;
+    const choice=down && code.startsWith('Digit')?Number(code.at(-1))-1:-1;
+    captureEvent(action,choice,0,at);
+  }
+  function look(dx,dy) {
+    if(active())Module._online_look(dx,dy);
+  }
   function loaded() {
     if(done || socket.readyState!==WebSocket.OPEN)return;
     loading('Waiting for the other players');
     socket.send(JSON.stringify({type:'ready'}));
+    // Touch handles focus loss together with pointer cancellation and rotation.
+    if(Module.touchMode)return;
+    window.addEventListener('blur',clear);
+    document.addEventListener('visibilitychange',clear);
     for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
       if(!active() || !controls.includes(e.code))return;
       e.stopImmediatePropagation();
       e.preventDefault();
       if(e.repeat)return;
-      const down=type==='keydown';
-      if(down)keys.add(e.code);else keys.delete(e.code);
-      if(down && e.code==='KeyC')crouch=!crouch;
-      const action=down && ({Space:Net.JUMP,KeyR:Net.RELOAD,KeyG:Net.DROP})[e.code]||0;
-      const choice=down && e.code.startsWith('Digit')?Number(e.code.at(-1))-1:-1;
-      captureEvent(action,choice,0,e.timeStamp);
+      input(e.code,type==='keydown',e.timeStamp);
     },true);
     // Apply mouse motion through the engine sensitivity/scoping code before
     // a click, without a second copy going into SDL's next input batch.
@@ -246,11 +269,7 @@
     for(const type of ['mousedown','mouseup'])window.addEventListener(type,e=>{
       if(!active())return;
       e.stopImmediatePropagation();
-      const pressed=!e.button && !fire && type==='mousedown';
-      if(!e.button)fire=type==='mousedown';
-      if(e.button===2)scope=type==='mousedown';
-      const row=captureEvent(0,-1,0,e.timeStamp);
-      if(pressed && row && fire)weapon.press(row[0],row[1],blocked());
+      if(e.button===0 || e.button===2)input(e.button===0?'Fire':'Scope',type==='mousedown',e.timeStamp);
     },true);
     window.addEventListener('wheel',e=>{
       if(!active())return;
@@ -259,8 +278,6 @@
       captureEvent(0,-1,-Math.sign(e.deltaY),e.timeStamp);
     },{capture:true,passive:false});
     document.addEventListener('pointerlockchange',()=>{if(!active())clear();});
-    window.addEventListener('blur',clear);
-    document.addEventListener('visibilitychange',clear);
   }
   function blocked() {
     return state.players[slot].life!==0 || log.history.some(r=>r[6]&(Net.RELOAD|Net.DROP|Net.AID) || r[7]>=0 || r[8]);

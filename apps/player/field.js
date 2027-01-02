@@ -68,11 +68,12 @@ const Field = (() => {
         if(!pin) dot.hidden=true;
       }
     }
+    const use=Module.touchMode?'Hold Use':'Hold E';
     mark('recon','R',time<publicAt,secured ?
       'Two exits remain · Public in '+seconds(publicAt) :
-      'Hold E for 5s to rule out one exit · '+seconds(publicAt)+' left',time<publicAt && !secured);
+      use+' for 5s to rule out one exit · '+seconds(publicAt)+' left',time<publicAt && !secured);
     mark('siren','!',true,sounding>time?'Drawing Walkers · '+seconds(sounding):
-      ready>time?'Recharging · '+seconds(ready):'Hold E for 3s to draw Walkers here for up to 45s.');
+      ready>time?'Recharging · '+seconds(ready):use+' for 3s to draw Walkers here for up to 45s.');
     mark('cache','+',opens>time || stock>0,opens>time ? 'Shared supplies open in '+seconds(opens) :
       stock+(stock===1?' item':' items')+' left · '+seconds(expiry)+' · Shared by all survivors.');
   }
@@ -100,7 +101,7 @@ const Field = (() => {
       el('extraction').hidden=true;
       Module.boardingOpen=false;
       const prompt=early?'Early intel':'Possible exits';
-      el('boarding').textContent = names.length ? prompt+' · '+names.join(' / ')+'\nHold Caps Lock for map'+(brief?' & tasks':'') : '';
+      el('boarding').textContent = names.length ? prompt+' · '+names.join(' / ')+'\n'+(Module.touchMode?'Tap minimap':'Hold Caps Lock for map')+(brief?' & tasks':'') : '';
     }
   }
   // One presentation for the embedded round and the filtered online view.
@@ -428,6 +429,7 @@ const Field = (() => {
       el('outcome').textContent=match.outcome;
       el('result').textContent=escaped?'You win':winners.length?'You lose':'Everyone loses';
       if(document.pointerLockElement) document.exitPointerLock();
+      mobileControls?.stop();
       el('results').showModal();
     } else if(match.time-lastSave>=5000) save();
   }

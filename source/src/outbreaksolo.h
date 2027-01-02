@@ -936,7 +936,7 @@ namespace solo
         typedef stalker_actor S;
         S &s = stalker();
         // Give the player time to capture the mouse before the first attack.
-        if(s.previous < 0 && !EM_ASM_INT({ return document.pointerLockElement === Module.canvas; })) return;
+        if(s.previous < 0 && !EM_ASM_INT({ return Module.touchStarted || document.pointerLockElement === Module.canvas; })) return;
         int ms = s.previous < 0 ? 0 : clamp(now-s.previous, 0, 250);
         s.previous = now;
         const int shakes = EM_ASM_INT({
@@ -1075,7 +1075,7 @@ namespace solo
     {
         typedef predator_actor P;
         P &p = predator();
-        if(p.previous < 0 && !EM_ASM_INT({ return document.pointerLockElement === Module.canvas; })) return;
+        if(p.previous < 0 && !EM_ASM_INT({ return Module.touchStarted || document.pointerLockElement === Module.canvas; })) return;
         int ms = p.previous < 0 ? 0 : clamp(now-p.previous, 0, 250);
         p.previous = now;
         bool screamer = p.species == P::SCREAMER, brute = p.species == P::BRUTE;

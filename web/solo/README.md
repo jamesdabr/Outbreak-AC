@@ -13,6 +13,28 @@ Move with **WASD**, aim with the mouse, fire with left click, reload with **R** 
 
 Each phase lasts four minutes. During Gather, scavenge for equipment. During Make the run, hold **Caps Lock** to scout the remaining options. In the final four minutes, reach the confirmed exit and defend it to open boarding.
 
+## Playing on an iPhone
+
+Open the updated game in Safari and turn the phone sideways for the largest view. Touch controls come on automatically. **Settings** lets you adjust aim sensitivity and switch from the default 960 × 540 to 1280 × 720.
+
+- Drag with your left thumb to move. Swipe on the right to aim. Hold **Fire** and drag to keep aiming while shooting.
+- Tap **Use** to pick up a gun, then tap its slot to equip it. Hold **Use** to swap guns or operate a mission device. Hold **Revive** beside a downed teammate. Tap **Break** repeatedly if pinned.
+- Tap **Jump**, **Reload**, or **Crouch**. Tap **Crouch** again to stand. **Scope** toggles zoom with a sniper rifle.
+- Tap the minimap for tasks or the clock for standings. Tap again to close. The upper-left menu lets you drop a gun or leave the round. The match keeps running while the menu is open.
+
+### Trying a local build over Wi-Fi
+
+The desktop launcher only listens on the computer itself. To play against CPUs on the same trusted Wi-Fi network, run these commands from the repository root on your computer. Replace the example IP address with the computer's Wi-Fi address.
+
+```sh
+work=$(mktemp -d)
+bash web/solo/compile.sh "$work/build" player
+python3 -B -m web.solo.export_site "$work/build" "$work/site"
+python3 -m http.server 8000 --bind 192.168.1.25 --directory "$work/site"
+```
+
+Open `http://192.168.1.25:8000/` in Safari using the same address. Other devices on that network can also access the exported game. Press **Ctrl+C** on the computer when done. Online play requires a host with the match service.
+
 ## Choosing a district in Blackwood
 
 Expand **Blackwood · Dense** in Match briefing. Choose **Starting district vs CPU**, then **Play vs CPU**. Squads starts your team at the selected district pad. Rogues uses the nearest independent pad. Cedar Heights is the default. Online rooms share the Dense layout on seed 173 and use their own spawn assignments.

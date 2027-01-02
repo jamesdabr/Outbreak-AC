@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Outbreak • Blackwood extraction</title>
 <link rel="icon" href="data:,">
 <style>
@@ -310,6 +310,140 @@ dialog button+button{margin-left:2em}
 #duoStage{color:var(--lime);font-size:17px}
 #duoWarning{position:absolute;top:12%;left:50%;transform:translateX(-50%);background:#121717e8;padding:10px 16px;color:var(--lime);pointer-events:none}
 #duoTeam{top:4%;left:2%;padding:6px 10px;background:#111b1bdd;border-left:3px solid var(--lime)}
+/* Handheld HUD. Keep the world and crosshair in their 16:9 projection.
+   The controls can use the letterbox space on wider phone displays. */
+.touchUI{--left:max(10px,env(safe-area-inset-left));--right:max(10px,env(safe-area-inset-right));
+  --bottom:max(8px,env(safe-area-inset-bottom));--top:max(6px,env(safe-area-inset-top));-webkit-text-size-adjust:100%}
+.touchUI #menu{padding:var(--top) var(--right) var(--bottom) var(--left)}
+.touchUI #menu header,.touchUI main,.touchUI footer{width:min(95%,1100px)}
+.touchUI header{padding:12px 0}
+.touchUI header button{min-height:44px;letter-spacing:.04em}
+.touchUI .brand{font-size:17px}
+.touchUI main{padding:24px 0;gap:28px}
+.touchUI #start{margin-top:20px}
+.touchUI footer{display:none}
+#touchGuide{display:none}
+.touchUI #touchGuide{display:block;font-size:14px;margin-top:14px;color:#c9d6c7}
+.touchUI dialog{max-height:calc(100dvh - var(--top) - var(--bottom) - 16px);overflow:auto}
+.touchUI dialog button{min-height:44px}
+.touchUI #options label{margin:14px 0}
+.touchUI #options input[type=range]{height:30px}
+@media(orientation:landscape) and (max-width:1180px){
+  .touchUI main{flex-direction:row;align-items:start}
+  .touchUI main>div{flex:1;min-width:0}
+  .touchUI aside{align-self:start;width:42%;padding:14px}
+  .touchUI h1{font-size:clamp(30px,5.6vw,58px);margin:12px 0 15px}
+  .touchUI #briefing{font-size:14px}
+  .touchUI .tag{font-size:10px}
+}
+@media(orientation:landscape) and (max-height:360px){
+  .touchUI header{padding:2px 0}
+  .touchUI main{padding:12px 0}
+  .touchUI h1{font-size:32px;margin:8px 0}
+  .touchUI #start{margin-top:12px;padding:10px 18px}
+}
+.touchUI #game{position:fixed;inset:0;overflow:hidden;touch-action:none;user-select:none;
+  -webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+.touchUI #canvas{pointer-events:none}
+.touchUI #hud{font-size:clamp(10px,1.55cqw,18px)}
+.touchUI #clock,.touchUI #field,.touchUI #pactOffer,.touchUI #slots span{pointer-events:auto}
+.touchUI #clock,.touchUI #field{right:max(2.4%,calc(var(--right) - (100vw - 100cqw)/2))}
+.touchUI #clock{padding:4px 2px;top:1%;font-size:1.06em}
+.touchUI #field{width:clamp(90px,22dvh,120px);top:9%;font-size:9px}
+.touchUI #location{font-size:8px;white-space:nowrap;overflow:hidden}
+.touchUI #zone{overflow:hidden;text-overflow:ellipsis}
+.touchUI #squadColumn{left:max(2%,calc(var(--left) + 52px - (100vw - 100cqw)/2));top:3%}
+.touchUI #squad{font-size:clamp(10px,1.5cqw,15px)}
+.touchUI #combatFeed{font-size:.94em;margin-top:.65em}
+.touchUI #combatFeed>div:nth-last-child(n+3){display:none}
+.touchUI #fpsMeter{top:0;right:30%}
+.touchUI #boarding,.touchUI #extraction{max-width:45%}
+.touchUI #vitals{left:max(2%,calc(var(--left) - (100vw - 100cqw)/2));bottom:calc(var(--bottom) - max(0px,(100dvh - 56.25vw)/2))}
+.touchUI #vitals i{width:5.6em}
+.touchUI #loadout{left:50%;right:auto;bottom:var(--bottom);transform:translateX(-50%);text-align:center;white-space:nowrap}
+.touchUI #ammo,.touchUI #weapon{display:inline;font-weight:bold}
+.touchUI #ammo:not(:empty){margin-right:8px}
+.touchUI #wheelHint,.touchUI #slots kbd{display:none}
+.touchUI #slots{justify-content:center;gap:4px;font:700 10px/1 system-ui,sans-serif}
+.touchUI #slots span{display:grid;grid-auto-flow:column;place-content:center;align-items:center;gap:.25em;padding:0 7px;
+  min-width:46px;height:44px;border:1px solid #d5dfd87a;border-radius:5px;background:#091312a8}
+.touchUI #slots .active{border-color:var(--lime);box-shadow:inset 0 -2px var(--lime);color:var(--lime)}
+.touchUI #action{bottom:calc(var(--bottom) + 68px);max-width:47%;font-size:1.1em}
+.touchUI #radioCaption{bottom:calc(var(--bottom) + 94px);max-width:42%}
+.touchUI #controlCue{top:35%}
+.touchUI #pactOffer{top:54%;padding:12px}
+.touchUI #roster{font-size:clamp(11px,1.8cqw,17px);top:50%;max-height:95%;overflow:auto}
+.touchUI #dispatch{padding:.65em;font-size:clamp(9px,1.3cqw,14px);width:23%;left:77%}
+.touchUI #duoTeam{top:auto;bottom:var(--bottom);left:50%;transform:translateX(-50%);white-space:nowrap}
+.touchUI #game:not([data-pane="menu"]) #duoTeam{display:none}
+#touch{position:absolute;inset:var(--top) var(--right) var(--bottom) var(--left);pointer-events:none;
+  --key:clamp(46px,13dvh,60px);--stick:clamp(96px,30dvh,142px);--gap:clamp(6px,2dvh,12px)}
+#touch button,#movePad{pointer-events:auto;touch-action:none}
+#touch svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;width:21px;height:21px}
+.padKey,#movePad,#touchClose{display:flex;align-items:center;justify-content:center;position:absolute;border-radius:50%;
+  border:1px solid #f0f7ed80;background:#07131180;color:#f2f5e9;box-shadow:0 1px 5px #0004,inset 0 0 0 2px #07121024;
+  text-shadow:0 1px 3px #000;flex-direction:column;gap:2px;width:var(--key);height:var(--key);
+  font:750 9px/1 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.02em}
+#touch .pressed,#touch .padKey[aria-pressed=true],.touchUI #slots span.pressed{background:#273b22c9;color:var(--lime);border-color:var(--lime)}
+#touchMenuKey,#touchClose{top:0;left:0;width:44px;height:44px;font-size:26px}
+#movePad{bottom:clamp(47px,14dvh,76px);left:clamp(10px,3vw,46px);width:var(--stick);height:var(--stick);background:#0913114a}
+#movePad svg{position:absolute;width:100%;height:100%;opacity:.72}
+#moveKnob{width:42%;height:42%;border-radius:50%;background:#eef4e54d;border:1px solid #ffffffe0;box-shadow:0 1px 4px #0712104a}
+#movePad.pressed #moveKnob{background:#c6ec6a75;border-color:var(--lime)}
+#touchActions{position:absolute;right:clamp(2px,1.8vw,40px);bottom:8px;--stride:calc(var(--key) + var(--gap))}
+#touchFire{width:calc(1.44 * var(--key));height:calc(1.44 * var(--key));right:calc(.78 * var(--stride));bottom:var(--stride);
+  color:#e2ff95;border:2px solid #d5fa6bc2;background:#0b1c13a6;font-size:10px;letter-spacing:.09em}
+#touchFire svg{width:45%;height:45%}
+#touchFire.pressed{background:#5f791aa3;box-shadow:0 0 0 4px #dbff6d44}
+#touchUse{right:calc(2.1 * var(--stride));bottom:calc(1.15 * var(--stride));font-size:11px}
+#touchUse.available{color:var(--lime);border-color:var(--lime);background:#15230ad9;box-shadow:0 0 0 3px #c6f06644;font-size:10px}
+#touchJump{right:0;bottom:calc(.35 * var(--stride))}
+#touchCrouch{right:calc(1.16 * var(--stride));bottom:0}
+#touchReload{right:calc(2.23 * var(--stride));bottom:0}
+#touchScope{right:0;bottom:calc(1.98 * var(--stride))}
+#touchMenu{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(290px,84vw);padding:12px 18px;
+  text-align:center;border-top:2px solid var(--lime);background:#0a1314f5;box-shadow:0 10px 30px #0006;pointer-events:auto}
+#touchMenu small{color:var(--lime);display:block;margin-bottom:8px}
+#touchMenu button{width:100%;font-weight:650;min-height:44px;border-top:1px solid var(--line)}
+#touchMenu #touchResume{background:var(--lime);color:var(--ink)}
+#touchQuit{color:#ffad98}
+@media(max-height:310px){
+  #touchMenu{padding:5px 12px}
+  #touchMenu small{margin-bottom:3px}
+}
+#game[data-pane]:not([data-pane=""]) :is(#movePad,#touchActions,#touchMenuKey,#loadout,#radioCaption,#action,#controlCue,#pactOffer){display:none}
+@media(orientation:landscape) and (max-width:640px){
+  .touchUI #slots{font-size:9px;gap:2px}
+  .touchUI #slots span{min-width:44px;padding:0 3px}
+  .touchUI #action{max-width:35%;font-size:10px}
+  #touchActions{right:2px}
+}
+@media(orientation:portrait){
+  .touchUI #game{align-items:start;padding-top:calc(var(--top) + 54px)}
+  .touchUI #stage{width:100vw}
+  .touchUI #clock{top:-42px;right:4%}
+  .touchUI #field{width:clamp(78px,20cqw,114px);top:3%}
+  .touchUI #location{font-size:7px}
+  .touchUI #squadColumn{left:2%}
+  .touchUI #squad{font-size:9px}
+  .touchUI #combatFeed{font-size:8px}
+  .touchUI #loadout{top:calc(100% + 14px);bottom:auto}
+  .touchUI #action{max-width:88%;bottom:max(28%,53px);font-size:10px}
+  .touchUI #radioCaption{bottom:2%;left:auto;right:2%;transform:none;max-width:58%}
+  .touchUI #hud #extraction{font-size:8px;max-width:52%}
+  .touchUI #vitals{bottom:3%}
+  .touchUI #world{width:94vw;height:94vw;top:0;transform:translateX(-50%)}
+  .touchUI #dispatch{top:96vw;transform:none;left:3%;width:94%;font-size:11px}
+  .touchUI #roster{max-height:none;top:0;transform:translateX(-50%);width:94%}
+  #touch{--key:48px;--gap:6px;--stick:clamp(102px,30vw,130px)}
+  #movePad{left:5px;bottom:30px}
+  #touchActions{right:4px;bottom:18px}
+}
+@media(orientation:portrait) and (min-height:610px) and (max-aspect-ratio:3/4){
+  #touch:after{content:"Swipe to aim  ·  Rotate for a larger view";position:absolute;top:calc(56.25vw + 166px);
+    left:0;width:100%;color:#bcc6b9;text-align:center;font:12px system-ui,sans-serif}
+  #game[data-pane]:not([data-pane=""]) #touch:after{display:none}
+}
 </style>
 <section id="menu">
 <header><div class="brand"><i></i>OUTBREAK</div><div class="row">
@@ -320,6 +454,7 @@ dialog button+button{margin-left:2em}
 <h1 id="heading">Blackwood<br>extraction</h1>
 <p id="briefing">Start with a knife. Press E to take a gun, then select its slot. Unlimited returns until 04:00 while a teammate stands. Defend the final exit for 60 seconds.</p>
 <button id="start">Play vs CPU <span>⟶</span></button>
+<p id="touchGuide">Move with your left thumb. Swipe right of center to aim, or drag Fire to shoot and aim. Tap the minimap for tasks.</p>
 <button id="duo" hidden>Play online <small>2–16 players ↗</small></button>
 <!-- local:start -->
 <div id="tour"><label for="site">Walkthrough start</label>
@@ -437,7 +572,8 @@ dialog button+button{margin-left:2em}
 </dialog>
 <dialog id="options">
 <form method="dialog"><div class="tag">VS CPU</div><h2>Settings</h2>
-<label>Mouse sensitivity <output id="value">3</output><input type="range" id="sense" min="0.5" max="10" value="3" step="0.5"></label>
+<label><input type="checkbox" id="touchEnabled"> Touch controls</label>
+<label><span id="senseLabel">Mouse sensitivity</span> <output id="value">3</output><input type="range" id="sense" min="0.5" max="10" value="3" step="0.5"></label>
 <label><input type="checkbox" id="high" checked> High resolution (1280 × 720)</label>
 <label><input type="checkbox" id="showFps"> Show Blackwood FPS and frame time</label>
 <!-- local:start -->
@@ -505,6 +641,43 @@ dialog button+button{margin-left:2em}
 <div id="mouse"><div id="hint" role="status">Loading map…</div><button id="quit">Back to menu</button></div>
 <a id="crashReport" hidden download="blackwood-crash.txt">Save crash report</a>
 </div>
+<div id="touch" hidden>
+  <button id="touchMenuKey" class="padKey" data-control="menu" aria-label="Match menu">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>
+  <div id="movePad" data-control="move" role="group" aria-label="Move">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><path d="m45 12 5-5 5 5M45 88l5 5 5-5M12 45l-5 5 5 5m76-10 5 5-5 5"/></svg>
+    <div id="moveKnob"></div>
+  </div>
+  <div id="touchActions" hidden>
+    <button class="padKey" id="touchFire" data-control="Fire" aria-label="Fire or throw. Drag to aim">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="10.5"/><path d="M16 1v9M16 22v9M1 16h9M22 16h9"/><circle cx="16" cy="16" r="1.8" fill="currentColor" stroke="none"/></svg>
+      <span>Fire</span>
+    </button>
+    <button class="padKey" id="touchUse" data-control="use">Use</button>
+    <button class="padKey" id="touchJump" data-control="Space">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17V3m-7 7 7-7 7 7M4 21h16"/></svg>Jump
+    </button>
+    <button class="padKey" id="touchCrouch" data-control="KeyC" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 6 7-6M5 12l7 6 7-6M4 22h16"/></svg>Crouch
+    </button>
+    <button class="padKey" id="touchReload" data-control="KeyR" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8.5 8.5 0 1 0-.5 6M20 4v6h-6"/></svg>Reload
+    </button>
+    <button class="padKey" id="touchScope" data-control="Scope" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6m-3-3h6"/></svg>Scope
+    </button>
+  </div>
+  <button id="touchClose" data-control="close" aria-label="Close overlay" hidden>×</button>
+  <div id="touchMenu" hidden>
+    <small>Match in progress</small>
+    <button id="touchResume">Resume</button>
+    <button id="touchMap">Map &amp; tasks</button>
+    <button id="touchScore">Standings</button>
+    <button id="touchDrop" hidden>Drop weapon</button>
+    <button id="touchQuit">Leave match</button>
+  </div>
+</div>
 </section>
 <dialog id="locker" aria-labelledby="lockerTitle">
   <div class="row"><h2 id="lockerTitle">Survivor locker</h2><button id="cancelOutfit">Cancel &nbsp; ×</button></div>
@@ -535,6 +708,7 @@ dialog button+button{margin-left:2em}
 <script src="telemetry.js"></script>
 <script src="graphics.js"></script>
 <script src="combat.js"></script>
+<script src="touch.js"></script>
 <script src="field.js"></script>
 <script src="music.js"></script>
 <script src="radio.js"></script>
@@ -543,6 +717,22 @@ dialog button+button{margin-left:2em}
 const byId = id => document.getElementById(id);
 const canvas = byId('canvas'), hint = byId('hint'), quit = byId('quit');
 let ready = false, failed = false;
+const touchEnabled=byId('touchEnabled');
+const coarsePointer=matchMedia('(pointer: coarse)').matches;
+touchEnabled.disabled=(coarsePointer || navigator.maxTouchPoints>0) && typeof canvas.requestPointerLock!=='function';
+touchEnabled.checked=touchEnabled.disabled || coarsePointer ||
+  (navigator.maxTouchPoints>0 && !matchMedia('(any-pointer: fine)').matches);
+let mobileControls;
+const desktopHelp=byId('duoControls').textContent;
+function inputLayout() {
+  const touch=touchEnabled.checked;
+  document.documentElement.classList.toggle('touchUI',touch);
+  byId('senseLabel').textContent=touch?'Aim sensitivity':'Mouse sensitivity';
+  byId('duoControls').textContent=touch ?
+    'Tap Use to pick up a weapon, then tap its slot to equip it. Tap the minimap for objectives.' : desktopHelp;
+}
+inputLayout();
+if(touchEnabled.checked) byId('high').checked=false;
 const showFps=byId('showFps');
 if(showFps) try { showFps.checked=localStorage.getItem('blackwood.showFps')==='1'; } catch {}
 if(showFps) showFps.onchange=()=>{
@@ -666,16 +856,18 @@ window.addEventListener('keydown', toggleOverlay, true);
 window.addEventListener('keyup', toggleOverlay, true);
 window.addEventListener('blur', () => world.hidden = roster.hidden = true);
 function capture() {
-  const locked = document.pointerLockElement === canvas;
+  const locked = document.pointerLockElement === canvas || (ready && Module.touchMode && !failed);
+  if(locked && Module.touchMode) mobileControls.start();
   if(!locked) world.hidden = roster.hidden = true;
   quit.hidden = locked;
   hint.hidden = locked && !failed;
-  if (ready && !failed) hint.textContent = 'Click the game to take control';
+  if (ready && !failed) hint.textContent = Module.touchMode ? '' : 'Click the game to take control';
 }
 document.addEventListener('pointerlockchange', capture);
 function fail(message) {
   if(failed) return;
   failed = true;
+  mobileControls?.stop();
   byId("duoLoading").hidden=true;
   radio.stop();
   music.play(null);
@@ -750,7 +942,7 @@ var Module = {
     this.predatorMessage = message;
     this.predatorLabel = label;
     byId('clock').textContent = label;
-    byId('action').textContent = message;
+    byId('action').textContent = this.touchMode ? TouchControls.prompt(message) : message;
     byId('hud').classList.toggle('danger', stage >= 1 && stage <= 5 || effect === 1 || effect === 2);
   },
   onStalker(state, taps, hits) {
@@ -761,7 +953,7 @@ var Module = {
     byId('hud').classList.toggle('danger', state >= 1 && state <= 3);
     const messages = ['Hunting • Shoot to interrupt', 'Pounce • Dodge sideways!', 'Pouncing!',
       'Pinned • Tap E to escape  ' + taps + '/4', 'Staggered • Shoot now', 'Stalker defeated • Esc to leave'];
-    byId('action').textContent = messages[state];
+    byId('action').textContent = this.touchMode ? TouchControls.prompt(messages[state]).replace('Tap E','Tap Break') : messages[state];
     byId('clock').textContent = 'Stalker   ' + (3-hits) + ' / 3 HP';
   },
   onInfectedCue(kind,target,volume,spit,duration) {
@@ -777,7 +969,7 @@ var Module = {
   onControl(kind,taps,remaining) {
     this.pinned=kind===1;
     const el=byId('controlCue');
-    const text=this.pinned?'PINNED  /  TAP E  '+taps+'/4':
+    const text=this.pinned?'PINNED  /  TAP '+(this.touchMode?'BREAK':'E')+'  '+taps+'/4':
       kind===5?'ANKLE GRAB  /  '+(remaining/1000).toFixed(1)+'s':
       kind===2?'ACID  /  MOVE OUT':performance.now()<this.cueUntil?this.cueText:'';
     if(el.textContent!==text) { el.textContent=text; el.hidden=!text; }
@@ -800,7 +992,7 @@ var Module = {
     this.partner=mate;
     const notice=byId('pactOffer');
     notice.hidden=offer<0;
-    if(offer>=0) notice.textContent='[T] Form pact · '+(name || 'Rogue '+String(offer).padStart(2,'0'));
+    if(offer>=0) notice.textContent=(this.touchMode?'Tap to form pact · ':'[T] Form pact · ')+(name || 'Rogue '+String(offer).padStart(2,'0'));
     const label=byId('rogueStatus');
     label.hidden=false;
     label.textContent=mate<0?'ROGUE':'PACT';
@@ -871,6 +1063,7 @@ var Module = {
       marker.style.setProperty('--yaw',yaw+'deg');
     }
     if(!ready && ((Module.coop || Module.walkthrough) ? total > 0 : cpus + 1 === BlackwoodDirector.rosterSize(Module.rogues))) { ready = true; capture(); }
+    mobileControls?.update(action,alive,equipped,first,second);
     const counts = ours+' | '+total;
     if(byId('counts').textContent !== counts) byId('counts').textContent = counts;
     if((Module.director || Module.coop) && ready) radio.clock(time);
@@ -878,15 +1071,15 @@ var Module = {
     if(Module.predator) {
       if(!Module.predatorLabel) {
         byId('clock').textContent = Module.predator;
-        byId('action').textContent = 'Click to start the encounter';
+        byId('action').textContent = this.touchMode?'Tap to start the encounter':'Click to start the encounter';
       }
     } else if(Module.walksite === 15 && Module.stalkerState === undefined) {
       byId('clock').textContent = 'Stalker';
-      byId('action').textContent = 'Dodge with A or D when it crouches';
+      byId('action').textContent = this.touchMode?'Sidestep when it crouches':'Dodge with A or D when it crouches';
     } else if(Module.walksite !== 15) {
       setText(byId('clock'), round);
       const cue = byId('action');
-      setText(cue, action);
+      setText(cue, this.touchMode ? TouchControls.prompt(action) : action);
       const progress = action.match(/(\d+)%$/);
       cue.classList.toggle('working', !!progress);
       if(progress) cue.style.setProperty('--progress', progress[0]);
@@ -952,12 +1145,15 @@ function selectMode(active) {
     : map.value === 'checkpoint'
     ? districtBriefs[+startDistrict.value]+' Press E to take a gun, then select its slot. Defend the final exit for 60 seconds.'
     : 'Join three CPU teammates. Gather supplies and reach the exit before time runs out.';
+  if(touchEnabled.checked) byId('briefing').textContent=byId('briefing').textContent
+    .replace('Press E','Tap Use').replace('select its slot','tap its slot').replace('press T','tap the pact offer');
   for(const id of ['mapKey','tour','walk','plan','connection','openLocker','townOptions'])
     if(byId(id)) byId(id).hidden = map.value !== 'checkpoint';
   byId('heading').innerHTML = map.value === 'checkpoint' ? 'Blackwood<br>extraction' : 'Desert<br>extraction';
   byId('destination').textContent = map.value === 'checkpoint' ? '3 at 08:00 · 2 at 06:00' : 'Revealed at 08:00';
   byId('exitRule').textContent = map.value === 'checkpoint' ? 'Exit confirmed' : 'Extraction opens';
 };
+touchEnabled.onchange=()=>{inputLayout();selectMode(rogues);};
 startDistrict.onchange=()=>selectMode(rogues);
 map.onchange=()=>selectMode(false);
 byId('squads').onclick=()=>selectMode(false);
@@ -971,6 +1167,8 @@ async function launch(walkthrough) {
   if(town && !byId('townSeed').reportValidity()) return;
   Gunfire.init(music.unlock());
   Module.checkpoint = map.value === 'checkpoint';
+  Module.touchMode=touchEnabled.checked;
+  if(Module.touchMode) mobileControls=TouchControls.create(byId('game'),Module);
   if(Module.checkpoint && !walkthrough && !Module.outfits) Module.outfits=Locker.roster();
   Module.walkthrough = walkthrough;
   if(walkthrough && !Module.coop) world.style.backgroundImage='url(blackwood.svg)';

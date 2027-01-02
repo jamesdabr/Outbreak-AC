@@ -33,7 +33,7 @@ def site_routes(bundle, *, local=False):
     else:
         for _, _, name in town.variants():
             routes['/' + name] = (bundle / name, 'application/octet-stream')
-    for module in ('gunfire', 'combat', 'radio', 'music', 'telemetry', 'graphics', 'field', 'director',
+    for module in ('touch', 'gunfire', 'combat', 'radio', 'music', 'telemetry', 'graphics', 'field', 'director',
                    'netcode', 'presentation', 'outfit', 'skins', 'locker', 'town', 'coop'):
         routes[f'/{module}.js'] = (HERE / f'{module}.js', 'application/javascript')
 
