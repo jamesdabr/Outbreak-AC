@@ -31,6 +31,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE int pursuit_cpu(int id, float x, float y, float 
     return available(&c);
 }
 
+// Restore ordinary CPU decisions for the bridge escape encounters.
+extern "C" EMSCRIPTEN_KEEPALIVE void pursuit_release()
+{
+    solo::minds[humanPlayers].think=0;
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE void pursuit_drive(int forward, float yaw)
 {
     playerent &d=*getclient(humanPlayers);
@@ -43,7 +49,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE void pursuit_read(int slot, int count)
     using namespace solo;
     const client &cpu=*clients[humanPlayers];
     const vec &p=cpu.state.o;
-    EM_ASM({Module.frame=({cpu:[$0,$1,$2],hp:$3,actors:[]});},p.x,p.y,p.z,cpu.state.health);
+    const playerent &d=*getclient(humanPlayers);
+    EM_ASM({Module.frame=({cpu:[$0,$1,$2],hp:$3,actors:[],jump:$4,ground:!!$5});},
+           p.x,p.y,p.z,cpu.state.health,d.lastjump,int(d.onfloor));
     solo_collision_batch batch;
     loopi(count)
     {

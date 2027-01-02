@@ -56,7 +56,7 @@ namespace ob_browser_map { bool checkpoint=true,walkthrough=false,rogues=false; 
 struct physent {
     vec o,vel;
     int type=ENT_PLAYER,state=CS_ALIVE;
-    bool cancollide=true;
+    bool cancollide=true, onfloor=true, crouching=false, onladder=false, inwater=false;
     float radius=1.1f,eyeheight=4.5f,aboveeye=.7f;
 };
 struct playerent:physent {
@@ -178,6 +178,7 @@ namespace solo {
     namespace horde_routes {
         #include "grid.inc"
     }
+    #include "soloclimb.h"
     #include "pursuit.inc"
     #include "tree.inc"
 }

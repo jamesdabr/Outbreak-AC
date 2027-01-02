@@ -2,7 +2,14 @@
 const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict');
 const {observe}=require('../../../apps/player/director.js');
 const out=path.resolve(process.argv[2]), create=require(path.join(out,'pursuit.cjs'));
-const map=fs.readFileSync(path.join(out,'town.cgz')), routes=fs.readFileSync(path.join(out,'town.routes'));
+const towns=new Map();
+function loadTown(name){
+  if(!towns.has(name)) towns.set(name,{
+    map:fs.readFileSync(path.join(out,name+'.cgz')),
+    routes:fs.readFileSync(path.join(out,name+'.routes'))
+  });
+  return towns.get(name);
+}
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
 const round=n=>Math.round(n*100)/100;
 const cases=[];
@@ -69,6 +76,37 @@ chase('clinic-lip',[199,225.5,14.4],[211,197,12],{holdout:true});
 chase('hayloft',[236,768,12],[257,735,0],{...cue,holdout:true,limit:35000});
 chase('sawmill',[98,496,11],[104,498,0],{...cue,holdout:true,limit:35000});
 
+// Dense 421, Clinic garage and its north bridge. The cart screens
+// the last few steps to the corner. Stage the two floors separately.
+const upper=Array.from({length:24},(_,i)=>[809+(i%6)*3,193+Math.floor(i/6)*3,12]);
+const lower=Array.from({length:24},(_,i)=>[785+i%4*3,187+Math.floor(i/4)*3,0]);
+const garage={town:'clinic',starts:[...upper,...lower],cue:true,limit:14500};
+chase('garage-solo',[797,189,14.4],[812,198,12],{town:'clinic'});
+chase('garage-hordes',[797.5,189.5,14.4],null,garage);
+chase('garage-corner',[797,189,14.4],null,garage);
+chase('garage-offset',[796.6,189.4,14.4],null,garage);
+chase('garage-street',[797,189,14.4],null,{...garage,starts:lower,limit:42000});
+chase('garage-sight',[798,190,14.4],null,{...garage,starts:lower,cue:false,limit:42000});
+chase('garage-overhang',[796.1,188.1,14.4],null,{...garage,limit:10000});
+chase('garage-return',[796.1,188.1,14.4],null,{...garage,drive:[[804,190]],moveAt:6000});
+
+// Release control to the production CPU. Test the rail from rest, near
+// either edge, and with one or both landing zones occupied.
+const pincers=[-1,1].flatMap(k=>[-3,0,3].map(h=>[815+h,171+k*6,12]));
+const west=[[801,171,0],[804,171,0],[805,168,0],[805,174,0]];
+const east=west.map(([x,y,z])=>[1630-x,y,z]);
+for(const [name,x,starts,escape] of [
+  ['boxed',815,pincers,'either'],['left',812,pincers,'west'],['right',818,pincers,'east'],
+  ['clear',815,pincers.slice(0,3),false],['alone',815,pincers.slice(0,1),false],
+  ['busy',815,[...pincers,...west,...east],false],
+  ['west-busy',815,[...pincers,...west],'east'],['east-busy',815,[...pincers,...east],'west']
+]) chase('jump-'+name,[x,171,12],null,{town:'clinic',starts,escape,limit:3000,observeUntil:3000});
+
+// The same pincer rotated across the east-west bridge on Dense 173.
+for(const y of [204,207,210])
+  chase('jump-rotated-'+y,[167,y,12],null,{starts:pincers.map(([x,y,z])=>[167+y-171,207+x-815,z]),
+    escape:'either',limit:3000,observeUntil:3000});
+
 async function stage(s) {
   let ms=0;
   Date.now=()=>1760000000000+ms;
@@ -78,6 +116,7 @@ async function stage(s) {
     onSoloEvent(t,kind,actor,target,value){
       if(actor<0 && ['damage','attempt','stall'].includes(kind)) events.push({t:t-50,kind,actor,target,value});
     }});
+  const {map,routes}=loadTown(s.town||'town');
   g.FS.mkdirTree('/outbreak/packages/maps');
   g.FS.writeFile('/outbreak/packages/maps/blackwood_checkpoint.cgz',map);
   g.FS.writeFile('/outbreak/checkpoint.routes',routes);
@@ -94,6 +133,7 @@ async function stage(s) {
     assert(id,'infected placement '+p);
     return id-1;
   });
+  if(s.escape!==undefined) g._pursuit_release();
   if(s.run) g._pursuit_run();
   if(s.cue) g._block_noise(...s.cpu);
   function read(){
@@ -158,6 +198,32 @@ function verify(s,{result:r,frames,events,remaining}){
       }
     });
   }
+  if(s.escape!==undefined){
+    const jumps=new Set(frames.map(f=>f.jump).filter(Boolean));
+    assert.equal(jumps.size,s.escape?1:0,'unexpected jump count');
+    if(s.escape){
+      assert(frames.some(f=>!f.ground && f.cpu[2]>14.4),'never cleared the rail');
+      const landing=frames.find(f=>f.ground && f.cpu[2]===0);
+      const offset=s.town==='clinic' ? landing?.cpu[0]-815 : landing?.cpu[1]-207;
+      assert(landing && landing.hp>0 && Math.abs(offset)>8,'no street landing');
+      if(s.escape!=='either') assert.equal(landing.cpu[0]<815?'west':'east',s.escape);
+    } else {
+      // Beyond the ends a CPU can walk down the garage stairs normally.
+      assert(frames.every(({cpu:[,y,z]})=>y<153 || y>189 || z>=12),'fell from bridge');
+    }
+    return;
+  }
+  if(s.name==='garage-overhang' || s.name==='garage-return'){
+    assert(frames.some(f=>f.ms<4000 && f.actors.some(w=>w.focus===2)),'never acquired the overhang');
+    assert(frames.filter(f=>f.ms>=4000 && f.ms<=6000).every(f=>
+      f.actors.every(w=>w.focus<0 && !w.alert)),'horde held an unreachable target');
+    if(s.name==='garage-overhang'){
+      assert.equal(r.attempt,null,'swipe beyond reach');
+      assert.equal(r.hit,null,'damage beyond reach');
+      return;
+    }
+    assert(r.hit>s.moveAt,'did not reacquire after movement');
+  }
   if(s.drive) assert.equal(remaining,0,'CPU failed to finish its route');
   if(s.name==='repeat'){
     const levels=frames.map(f=>f.cpu[2]).filter(z=>z===0 || z===12);
@@ -183,7 +249,18 @@ function verify(s,{result:r,frames,events,remaining}){
     const id=s.apex ? 0 : -hit.actor-1;
     assert(frames.find(f=>f.ms===hit.t-50).actors[id].reach,'target out of reach at impact');
   }
-  assert.equal(r.stalls,0,'pursuit stalled');
+  if(s.town==='clinic' && s.starts.length>1){
+    const queued=events.filter(e=>e.kind==='stall').map(e=>e.actor);
+    assert.equal(new Set(queued).size,queued.length,'same Walker stalled repeatedly');
+    assert(!queued.includes(hit.actor),'attacker stalled');
+    if(s.starts===lower){
+      const attacker=-hit.actor-1;
+      assert(frames.some(f=>{
+        const [x,,z]=f.actors[attacker].p;
+        return x>830 && z>0 && z<12;
+      }),'street attacker skipped the east stairs');
+    } else if(!s.drive) assert(hit.t<=6000,'crowd failed to close on the corner');
+  } else assert.equal(r.stalls,0,'pursuit stalled');
   if(s.starts.length===1) assert(r.reversals<5,'oscillating pursuit');
   if(s.name==='crowd-pine'){
     assert(frames.at(-1).actors.filter(w=>w.p[2]>=10).length>=3,'only the leader got up the bank');

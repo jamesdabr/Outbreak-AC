@@ -848,7 +848,12 @@ static void track(infected &w, int now, unsigned slots = ~0u)
         w.focus = i;
         w.target = eye;
         w.targetFloor = clients[i]->state.o.z;
-        w.forget = now + (wave ? 14000 : 7000);
+        // Reaching the far stair can take longer than the usual sight
+        // memory. Investigate that last known deck position like a noise.
+        // A new visible target still takes priority on every scan.
+        const bool overhead=layered && w.kind==WALKER && entry==walker_climb::NORMAL &&
+            w.targetFloor>w.o.z+w.aboveeye && !walker_climb::support(w.target,1.1f,w.targetFloor);
+        w.forget = now + (overhead ? 30000 : wave ? 14000 : 7000);
         break;
     }
     if(w.marchGoal >= 0)
@@ -990,6 +995,61 @@ static pursuit gait(const infected &w)
     return {5.2f, ANIM_RUN};
 }
 
+static bool finalLedge(const infected &w)
+{
+    return layered && w.kind==WALKER && w.focus>=0 &&
+        w.targetFloor>w.o.z-w.eyeheight+1.25f && w.targetFloor<=w.o.z+w.aboveeye &&
+        vec(w.target).sub(w.o).sqrxy()<=12*12;
+}
+
+// A queue can mask a solid obstacle, or push its leader just past
+// a turn. Only skip a turn if the next leg clears the full footprint.
+static bool clearLeg(const infected &w, vec delta)
+{
+    const float gap=sqrtf(delta.sqrxy());
+    if(gap<.01f) return true;
+    const int steps=int(ceilf(gap*2));
+    delta.z=0;
+    delta.div(float(steps));
+    physent probe;
+    probe.type=ENT_CAMERA;
+    probe.radius=w.radius;
+    probe.eyeheight=w.eyeheight;
+    probe.aboveeye=w.aboveeye;
+    probe.o=w.o;
+    loopi(steps)
+    {
+        probe.o.add(delta);
+        if(collide(&probe,true) || fabsf(probe.o.z-w.o.z)>.01f) return false;
+    }
+    return true;
+}
+
+// A blocked diagonal can leave a fraction of a unit between the
+// Walker and a reachable rail corner. Slide along either open axis,
+// shortening the final stride instead of snapping to a contact point.
+static bool closeOnRail(infected &w, const vec &dir, float step)
+{
+    if(!finalLedge(w) || w.turns || w.waypoint>=0 || vec(w.target).sub(w.o).sqrxy()>6*6) return false;
+    const vec from=w.o;
+    const int first=fabsf(dir.x)>fabsf(dir.y) ? 0 : 1;
+    for(float stride=step; stride>.001f; stride*=.5f) loopi(2)
+    {
+        const int axis=first^i;
+        if(fabsf(w.target[axis]-from[axis])<stride) continue;
+        vec slide(0,0,0);
+        slide[axis]=w.target[axis]>from[axis] ? 1 : -1;
+        if(!advance(w,slide,stride)) continue;
+        if(w.o.z==from.z && !walker_grid::blocker(w,w.o,0,true))
+        {
+            walker_grid::relocate(w,from);
+            return true;
+        }
+        w.o=from;
+    }
+    return false;
+}
+
 // Sight rays can clear a post that blocks a body. Search only after a
 // collision, using the same radius, headroom and step rules as movement.
 // Keep the short route across perception updates so we finish rounding it.
@@ -997,9 +1057,7 @@ static bool detour(infected &w, int &searches)
 {
     // A rail behind a cart may require backing away before getting
     // closer. Allow a longer search only on a blocked final approach.
-    const bool ledge=w.kind==WALKER && w.focus>=0 && layered &&
-        w.targetFloor>w.o.z-w.eyeheight+1.25f && w.targetFloor<=w.o.z+w.aboveeye &&
-        vec(w.target).sub(w.o).sqrxy()<=12*12;
+    const bool ledge=finalLedge(w);
     const int limit = infected::DETOUR_LIMIT, size = 2*limit+1, capacity = 160;
     struct cell { vec pos; int x, y, parent, depth, dir; };
     static cell queue[3*capacity];
@@ -1107,7 +1165,7 @@ static void bruteSound(const infected &w, int cue)
     if(volume > 0) EM_ASM({ if(Module.onBrute) Module.onBrute($0,$1); },cue,volume);
 }
 
-static bool walkableStep(const playerent &, const vec &, physent &);
+static bool walkableStep(const playerent &, const vec &, physent &, int);
 
 // Lock the direction at the roar. A sidestep can evade the entire charge.
 static bool bruteAction(infected &w, int slot, int now, int elapsed)
@@ -1133,7 +1191,7 @@ static bool bruteAction(infected &w, int slot, int now, int elapsed)
         {
             physent probe;
             const vec step = vec(w.heading).mul(.3f);
-            if(!walkableStep(w,step,probe)) { w.nextRush = w.think; return false; }
+            if(!walkableStep(w,step,probe,3)) { w.nextRush = w.think; return false; }
         }
         w.yaw = atan2f(w.heading.y,w.heading.x)/RAD+90;
         w.turns = w.movingSince = 0;
@@ -1411,7 +1469,24 @@ static void moveinfected(int now)
                 if(advance(w,sidestep,step)) { w.animate(ANIM_RUN); left -= step; continue; }
                 w.dodgeUntil = 0;
             }
-            const auto motion = walker_grid::step(w,delta,step,now,true);
+            auto motion = walker_grid::step(w,delta,step,now,true);
+            if(motion!=walker_grid::MOVED && scanned && finalLedge(w)) walker_climb::checkOverhang(w,now);
+            if(motion==walker_grid::QUEUED && scanned && finalLedge(w))
+            {
+                if(w.turns>1 && dist<1.5f && clearLeg(w,vec(w.detour[w.turns-2]).sub(w.o)))
+                {
+                    --w.turns;
+                    continue;
+                }
+                if(!w.turns && !clearLeg(w,vec(delta).mul(step))) motion=walker_grid::OBSTACLE;
+            }
+            if((motion==walker_grid::OBSTACLE || (motion==walker_grid::QUEUED && scanned)) &&
+               closeOnRail(w,delta,step))
+            {
+                w.animate(pace.clip);
+                left-=step;
+                continue;
+            }
             if(motion == walker_grid::QUEUED)
             {
                 if(scanned && walker_climb::queued(w,step,now)) break;

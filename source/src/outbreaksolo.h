@@ -82,6 +82,9 @@ namespace solo
         vec anchor = vec(0,0,0), detour = vec(0,0,0);
         vec abandoned = vec(0,0,0);
         int hold = 0, sample = 0, flankUntil = 0;
+        int jumpUntil = 0, jumpRetry = 0;
+        float jumpFrom = 0;
+        bool runup = false;
         int role = 0, formationAt = 0, waitUntil = 0, waitAgain = 0;
         int patient = -1, guard = -1, retryRescue = 0, unsafeBody = -1, following = -1;
         bool regroup = false, hubVisited = false, waiting = false;
@@ -471,6 +474,16 @@ namespace solo
         const judgement &style = profiles[plan.style];
         d.move = d.strafe = 0;
         if(blackwood) d.jumpnext = false;
+        // Keep pressing out across the full width of the rail. Brief
+        // contact with its top is not the street landing.
+        if(now<b.jumpUntil && (!d.onfloor || c.state.o.z>=b.jumpFrom-1.25f))
+        {
+            d.move=1;
+            if(b.runup && d.onfloor) d.jumpnext=true;
+            b.runup=false;
+            return;
+        }
+        b.jumpUntil=0;
         client *frienddown = NULL, *enemy = NULL, *finish = NULL, *avoid = NULL;
         bool returning = false;
         client *distrusted = NULL;
@@ -540,6 +553,7 @@ namespace solo
         }
         pressure local;
         if(blackwood) local.observe(d,c.clientnum);
+        if(blackwood && !board && !defending && jumpEscape(c,d,b,local,now)) return;
         if(blackwood && withdrawFromHorde(c,b,d,local,enemy,returning,now,board,defending,style,pace)) return;
         const bool urgent = local.distance < 8 || local.attacking >= 0;
         const bool coverAlly = blackwood && !board && !urgent && !returning && local.assist >= 0 &&
@@ -1244,6 +1258,7 @@ namespace solo
                 b.regroupUntil = b.retreatUntil = b.retryRetreat = 0;
                 if(b.patient >= 0 || b.guard >= 0) rescuejob(c,b,-1,-1);
                 d.jumpnext = false;
+                b.jumpUntil = 0;
                 bool hold = !solo_director::enabled() || c.life.helper >= 0;
                 if(!hold) loopvj(clients) if(clients[j]->life.intent == i && canassist(*clients[j],c))
                 {
@@ -1256,7 +1271,7 @@ namespace solo
             else if(decision)
             {
                 think(c, d, b, now);
-                if(solo_director::enabled()) passAlly(c,d,b);
+                if(solo_director::enabled() && !b.jumpUntil) passAlly(c,d,b);
             }
             if(decision && solo_run::active(now) && solo_director::enabled())
                 solo_run::operate(c,d.combat.downed || b.objective == solo_run::CACHE ? solo_run::NONE : b.objective,now);

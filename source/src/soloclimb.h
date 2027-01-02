@@ -67,7 +67,52 @@ namespace walker_climb
     };
     static approaches cache[SLOTS];
     static int used, cursor;
-    static void reset() { used=cursor=0; }
+    struct overhang
+    {
+        vec foot;
+        int until;
+    };
+    static overhang blocked[SLOTS], checked[SLOTS];
+    static int lastBlock;
+    static void reset()
+    {
+        used=cursor=lastBlock=0;
+        loopi(SLOTS) blocked[i].until=checked[i].until=0;
+    }
+
+    // Only after a failed approach, check whether *any* Walker-sized
+    // stance fits below this exact overhang. Ignore other bodies so that
+    // temporary crowding cannot disqualify a reachable target.
+    static void checkOverhang(const infected &w, int now)
+    {
+        const playerent *d=getclient(w.focus);
+        const vec foot(w.target.x,w.target.y,w.targetFloor);
+        overhang &recent=checked[w.focus];
+        if(!d || !d->onfloor || (recent.until>now && recent.foot==foot) ||
+           support(foot,d->radius,foot.z)) return;
+        recent={foot,now+1000};
+        physent probe;
+        probe.type=ENT_CAMERA;
+        probe.radius=w.radius;
+        probe.eyeheight=w.eyeheight;
+        probe.aboveeye=w.aboveeye;
+        // Test the nearest point just inside each half-cell. Sampling
+        // by angle can miss the only viable stance at a square corner.
+        const float reach=infected::MELEE_REACH+d->radius, width=w.radius+d->radius;
+        for(int y=int(2*(foot.y-reach)); y<=2*(foot.y+reach); ++y)
+            for(int x=int(2*(foot.x-reach)); x<=2*(foot.x+reach); ++x)
+            {
+                probe.o=vec(clamp(foot.x,x*.5f+.001f,x*.5f+.499f),
+                            clamp(foot.y,y*.5f+.001f,y*.5f+.499f),w.o.z);
+                const float gap=vec(probe.o).sub(foot).sqrxy();
+                if(gap>reach*reach || gap<width*width) continue;
+                if(!collide(&probe,true) && fabsf(probe.o.z-w.o.z)<=1.25f) return;
+            }
+        // The point stays invalid only for this investigation window.
+        // A step along the rail or a different target takes effect at once.
+        lastBlock=now+30000;
+        blocked[w.focus]={foot,lastBlock};
+    }
 
     static bool ascent(const infected &w, const vec &from, float feet, const vec &target)
     {
@@ -142,6 +187,8 @@ namespace walker_climb
     {
         if(!ob_browser_map::checkpoint || w.kind!=WALKER) return NORMAL;
         const float feet=w.o.z-w.eyeheight, gap=vec(w.o).sub(target).sqrxy();
+        if(sg->gamemillis<lastBlock && target.z>feet+1.25f)
+            loopi(SLOTS) if(blocked[i].until>sg->gamemillis && blocked[i].foot==target) return UNREACHABLE;
         // A visible descent over shallow treads needn't route around the
         // entire hill. Reverse the sweep and permit ordinary steps only.
         if(seen && target.z<feet-1.25f && gap<=APPROACH*APPROACH &&

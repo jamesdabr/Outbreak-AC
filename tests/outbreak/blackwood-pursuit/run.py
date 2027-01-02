@@ -18,8 +18,9 @@ from tools.content.pack import write_routes
 
 out = args.out.resolve()
 out.mkdir(parents=True, exist_ok=True)
-site, architecture, points, graph = town.generate(173, 'dense')
-(out/'town.cgz').write_bytes(site.encode())
-write_routes(out/'town.routes', points, graph)
+for name, seed in [('town', 173), ('clinic', 421)]:
+    site, _, points, graph = town.generate(seed, 'dense')
+    (out/f'{name}.cgz').write_bytes(site.encode())
+    write_routes(out/f'{name}.routes', points, graph)
 build_fixture(HERE/'fixture.cpp', out/'pursuit.cjs', (args.cache or out/'objects').resolve())
 subprocess.run(['node', HERE/'check.cjs', out, 'baseline' if args.baseline else 'check'], check=True)

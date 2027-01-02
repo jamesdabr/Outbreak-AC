@@ -47,6 +47,7 @@ def build(tmp, case, repo, sanitize=False, extra=None):
          ('struct pursuit\n','// Sight rays can clear'),
          ('static void wander(', 'static void moveinfected('))
     emit('pursuit','soloinfected.h',('static bool apexused, interceptExit;','static bool available(client *);'),
+         ('static bool inreach(const infected &,','static void investigate(infected &,'),
          ('static void investigate(infected &w,','// A shot is a sound'),
          ('static void alertwalkers(', 'static void hurtinfected('),
          ('static int walkerNode(','// Wound speed persists'),

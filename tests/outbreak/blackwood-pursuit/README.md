@@ -1,5 +1,42 @@
 # Blackwood elevated pursuit
 
+## Garage corner and bridge escapes
+
+The follow-up adds **8 garage cases and 11 CPU decisions** to the original 59 encounters. The comparison here uses `25128a5e` as the baseline. The Clinic on Dense 421 matches the orientation of the reported Cedar Heights garage, cart and neighboring bridge. Positions are controlled reproductions. The exact foot position and infected state in the screenshot are unknown.
+
+![The closest deck Walker now steps inside swipe range. A CPU pinned on the west rail jumps to the street.](corner-escape.svg)
+
+### Two groups at the corner
+
+The west rail meets the north rail near (797,189,14.4). The cart blocks the most direct route across the deck at z12. At (797,189) the nearest Walker stopped 0.054 units short of a legal swipe, while the crowd behind it obscured the collision or kept trying to return to a turn it had passed. A street Walker could also forget its last sighting before reaching the east stairs.
+
+| Starting conditions | Previous behavior | Revised behavior |
+|---|---|---|
+| One Walker on deck, survivor at (797,189) | 64 detour retries, no hit in 20 s | Hit at 5.10 s |
+| 24 on deck and 24 below, survivor at (797.5,189.5), (797,189) or (796.6,189.4) | No hits in 14.5 s, 9–13 stall events per run | First hit at 3.95, 4.30 and 4.15 s respectively |
+| 24 on street, one initial cue at (797,189) | No hit in 42 s | Attacker took east stairs and hit at 29.25 s |
+| 24 on street, sight alone at (798,190) | No hit in 42 s | Attacker took east stairs and hit at 36.40 s |
+| Both groups, outside reach at (796.1,188.1) | 30 still alert at 10 s | All released by 2.45 s, no swing |
+| Same overhang, move back along rail at 6 s | Hit at 6.70 s while group remained engaged | Group released, then reacquired and hit at 7.10 s |
+
+The [movement code](../../../source/src/soloinfected.h) checks for geometry behind a queue, skips a turn only over a clear leg, and tries shorter steps along the free axis. A Walker below a high deck can investigate the last visible position for up to 30 seconds. New visible targets still take priority. After a failed approach, a [static footprint check](../../../source/src/soloclimb.h) tests for a stance within the existing swipe distance. It ignores other bodies and shares a miss for that exact position for up to 30 seconds. Movement immediately changes the lookup. These checks use geometry alone and contain no town coordinates.
+
+Individual Walkers in a crowd can still queue or reverse. In the three mixed corner cases one follower per run triggered a stall. In the sight-only run three followers did. No one stalled twice and the first attacker never stalled. The tests retain the original support, separation, reach, windup and impact checks. An unreachable perch can still protect a survivor.
+
+### Trapped CPUs
+
+Six Walkers close from opposite ends of the Clinic bridge at (815,171,12) on Dense 421 and (167,207,12) on Dense 173. The [escape decision](../../../source/src/solosurvival.h) checks for a walkable way out first. For a low rail with a clear overhead path, a one-storey drop and room to land and run, the CPU turns, takes a short run-up if needed and uses the ordinary jump input. It avoids occupied landing strips and active acid pools. This is an emergency escape when several infected close in. It does not plan general jumps between rooftops.
+
+- The previous CPUs never jumped. At either rail on both bridges they stayed pinned at 2 HP after three seconds. With the change they cleared the rail, landed on the street at 2.00 s and had 86 HP at three seconds.
+- From the center, both orientations landed at 1.50 s with 100 HP. The CPU also selected the open side when only one landing zone was occupied, in both directions.
+- With one open end, a lone Walker or both landing strips occupied, the CPU stayed on foot.
+
+### Regression checks
+
+All 59 original cases still pass. The extra steps delayed first contact by 50–200 ms on the two outer Depot positions, the timber and the crate. All other first-hit times matched. The four firing replays, 311 town traces, 154 bridge and highway traces, two online Walker checks and 24,000 native decision traces passed. In one repeat of the Pine Trail timing test with 1,536 Walkers, the median room's 95th percentile was 5.38 ms stationary and 3.46 ms moving, within the 50 ms interval. These figures cover authority ticks at Pine Trail. Rendering and other crowd placements can differ.
+
+## Original 173 Dense investigation
+
 **53 of 53 reachable pursuits ended in damage, up from 29.** All six no-damage controls passed. The same 59 staged encounters ran against `42a28349` and the revised engine. The two builds used identical map and route bytes, initial feet positions, cues and scripted inputs. Replaying them reproduced both summaries exactly. The sample covers the [17 surveyed locations](INVENTORY.md) on **173 Dense**. The screenshots suggest the Cedar Heights garage and Pine Trail road cut. Their exact seed, ledge coordinates and original horde state are unknown.
 
 [Per-encounter measurements](comparison.csv) · [Scenario definitions](check.cjs) · [Room fixture](fixture.cpp)
@@ -82,13 +119,16 @@ python3 -B "$suite/run.py" "$work/after"
 node "$suite/check.cjs" "$work/before" exposure baseline
 node "$suite/check.cjs" "$work/after" exposure
 node "$suite/check.cjs" "$work/after" check '^(pine-|rail-|crowd-)'
+node "$suite/check.cjs" "$work/after" check '^(garage-|jump-)'
 for version in before after after before before after after before; do
   node "$suite/check.cjs" "$work/$version" bench
   node "$suite/check.cjs" "$work/$version" bench moving
 done
 ```
 
-The room advances in real 50 ms authority ticks. The fixture reuses the vertical harness, fixes the seed, suppresses additional Director orders, and replaces CPU strategy and shooting with fixed positions or movement inputs. A `cue` is one call to the existing investigation logic at the initial CPU position. It supplies no future positions. Ordinary sight, memory, physics, targeting, pathfinding and combat run throughout. The Pine crowd continues through eight seconds to check followers. Other pursuit cases end at first damage or their limit. The `baseline` mode collects old behavior while still rejecting invalid setups.
+To reproduce the follow-up baseline, substitute `25128a5e` for `42a28349` and use a fresh work directory. The earlier CSV and plot cover the first 59 cases only.
+
+The room advances in real 50 ms authority ticks. The fixture reuses the vertical harness, fixes the seed, suppresses additional Director orders, and replaces CPU strategy and shooting with fixed positions or movement inputs for pursuits. The `jump-` cases restore CPU control at placement and record the engine’s last jump time and grounded flag for three seconds. A `cue` is one call to the existing investigation logic at the initial CPU position. It supplies no future positions. Ordinary sight, memory, physics, targeting, pathfinding and combat run throughout. The Pine crowd continues through eight seconds to check followers. Other pursuit cases end at first damage or their limit. The `baseline` mode collects old behavior while still rejecting invalid setups.
 
 Each output folder contains `summary.json` and a JSON trace per case with the initial scenario, attempts, damage, stalls and every tick. `p` and `target` use feet z. `aim` is the current steering point, which may be a graph node at support +2, body point, local detour at eye height or terrain bend. `node`, `turns`, `scan`, `retry`, `alert`, `focus`, `pull` and `swing` show route, perception and movement decisions. Actor ids in events are negative slot numbers minus one.
 

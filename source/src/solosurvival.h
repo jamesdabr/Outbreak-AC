@@ -54,18 +54,104 @@ static playerent *retreatSupport(const client &c, const pressure &p, int now)
 
 // Check three steps against terrain and props without treating a
 // passing survivor as a permanent obstacle.
-static bool walkableStep(const playerent &d, const vec &step, physent &probe)
+static bool walkableStep(const playerent &d, const vec &step, physent &probe, int distance=3)
 {
     probe.type = ENT_CAMERA;
     probe.radius = d.radius;
     probe.eyeheight = d.eyeheight;
     probe.aboveeye = d.aboveeye;
-    for(int j = 1; j <= 3; ++j)
+    for(int j = 1; j <= distance; ++j)
     {
         probe.o = vec(d.o).add(vec(step).mul(j));
         if(collide(&probe,true) || fabsf(probe.o.z-d.o.z) > 1.25f) return false;
     }
     return true;
+}
+
+// When both bridge exits are contested, a low rail can be a better way
+// out. Prefer walking if any lane stays clear for the next six units.
+static bool jumpEscape(client &c, playerent &d, brain &b, const pressure &p, int now)
+{
+    if(!layered || p.count<2 || p.distance>8 || !d.onfloor || d.crouching || d.onladder || d.inwater ||
+       now<b.jumpRetry || c.life.intent>=0 || control[c.clientnum].speed<1 || c.state.o.z<8) return false;
+    b.jumpRetry=now+400;
+    const vec axes[]={vec(1,0,0),vec(-1,0,0),vec(0,1,0),vec(0,-1,0)};
+    physent probe;
+    loopi(8)
+    {
+        const vec step(cosf(i*45*RAD),sinf(i*45*RAD),0);
+        bool clear=true;
+        loopj(p.count)
+        {
+            vec gap=vec(zombie(p.ids[j]).o).sub(d.o);
+            if(fabsf(gap.z)>5) continue;
+            const float along=gap.dotxy(step);
+            if(along>0 && gap.sub(vec(step).mul(min(6.f,along))).sqrxy()<3.5f*3.5f)
+            { clear=false; break; }
+        }
+        if(clear && walkableStep(d,step,probe,6)) return false;
+    }
+
+    // Probe with the survivor footprint. Require clearance above the rail,
+    // a single-storey drop and a level runout connected to the street.
+    for(const vec &dir : axes)
+    {
+        if(d.vel.dotxy(dir)<-.25f) continue;
+        probe.type=ENT_CAMERA;
+        probe.radius=d.radius;
+        probe.eyeheight=d.eyeheight;
+        probe.aboveeye=d.aboveeye;
+        int rail=0;
+        bool clear=true;
+        float drop=0;
+        for(int j=1; j<=20; ++j)
+        {
+            probe.o=vec(d.o).add(vec(dir).mul(j));
+            probe.o.z+=4;
+            if(collide(&probe,true)) { clear=false; break; }
+            const float delta=probe.o.z-d.o.z;
+            if(delta>1.25f && delta<=2.5f && !drop && (rail || j<=5)) rail=rail ? rail : j;
+            else if(rail && delta<=-8 && delta>=-12.25f && (!drop || drop==delta)) drop=delta;
+            else if(fabsf(delta)>1.25f || rail || j>5) { clear=false; break; }
+            if(j<=9)
+            {
+                probe.o.z=d.o.z+4;
+                if(collide(&probe,false)) { clear=false; break; }
+            }
+        }
+        if(!clear || !drop) continue;
+        vec land=vec(d.o).add(vec(dir).mul(15));
+        land.z+=drop;
+        const int node=horde_routes::node(land);
+        if(node<0 || fabsf(nodes[node].z-2-(land.z-d.eyeheight))>1.25f) continue;
+        loopi(POOL)
+        {
+            const infected &w=zombie(i);
+            if(!w.hp || fabsf(w.o.z-land.z)>6) continue;
+            vec gap=vec(w.o).sub(land);
+            gap.sub(vec(dir).mul(clamp(gap.dotxy(dir),-6.f,5.f)));
+            if(gap.sqrxy()<6*6) { clear=false; break; }
+        }
+        if(!clear) continue;
+        loopi(PREDATOR_CAP) if(now<pools[i].until && vec(pools[i].foot).sub(land).sqrxy()<10*10) clear=false;
+        if(!clear) continue;
+        d.yaw=atan2f(dir.y,dir.x)/RAD+90;
+        d.pitch=0;
+        d.move=1;
+        // From rest, a jump at the center of a bridge peaks before
+        // reaching the rail. Build horizontal speed for a short run-up.
+        b.runup=rail>=3 && d.vel.dotxy(dir)<.65f;
+        if(b.runup) b.think=now+120;
+        else d.jumpnext=true;
+        b.jumpFrom=c.state.o.z;
+        b.jumpUntil=now+1700;
+        b.jumpRetry=now+3500;
+        b.fallback=b.progressAt=b.avoided=-1;
+        b.retarget=b.detourUntil=b.hold=b.sidestepUntil=b.flankUntil=0;
+        decide(c,b,now,"jump to street",p,-1);
+        return true;
+    }
+    return false;
 }
 
 // Downed movement is ordinary forward input at crawl speed. Look a few
